@@ -20,14 +20,14 @@
     .mobile-glass-nav .mobile-glass-tabs,
     .mobile-glass-nav .mobile-glass-search {
         pointer-events: auto;
-        border: 1px solid rgb(255 255 255 / 90%);
+        border: 1px solid color-mix(in srgb, var(--surface) 90%, transparent);
         border-radius: 999px;
-        background: rgb(255 255 255 / 95%);
+        background: color-mix(in srgb, var(--surface) 95%, transparent);
     }
     @supports (backdrop-filter: blur(20px)) {
         .mobile-glass-nav .mobile-glass-tabs,
         .mobile-glass-nav .mobile-glass-search {
-            background: rgb(255 255 255 / 72%);
+            background: color-mix(in srgb, var(--surface) 72%, transparent);
             backdrop-filter: blur(22px) saturate(1.6);
             -webkit-backdrop-filter: blur(22px) saturate(1.6);
         }
@@ -73,7 +73,7 @@
     }
     .mobile-glass-highlight {
         border-radius: 999px;
-        background: rgb(241 235 228 / 90%);
+        background: color-mix(in srgb, var(--surface-muted) 90%, transparent);
     }
     .mobile-glass-nav .mobile-glass-search {
         display: grid;

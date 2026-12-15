@@ -9,7 +9,6 @@ import {
     CheckCircle2,
     Menu,
     Info,
-    RotateCcw,
     X,
     UserRound,
     ShoppingBag,
@@ -25,9 +24,9 @@ import { useMock } from "@/mocks/store";
 import { useAuth } from "@/lib/auth/provider";
 import { authSession } from "@/lib/auth/session";
 import { errorMessage } from "@/lib/auth/errors";
-import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu } from "radix-ui";
 import { MobileMenu } from "./mobile-menu";
+import { ThemeToggle } from "./theme-toggle";
 import { FigmaIcon, type FigmaIconName } from "@/components/icons/figma-icon";
 
 export { MobileNav } from "./mobile-navigation";
@@ -44,8 +43,8 @@ const navLinks: { href: string; label: string; icon: FigmaIconName }[] = [
 ];
 export function Header() {
     const pathname = usePathname();
-    const params = useSearchParams();
     const router = useRouter();
+    const params = useSearchParams();
     const { user, setAuthOpen, requireAuth, notify } = useMock();
     const auth = useAuth();
     const visibleUser = user;
@@ -113,7 +112,7 @@ export function Header() {
                 <Link
                     href="/"
                     className="logo-tile"
-                    aria-label="ReOwn — trang chủ"
+                    aria-label="ReOwn, trang chủ"
                 >
                     <picture>
                         <source
@@ -146,6 +145,7 @@ export function Header() {
                     </button>
                 </form>
                 <div className="header-actions">
+                    <ThemeToggle />
                     {checkingSession ? (
                         <button
                             className="header-account"
@@ -411,10 +411,7 @@ export function Header() {
 export function Footer() {
     const pathname = usePathname();
     const router = useRouter();
-    const { resetDemo, persistenceError, requireAuth } = useMock();
-    const [resetOpen, setResetOpen] = useState(false);
-    const [resetting, setResetting] = useState(false);
-    const [resetError, setResetError] = useState("");
+    const { persistenceError, requireAuth } = useMock();
     const full =
         ["/", "/browse", "/saved", "/team"].includes(pathname) ||
         pathname.startsWith("/products/");
@@ -534,66 +531,12 @@ export function Footer() {
                         </Link>
                     </div>
                 </div>
-                <div className="demo-toolbar">
-                    <span>Dữ liệu minh họa · lưu trên thiết bị</span>
-                    <button type="button" onClick={() => setResetOpen(true)}>
-                        <RotateCcw size={13} aria-hidden="true" />
-                        Đặt lại demo
-                    </button>
-                </div>
                 {persistenceError && (
                     <p className="error" role="alert">
                         {persistenceError}
                     </p>
                 )}
             </div>
-            {resetOpen && (
-                <Dialog
-                    title="Đặt lại dữ liệu demo"
-                    onClose={() => setResetOpen(false)}
-                >
-                    <div className="stack">
-                        <h2>Trải nghiệm lại từ đầu?</h2>
-                        <p>
-                            Tin đăng, đơn hàng, ảnh và thay đổi trên thiết bị
-                            này sẽ trở về dữ liệu mẫu. Phiên đăng nhập thật vẫn
-                            được giữ.
-                        </p>
-                        {resetError && (
-                            <p className="error" role="alert">
-                                {resetError}
-                            </p>
-                        )}
-                        <div className="action-row">
-                            <button
-                                className="button danger"
-                                disabled={resetting}
-                                onClick={async () => {
-                                    setResetting(true);
-                                    try {
-                                        await resetDemo();
-                                        router.push("/");
-                                        setResetOpen(false);
-                                    } catch {
-                                        setResetError(
-                                            "Chưa thể đặt lại. Hãy thử lại.",
-                                        );
-                                        setResetting(false);
-                                    }
-                                }}
-                            >
-                                Đặt lại dữ liệu
-                            </button>
-                            <button
-                                className="button secondary"
-                                onClick={() => setResetOpen(false)}
-                            >
-                                Giữ lại
-                            </button>
-                        </div>
-                    </div>
-                </Dialog>
-            )}
         </footer>
     );
 }

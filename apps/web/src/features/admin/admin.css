@@ -7,10 +7,48 @@
     --admin-active: #eeeae2;
     --admin-accent: #b84b22;
     --admin-positive: #296044;
+    --admin-nav-ink: #4d554e;
+    --admin-hover: #efeee9;
+    --admin-avatar-bg: #e7ece5;
+    --admin-avatar-ink: #36533f;
+    --admin-ctl-line: #c9c8c1;
+    --admin-ctl-hover-line: #9d9c95;
+    --admin-ctl-hover-bg: #f8f7f3;
+    --admin-track: #ebe9e2;
+    --admin-sel-line: #c98969;
+    --admin-sel-bg: #f9ece5;
+    --admin-input-line: #bab9b1;
+    --admin-row-line: #efede7;
+    --admin-chip-line: #d6d5ce;
+    --admin-img-bg: #f3f1ec;
     display: flex;
     min-height: 100dvh;
     background: var(--admin-ground);
     color: var(--admin-ink);
+}
+:root[data-theme="dark"] .admin-shell {
+    --admin-ink: var(--foreground);
+    --admin-muted: var(--muted);
+    --admin-line: var(--border);
+    --admin-ground: var(--background);
+    --admin-panel: var(--surface);
+    --admin-active: var(--surface-muted);
+    --admin-accent: var(--brand-strong);
+    --admin-positive: var(--success);
+    --admin-nav-ink: var(--muted);
+    --admin-hover: var(--surface-muted);
+    --admin-avatar-bg: color-mix(in srgb, var(--success) 18%, var(--surface));
+    --admin-avatar-ink: var(--success);
+    --admin-ctl-line: var(--control-border);
+    --admin-ctl-hover-line: var(--muted);
+    --admin-ctl-hover-bg: var(--surface-muted);
+    --admin-track: var(--surface-muted);
+    --admin-sel-line: var(--brand-strong);
+    --admin-sel-bg: var(--brand-soft);
+    --admin-input-line: var(--control-border);
+    --admin-row-line: var(--border);
+    --admin-chip-line: var(--border);
+    --admin-img-bg: var(--surface-muted);
 }
 
 .admin-sidebar {
@@ -74,13 +112,13 @@
     min-height: 42px;
     padding: 0 10px;
     border-radius: 8px;
-    color: #4d554e;
+    color: var(--admin-nav-ink);
     font-size: 14px;
     font-weight: 500;
     text-decoration: none;
 }
 .admin-nav a:hover {
-    background: #efeee9;
+    background: var(--admin-hover);
     color: var(--admin-ink);
 }
 .admin-nav a[aria-current="page"] {
@@ -123,8 +161,8 @@
     height: 36px;
     place-items: center;
     border-radius: 50%;
-    background: #e7ece5;
-    color: #36533f;
+    background: var(--admin-avatar-bg);
+    color: var(--admin-avatar-ink);
     font-weight: 700;
 }
 .admin-back {
@@ -217,7 +255,7 @@
 .admin-content .kyc-review-page button {
     min-height: 38px;
     padding: 8px 12px;
-    border: 1px solid #c9c8c1;
+    border: 1px solid var(--admin-ctl-line);
     border-radius: 8px;
     background: var(--admin-panel);
     color: var(--admin-ink);
@@ -228,8 +266,8 @@
 .admin-refresh:hover,
 .admin-content .admin-users button:hover:not(:disabled),
 .admin-content .kyc-review-page button:hover:not(:disabled) {
-    border-color: #9d9c95;
-    background: #f8f7f3;
+    border-color: var(--admin-ctl-hover-line);
+    background: var(--admin-ctl-hover-bg);
 }
 
 .admin-metrics {
@@ -315,7 +353,7 @@
     margin: 9px 0 5px;
     overflow: hidden;
     border-radius: 999px;
-    background: #ebe9e2;
+    background: var(--admin-track);
 }
 .admin-bar span {
     display: block;
@@ -433,8 +471,8 @@
     border-color: var(--admin-line);
 }
 .admin-content .kyc-queue button[aria-current="true"] {
-    border-color: #c98969;
-    background: #f9ece5;
+    border-color: var(--admin-sel-line);
+    background: var(--admin-sel-bg);
     color: var(--admin-ink);
 }
 .admin-content .kyc-detail {
@@ -475,7 +513,7 @@
 }
 .admin-content .admin-users input,
 .admin-content .admin-users select {
-    border-color: #bab9b1;
+    border-color: var(--admin-input-line);
     border-radius: 8px;
 }
 .admin-content .admin-users__table-wrap {
@@ -493,7 +531,7 @@
 .admin-content .admin-users th,
 .admin-content .admin-users td {
     padding: 13px 16px;
-    border-color: #efede7;
+    border-color: var(--admin-row-line);
     font-size: 13px;
 }
 .admin-content .admin-users thead th {
@@ -502,7 +540,7 @@
     font-weight: 500;
 }
 .admin-content .admin-users__status {
-    border-color: #d6d5ce;
+    border-color: var(--admin-chip-line);
     border-radius: 999px;
     padding: 3px 8px;
     font-size: 12px;
@@ -520,13 +558,13 @@
 }
 .admin-content .admin-users__history > li {
     padding: 18px 0;
-    border-color: #efede7;
+    border-color: var(--admin-row-line);
 }
 .admin-content .admin-users__assets img {
     width: 100%;
     max-height: 420px;
     border-radius: 8px;
-    background: #f3f1ec;
+    background: var(--admin-img-bg);
 }
 
 @media (max-width: 1100px) {
@@ -568,7 +606,7 @@
         transition:
             transform 220ms ease-out,
             visibility 0s linear 220ms;
-        box-shadow: 8px 0 28px rgb(36 40 33 / 12%);
+        box-shadow: 8px 0 28px color-mix(in srgb, var(--foreground) 12%, transparent);
     }
     .admin-sidebar[data-open] {
         transform: translateX(0);
@@ -582,7 +620,7 @@
         width: 100%;
         height: 100%;
         border: 0;
-        background: rgb(36 40 33 / 30%);
+        background: color-mix(in srgb, var(--foreground) 30%, transparent);
         opacity: 0;
         pointer-events: none;
         transition: opacity 180ms ease-out;

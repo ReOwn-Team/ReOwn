@@ -79,7 +79,7 @@
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 12px;
-  background: #f4f3f0;
+  background: var(--surface-muted);
 }
 .product-gallery-opener {
   display: block;
@@ -108,7 +108,7 @@
   align-items: center;
   gap: 5px;
   padding: 7px 9px;
-  background: rgb(255 255 255 / 96%);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 11px;
@@ -140,7 +140,7 @@
 .product-gallery .product-gallery-next {
   position: absolute;
   top: calc(50% - 22px);
-  background: rgb(255 255 255 / 96%);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
   border: 1px solid var(--border);
   width: 44px;
   height: 44px;
@@ -172,7 +172,7 @@
   padding: 3px;
   border: 2px solid transparent;
   border-radius: 9px;
-  background: #f4f3f0;
+  background: var(--surface-muted);
 }
 .product-thumbnails [aria-pressed="true"] {
   border-color: var(--brand);
@@ -268,7 +268,7 @@
 }
 .product-actions > .product-order-button {
   border: 1.5px solid var(--brand);
-  background: white;
+  background: var(--surface);
   color: var(--brand-strong);
 }
 .product-actions > .product-order-button:hover {
@@ -302,7 +302,7 @@
   min-width: 0;
 }
 .product-panel {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 24px;
@@ -444,7 +444,7 @@
   padding: 5px 9px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: white;
+  background: var(--surface);
   font-size: 11px;
   font-weight: 500;
   text-decoration: none;
@@ -467,7 +467,7 @@
   margin-top: 18px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: white;
+  background: var(--surface);
   font-size: 12px;
   font-weight: 600;
 }
@@ -566,7 +566,7 @@
 }
 .product-related {
   padding: 22px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
   display: grid;
@@ -941,4 +941,29 @@
   .product-fulfillment-method p {
     font-size: 10px;
   }
+}
+
+:root[data-theme="dark"] .product-condition-label {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 18%, var(--surface));
+}
+:root[data-theme="dark"] .product-condition-note {
+  background: var(--brand-soft);
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--border));
+}
+:root[data-theme="dark"] .product-condition-note > svg {
+  color: var(--brand-strong);
+}
+:root[data-theme="dark"] .product-condition-note small {
+  color: var(--muted);
+}
+:root[data-theme="dark"] .product-seller {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--border));
+}
+:root[data-theme="dark"] .product-seller .seller-avatar {
+  background: var(--brand-soft);
+}
+:root[data-theme="dark"] .product-seller-rating svg {
+  color: #f0b44a;
 }

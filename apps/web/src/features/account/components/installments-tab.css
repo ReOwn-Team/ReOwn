@@ -47,7 +47,7 @@
     align-items: flex-start;
     gap: 12px;
     padding: 17px 20px;
-    border: 1px solid #f0d6be;
+    border: 1px solid color-mix(in srgb, var(--brand-strong) 30%, var(--brand-soft));
     border-radius: 12px;
     background: var(--brand-soft);
 }
@@ -62,7 +62,7 @@
 .installments-notice p {
     max-width: 75ch;
     margin: 4px 0 0;
-    color: #5e5148;
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.6;
 }

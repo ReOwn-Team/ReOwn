@@ -48,7 +48,7 @@
     position: absolute;
     top: 8px;
     left: 8px;
-    background: white;
+    background: var(--surface);
     padding: 4px 8px;
     border-radius: 6px;
     font-size: 10px;
@@ -69,14 +69,14 @@
     place-items: center;
     border: 0;
     border-radius: 6px;
-    background: white;
+    background: var(--surface);
 }
 .photo-make-cover {
     position: absolute;
     top: 36px;
     left: 8px;
     border: 0;
-    background: white;
+    background: var(--surface);
     border-radius: 6px;
     padding: 4px;
     font-size: 10px;
@@ -169,7 +169,7 @@
 }
 .current-section {
     background: var(--foreground);
-    color: white;
+    color: var(--background);
 }
 .sales-stats {
     display: grid;
@@ -387,7 +387,7 @@
     padding: 10px 16px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: white;
+    background: var(--surface);
     color: var(--foreground);
     font: inherit;
     font-size: 13px;
@@ -432,13 +432,13 @@
     font-weight: 600;
 }
 .sell-step-nav a:hover {
-    background: white;
+    background: var(--surface);
     border-color: var(--border);
 }
 .sell-step-nav a > span {
     width: 26px;
     height: 26px;
-    background: white;
+    background: var(--surface);
     border: 1px solid var(--border);
     color: var(--muted);
     font-size: 12px;
@@ -449,7 +449,7 @@
 }
 .sell-form-sections {
     gap: 0;
-    background: white;
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 16px;
 }
@@ -514,7 +514,7 @@
     min-height: 150px;
     gap: 8px;
     padding: 16px;
-    background: #fafafa;
+    background: color-mix(in srgb, var(--surface-muted) 40%, var(--surface));
     text-align: center;
     cursor: pointer;
 }

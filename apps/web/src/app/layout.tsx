@@ -22,17 +22,22 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
     title: {
-        default: "ReOwn — Đồ cũ, khởi đầu mới",
+        default: "ReOwn | Đồ cũ, khởi đầu mới",
         template: "%s | ReOwn",
     },
     description: "Không gian trao đổi đồ đã qua sử dụng dành cho sinh viên.",
 };
 
+const themeScript = `try{var t=localStorage.getItem("reown-theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({
     children,
 }: Readonly<{ children: ReactNode }>) {
     return (
-        <html lang="vi">
+        <html lang="vi" suppressHydrationWarning>
+            <head>
+                <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+            </head>
             <body>
                 <PwaRegistration />
                 <Suspense

@@ -25,7 +25,7 @@
 .browse-filters {
   display: grid;
   gap: 12px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 20px;
@@ -46,7 +46,7 @@
 .browse-sort button {
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: white;
+  background: var(--surface);
   min-height: 40px;
   padding: 8px 12px;
   color: var(--foreground);
@@ -57,9 +57,9 @@
 }
 .browse-filter-button.selected,
 .browse-sort button.selected {
-  background: #fff3e8;
+  background: var(--brand-soft);
   border-color: var(--brand);
-  color: #983b0e;
+  color: var(--brand-strong);
 }
 .browse-filters p {
   margin: 0;
@@ -95,7 +95,7 @@
   width: fit-content;
   margin: 0;
   padding: 10px 24px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   font-size: 13px;

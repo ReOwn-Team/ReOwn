@@ -281,3 +281,10 @@
         display: none;
     }
 }
+
+:root[data-theme="dark"] .team-note {
+    background: var(--brand-soft);
+}
+:root[data-theme="dark"] .team-note p {
+    color: var(--muted);
+}

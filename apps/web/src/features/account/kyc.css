@@ -47,7 +47,7 @@ dialog.kyc-dialog {
 .kyc-steps [aria-current="step"] > span {
     background: var(--brand);
     border-color: var(--brand);
-    color: var(--foreground);
+    color: #1d1d1f;
 }
 .kyc-steps [data-done="true"] > span {
     border-color: transparent;
@@ -208,7 +208,7 @@ dialog.kyc-dialog {
     display: grid;
     gap: 6px;
     border-radius: 12px;
-    background: #fdf0ee;
+    background: color-mix(in srgb, var(--danger) 10%, var(--surface));
     color: var(--danger);
     font-size: 13px;
     line-height: 1.5;

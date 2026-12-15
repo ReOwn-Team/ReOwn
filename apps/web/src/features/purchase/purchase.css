@@ -44,7 +44,7 @@
   min-width: 0;
 }
 .purchase-card {
-  background: white;
+  background: var(--surface);
   padding: 28px;
   border-radius: 20px;
   min-width: 0;
@@ -277,11 +277,11 @@
 }
 .tracking-steps .done .step-number {
   background: var(--foreground);
-  color: white;
+  color: var(--background);
 }
 .tracking-steps [aria-current] .step-number {
   background: var(--brand);
-  color: var(--foreground);
+  color: #1d1d1f;
 }
 .rating-stars {
   display: flex;
@@ -376,7 +376,7 @@
   .purchase-summary .button.primary {
     position: sticky;
     bottom: 16px;
-    box-shadow: 0 0 0 8px white;
+    box-shadow: 0 0 0 8px var(--surface);
   }
   .review-form .purchase-info {
     padding: 12px;
@@ -398,7 +398,7 @@
     bottom: 0;
     left: 0;
     right: 0;
-    background: white;
+    background: var(--surface);
     border-top: 1px solid var(--border);
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
     display: grid;

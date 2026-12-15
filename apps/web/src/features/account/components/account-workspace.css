@@ -6,7 +6,7 @@
     padding-block: 32px 56px;
 }
 .account-sidebar {
-    background: white;
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 16px;
     padding: 8px;
@@ -139,7 +139,7 @@
         position: sticky;
         top: 8px;
         z-index: 30;
-        background: white;
+        background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 12px;
         box-shadow: var(--shadow);

@@ -1,10 +1,10 @@
 dialog.auth-dialog {
     max-width: 920px;
     overflow: hidden;
-    border: 1px solid rgb(29 29 31 / 0.08);
+    border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
     box-shadow:
-        0 32px 80px -24px rgb(29 29 31 / 0.3),
-        0 8px 24px -8px rgb(29 29 31 / 0.12);
+        0 32px 80px -24px color-mix(in srgb, #000 35%, transparent),
+        0 8px 24px -8px color-mix(in srgb, #000 14%, transparent);
 }
 .auth-dialog > .dialog-content {
     padding: 0;
@@ -12,12 +12,12 @@ dialog.auth-dialog {
     overflow: hidden;
 }
 .auth-dialog > .dialog-content > .dialog-close {
-    background: rgb(255 255 255 / 0.85);
-    border: 1px solid rgb(29 29 31 / 0.08);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
     border-radius: 50%;
 }
 .auth-dialog > .dialog-content > .dialog-close:hover {
-    background: white;
+    background: var(--surface);
     border-color: var(--control-border);
 }
 .auth-mobile-brand {
@@ -71,9 +71,9 @@ dialog.auth-dialog {
 }
 .auth-tabs [aria-pressed="true"] {
     background: var(--surface);
-    border-color: rgb(29 29 31 / 0.06);
+    border-color: color-mix(in srgb, var(--foreground) 6%, transparent);
     color: var(--foreground);
-    box-shadow: 0 1px 3px rgb(29 29 31 / 0.06);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 .auth-heading,
 .otp-hero {
@@ -121,7 +121,7 @@ dialog.auth-dialog {
     font-weight: 600;
 }
 .auth-body .field input:not(.otp-capture) {
-    border-color: #939398;
+    border-color: var(--control-border);
     background: var(--surface);
     padding: 12px 14px;
     transition:
@@ -197,8 +197,8 @@ dialog.auth-dialog {
 }
 .auth-visual {
     padding: 48px 36px 32px;
-    background: #fff4e9;
-    border-left: 1px solid rgb(29 29 31 / 0.04);
+    background: var(--brand-soft);
+    border-left: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -222,7 +222,7 @@ dialog.auth-dialog {
     margin: 16px 0 0;
     font-size: 14px;
     line-height: 1.65;
-    color: #68605a;
+    color: var(--muted);
 }
 .auth-illustration {
     margin: 0;
@@ -238,14 +238,14 @@ dialog.auth-dialog {
     margin-top: 12px;
     font-size: 12px;
     line-height: 1.5;
-    color: #68605a;
+    color: var(--muted);
 }
 .auth-visual-footer {
     margin: 0;
     padding-top: 20px;
-    border-top: 1px solid rgb(29 29 31 / 0.12);
+    border-top: 1px solid var(--border);
     font-size: 12px;
-    color: #68605a;
+    color: var(--muted);
 }
 .otp-symbol {
     display: grid;
@@ -273,7 +273,7 @@ dialog.auth-dialog {
     display: grid;
     place-items: center;
     height: 56px;
-    border: 1px solid #939398;
+    border: 1px solid var(--control-border);
     border-radius: 10px;
     background: var(--surface);
     color: var(--foreground);
@@ -299,7 +299,7 @@ dialog.auth-dialog {
 }
 .otp-slots.is-invalid .otp-slot {
     border-color: var(--danger);
-    background: #fff0ee;
+    background: color-mix(in srgb, var(--danger) 10%, var(--surface));
 }
 .otp-slots.is-expired .otp-slot {
     color: var(--muted);
@@ -307,7 +307,7 @@ dialog.auth-dialog {
 }
 .otp-slots.is-accepted .otp-slot {
     border-color: var(--success);
-    background: #edf4ee;
+    background: color-mix(in srgb, var(--success) 12%, var(--surface));
     color: var(--success);
     animation: otp-accept 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
@@ -397,7 +397,7 @@ dialog.auth-dialog {
 @keyframes otp-accept {
     from {
         transform: translateY(3px);
-        background: white;
+        background: var(--surface);
     }
 }
 @media (min-width: 768px) and (max-width: 959px) {

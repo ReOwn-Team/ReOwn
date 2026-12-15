@@ -59,7 +59,7 @@
     opacity: 0.55;
 }
 .admin-users :is(button, input, select):focus-visible {
-    outline: 3px solid #2459a6;
+    outline: 3px solid var(--focus, #2459a6);
     outline-offset: 2px;
 }
 .admin-users__table-wrap {

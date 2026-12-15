@@ -36,17 +36,17 @@
 .screen button {
     min-height: 38px;
     padding: 8px 12px;
-    border: 1px solid #c9c8c1;
+    border: 1px solid var(--admin-ctl-line, var(--control-border));
     border-radius: 8px;
-    background: #fff;
+    background: var(--surface);
     color: inherit;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
 }
 .screen button:hover:not(:disabled) {
-    border-color: #9d9c95;
-    background: #f8f7f3;
+    border-color: var(--admin-ctl-hover-line, var(--muted));
+    background: var(--admin-ctl-hover-bg, var(--surface-muted));
 }
 .screen button:disabled {
     cursor: not-allowed;
@@ -109,8 +109,8 @@
     border-color: var(--admin-line, var(--border));
 }
 .queue li button[aria-current="true"] {
-    border-color: #c98969;
-    background: #f9ece5;
+    border-color: var(--admin-sel-line, var(--brand-strong));
+    background: var(--admin-sel-bg, var(--brand-soft));
 }
 .queue li span {
     color: var(--admin-muted, var(--muted));
@@ -123,7 +123,7 @@
     padding: 22px;
     border: 1px solid var(--admin-line, var(--border));
     border-radius: 12px;
-    background: #fff;
+    background: var(--surface);
 }
 .detail {
     display: grid;
@@ -216,10 +216,10 @@
 .decision textarea {
     box-sizing: border-box;
     width: 100%;
-    border: 1px solid #bab9b1;
+    border: 1px solid var(--admin-input-line, var(--control-border));
     border-radius: 8px;
     padding: 10px;
-    background: #fff;
+    background: var(--surface);
     color: inherit;
 }
 .decision label {
@@ -254,19 +254,23 @@
     background: var(--brand-strong);
     color: #fff;
 }
+:global(:root[data-theme="dark"]) .screen button.primary {
+    border-color: var(--header-brand);
+    background: var(--header-brand);
+}
 .error {
     padding: 12px 14px;
-    border: 1px solid #e9c1bb;
+    border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--surface));
     border-radius: 8px;
-    background: #fff7f6;
+    background: color-mix(in srgb, var(--danger) 8%, var(--surface));
     color: var(--danger);
     font-size: 14px;
 }
 .notice {
     padding: 12px 14px;
-    border: 1px solid #c8decf;
+    border: 1px solid color-mix(in srgb, var(--success) 35%, var(--surface));
     border-radius: 8px;
-    background: #f3faf4;
+    background: color-mix(in srgb, var(--success) 8%, var(--surface));
     color: var(--success);
     font-size: 14px;
 }

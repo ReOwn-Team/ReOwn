@@ -148,12 +148,12 @@
     padding: 28px 32px;
     border: 1px solid var(--border);
     border-radius: 16px;
-    background: white;
+    background: var(--surface);
 }
 .profile-identity .profile-avatar-image {
     width: 76px;
     height: 76px;
-    border: 1px solid #f4d4b7;
+    border: 1px solid color-mix(in srgb, var(--brand-strong) 30%, var(--brand-soft));
     background: var(--brand-soft);
     color: var(--brand-strong);
     font-size: 25px;
@@ -204,7 +204,7 @@
     padding: 28px 32px;
     border: 1px solid var(--border);
     border-radius: 16px;
-    background: white;
+    background: var(--surface);
 }
 .profile-section-heading h2 {
     margin: 0;
@@ -227,8 +227,8 @@
     font-weight: 600;
 }
 .profile-fields input[readonly] {
-    background: #f7f7f8;
-    color: #4d4d52;
+    background: var(--surface-muted);
+    color: var(--muted);
 }
 .profile-contact-hint {
     margin: 14px 0 0;

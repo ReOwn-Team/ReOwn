@@ -1,12 +1,12 @@
 .product-grid .product-card,
 .product-card.product-card-preview {
-  border: 1px solid #e8e8eb;
+  border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: 0 1px 2px rgb(29 29 31 / 3%);
 }
 .product-card .product-photo {
   aspect-ratio: 1;
-  background: #f0eeeb;
+  background: var(--surface-muted);
   overflow: hidden;
 }
 .product-card .product-photo > a {
@@ -61,8 +61,8 @@
   white-space: nowrap;
   border-radius: 5px;
   padding: 4px 7px;
-  background: rgb(255 255 255 / 96%);
-  color: #344b3d;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  color: var(--foreground);
   font-size: 10px;
   font-weight: 600;
   box-shadow: 0 1px 4px rgb(29 29 31 / 6%);
@@ -95,7 +95,7 @@
   gap: 5px;
   margin-top: auto;
   padding-top: 9px;
-  border-top: 1px solid #f0f0f2;
+  border-top: 1px solid var(--border);
   font-size: 10px;
   min-width: 0;
 }
@@ -198,4 +198,19 @@
   .product-grid .product-card:hover {
     transform: none;
   }
+}
+
+:root[data-theme="dark"] .product-installment > span {
+  color: var(--brand-strong);
+}
+:root[data-theme="dark"] .product-card-avatar {
+  background: color-mix(in srgb, var(--success) 20%, var(--surface));
+  color: var(--success);
+}
+:root[data-theme="dark"] .product-card-rating svg {
+  color: #f0b44a;
+}
+:root[data-theme="dark"] .product-grid .product-card:hover {
+  border-color: color-mix(in srgb, var(--brand) 60%, var(--border));
+  box-shadow: var(--shadow);
 }
