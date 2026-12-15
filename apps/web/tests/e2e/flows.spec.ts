@@ -409,6 +409,9 @@ test("pages and dialogs have no axe violations", async ({ page }) => {
         await expect(
             page.getByRole("main").locator("[aria-busy=true]"),
         ).toHaveCount(0);
+        await page.evaluate(() =>
+            Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+        );
         const result = await new AxeBuilder({ page }).analyze();
         if (result.violations.length)
             violations.push({
