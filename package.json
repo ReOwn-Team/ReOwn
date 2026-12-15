@@ -4,13 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "build:single": "vite build --mode single",
-    "preview": "vite preview",
-    "test": "vitest run",
-    "build:vercel": "VITE_API_URL= vite build",
-    "e2e": "playwright test"
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.1",
