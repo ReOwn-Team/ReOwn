@@ -4,7 +4,6 @@ This directory is reserved for a NestJS backend written in TypeScript and runnin
 
 Future search and AI options include PostgreSQL full-text search first, Elasticsearch if advanced search needs justify a separate index, and pgvector for semantic retrieval. PyTorch or TensorFlow would be considered only for a defined custom-model training use case. None of these options, nor an AI provider or inference stack, has been selected or implemented.
 
-The previous Express/PostgreSQL implementation is archived in [drafts/api-v1/](../../drafts/api-v1/) for reference. Review its security, data model, and deployment assumptions before reusing any code or configuration.
 
 ## Proxy, rate limiting and hashing configuration
 
