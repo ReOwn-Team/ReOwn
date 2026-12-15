@@ -76,14 +76,12 @@ export function PaymentPlan({
         <>
           <div className="summary-row">
             <strong>Lịch thanh toán · {months} kỳ</strong>
-            <span className="small muted">Minh họa</span>
           </div>
           {schedule}
         </>
       )}
       <p className="small muted">
-        Phí trả sau giả định: 0₫ trong demo. Lịch này không phải kết quả duyệt
-        trả sau.
+        Phí trả sau: 0₫. Lịch này không phải kết quả duyệt trả sau.
       </p>
     </div>
   );

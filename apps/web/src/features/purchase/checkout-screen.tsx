@@ -99,7 +99,7 @@ export function CheckoutScreen() {
     };
     store.setOrders((current) => [order, ...current]);
     store.notify(
-      "Đã tạo đơn minh họa. Chưa có khoản thanh toán nào được thực hiện.",
+      "Đã tạo đơn. Chưa có khoản thanh toán nào được thực hiện.",
     );
     router.push(`/orders/${order.id}?created=1`);
   }
@@ -193,8 +193,8 @@ export function CheckoutScreen() {
             </div>
             <p className="purchase-help">
               {delivery === "shipping"
-                ? "Giao đến địa chỉ ở phần Thông tin người nhận. Phí minh họa: 30.000₫."
-                : "Thống nhất địa điểm gặp với người bán. Không tính phí giao nhận trong demo."}
+                ? "Giao đến địa chỉ ở phần Thông tin người nhận. Phí giao nhận: 30.000₫."
+                : "Thống nhất địa điểm gặp với người bán. Không tính phí giao nhận."}
             </p>
             <div className="field">
               <label htmlFor="purchase-note">
@@ -264,8 +264,8 @@ export function CheckoutScreen() {
             )}
             <DemoNote>
               {months === 1
-                ? "Thanh toán trực tuyến là mô phỏng. Không nhập thông tin thẻ hoặc chuyển tiền thật."
-                : "Chia kỳ chỉ là mô phỏng, không có khoản vay hoặc xét duyệt thật."}
+                ? "Thanh toán trực tuyến chưa được kích hoạt. Không nhập thông tin thẻ hoặc chuyển tiền."
+                : "Chia kỳ chưa được kích hoạt, chưa có khoản vay hoặc xét duyệt."}
             </DemoNote>
           </section>
         </div>
@@ -310,7 +310,7 @@ export function CheckoutScreen() {
             </button>
           </div>
           <p className="purchase-help">
-            Bạn sẽ kiểm tra lại đơn trước khi mô phỏng thanh toán.
+            Bạn sẽ kiểm tra lại đơn trước khi thanh toán.
           </p>
         </aside>
       </form>

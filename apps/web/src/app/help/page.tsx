@@ -1,11 +1,11 @@
 import Link from "next/link";
 const topics = [
-  { id: "about", title: "Về ReOwn", text: "ReOwn là không gian mua bán đồ đã qua sử dụng dành cho sinh viên. Chúng mình xây dựng trải nghiệm giúp bạn xem rõ tình trạng món đồ, biết mức giá và lựa chọn cách nhận trước khi giao dịch. Sản phẩm hiện đang trong giai đoạn thử nghiệm." },
-  { id: "partnership", title: "Hợp tác với ReOwn", text: "ReOwn đang trong giai đoạn thử nghiệm. Kênh tiếp nhận đề nghị hợp tác chưa được mở trên website; thông tin liên hệ chính thức sẽ được cập nhật tại đây khi sẵn sàng." },
+  { id: "about", title: "Về ReOwn", text: "ReOwn là không gian mua bán đồ đã qua sử dụng dành cho sinh viên. Chúng mình xây dựng trải nghiệm giúp bạn xem rõ tình trạng món đồ, biết mức giá và lựa chọn cách nhận trước khi giao dịch." },
+  { id: "partnership", title: "Hợp tác với ReOwn", text: "Kênh tiếp nhận đề nghị hợp tác chưa được mở trên website; thông tin liên hệ chính thức sẽ được cập nhật tại đây khi sẵn sàng." },
   {
     id: "buy",
     title: "Hướng dẫn mua hàng",
-    text: "Tìm món đồ phù hợp, đọc tình trạng và lỗi đã công bố, chọn hình thức nhận hàng rồi kiểm tra tổng tiền trước khi tạo đơn. Trong demo, thanh toán không trừ tiền thật.",
+    text: "Tìm món đồ phù hợp, đọc tình trạng và lỗi đã công bố, chọn hình thức nhận hàng rồi kiểm tra tổng tiền trước khi tạo đơn. Thanh toán trực tuyến chưa được kích hoạt nên chưa có khoản tiền nào bị trừ.",
   },
   {
     id: "sell",
@@ -15,32 +15,32 @@ const topics = [
   {
     id: "installments",
     title: "Thanh toán theo kỳ",
-    text: "Giá sản phẩm luôn là giá tổng. Demo chia tổng thanh toán thành 3, 6, 9 hoặc 12 kỳ; kỳ cuối nhận phần làm tròn. Phí trả sau giả định bằng 0 trong demo. Chưa có dịch vụ tín dụng hoặc đối tác trả sau được tích hợp.",
+    text: "Giá sản phẩm luôn là giá tổng. Tổng thanh toán được chia thành 3, 6, 9 hoặc 12 kỳ; kỳ cuối nhận phần làm tròn. Phí trả sau là 0₫. Chưa có dịch vụ tín dụng hoặc đối tác trả sau được tích hợp.",
   },
   {
     id: "safety",
     title: "An toàn giao dịch",
-    text: "Kiểm tra món đồ và nội dung mô tả trước khi nhận. Đánh giá và xác thực danh tính là hai thông tin riêng; xác thực không bảo đảm chất lượng món đồ. Không nhập thông tin thanh toán hoặc giấy tờ thật vào bản demo.",
+    text: "Kiểm tra món đồ và nội dung mô tả trước khi nhận. Đánh giá và xác thực danh tính là hai thông tin riêng; xác thực không bảo đảm chất lượng món đồ. Chỉ nhập thông tin thanh toán hoặc giấy tờ khi ReOwn yêu cầu trong quy trình chính thức.",
   },
   {
     id: "report",
     title: "Báo cáo vi phạm",
-    text: "Tính năng tiếp nhận báo cáo chưa kết nối hệ thống hỗ trợ. Bản demo không gửi báo cáo đến người bán hoặc đội vận hành.",
+    text: "Tính năng tiếp nhận báo cáo chưa kết nối hệ thống hỗ trợ. Báo cáo hiện chưa được gửi đến người bán hoặc đội vận hành.",
   },
   {
     id: "contact",
     title: "Liên hệ hỗ trợ",
-    text: "Đây là bản trải nghiệm giao diện, chưa có kênh hỗ trợ trực tuyến. Bạn có thể đặt lại dữ liệu ở cuối trang để bắt đầu lại.",
+    text: "Chưa có kênh hỗ trợ trực tuyến. Thông tin liên hệ chính thức sẽ được cập nhật tại đây khi sẵn sàng.",
   },
   {
     id: "terms",
-    title: "Điều khoản sử dụng bản demo",
-    text: "Các sản phẩm, đơn hàng, đánh giá và thanh toán là dữ liệu minh họa. Không hình thành giao dịch mua bán hay khoản vay thật. Chính sách vận hành chính thức sẽ được cung cấp trước khi sản phẩm ra mắt.",
+    title: "Điều khoản sử dụng",
+    text: "Thanh toán và trả sau chưa được kích hoạt, nên đơn hàng chưa hình thành giao dịch mua bán hay khoản vay.",
   },
   {
     id: "privacy",
-    title: "Bảo mật dữ liệu demo",
-    text: "Tài khoản được xác thực bằng API ReOwn. Phiên đăng nhập dùng cookie HttpOnly; mật khẩu không được lưu trên trình duyệt. Dữ liệu marketplace và ảnh sản phẩm demo lưu trong IndexedDB. Đặt lại demo chỉ xóa dữ liệu mô phỏng; dùng Đăng xuất để kết thúc phiên tài khoản.",
+    title: "Chính sách bảo mật",
+    text: "Tài khoản được xác thực bằng API ReOwn. Phiên đăng nhập dùng cookie HttpOnly; mật khẩu không được lưu trên trình duyệt. Dữ liệu sản phẩm và ảnh được lưu trong trình duyệt của bạn. Dùng Đăng xuất để kết thúc phiên tài khoản.",
   },
 ];
 export const metadata = { title: "Trung tâm trợ giúp" };

@@ -725,8 +725,7 @@ function SellForm({ editingId }: { editingId: string | null }) {
                                 {error("price")}
                                 <p className="hint">
                                     Đây là giá bán toàn bộ sản phẩm. Người mua
-                                    có thể chọn trả thẳng hoặc chia theo tháng
-                                    trong demo.
+                                    có thể chọn trả thẳng hoặc chia theo tháng.
                                 </p>
                             </div>
                         </section>

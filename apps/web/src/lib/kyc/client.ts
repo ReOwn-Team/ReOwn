@@ -178,7 +178,7 @@ export const flagLabel: Record<KycFlag, string> = {
     dob_unreadable: "Không đọc được ngày sinh",
     cohort_unreadable: "Không đọc được niên khoá",
     cohort_not_started: "Niên khoá chưa bắt đầu",
-    age_out_of_range: "Tuổi ngoài khoảng 16–45",
+    age_out_of_range: "Tuổi ngoài khoảng 16 đến 45",
     student_id_unverified: "MSSV chỉ đọc được một lần, hãy đối chiếu với ảnh",
     student_id_ocr_conflict: "MSSV khác với mã vạch, hãy đối chiếu",
     // Historical submissions may still contain this retired, unverified flag.

@@ -6,7 +6,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
       <section className="empty-state">
         <h1>Chưa thể hiển thị nội dung</h1>
         <p>
-          Thử tải lại phần này. Dữ liệu demo đã lưu trên thiết bị vẫn được giữ.
+          Thử tải lại phần này.
         </p>
         <button className="button primary" onClick={reset}>
           Thử lại

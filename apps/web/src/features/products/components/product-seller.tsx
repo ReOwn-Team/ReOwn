@@ -72,7 +72,6 @@ export function ProductSeller({
           <dd>{receiving || "Chưa xác định"}</dd>
         </div>
       </dl>
-      {!product.live && <p className="product-seller-demo">Đánh giá và số tin là dữ liệu minh họa.</p>}
       <details className="product-seller-details">
         <summary>Về thông tin người bán <ChevronDown aria-hidden="true" /></summary>
         <p>Hạng uy tín và thời gian nhận tiền chưa có dữ liệu xác thực. Kiểm tra sản phẩm khi nhận và chỉ giao dịch trong ReOwn.</p>

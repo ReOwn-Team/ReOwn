@@ -80,7 +80,7 @@ export function ProductGallery({ product }: { product: Product }) {
           <Image
             src={photos[active]}
             unoptimized={product.live}
-            alt={`${product.name} — ảnh ${active + 1}`}
+            alt={`${product.name}, ảnh ${active + 1}`}
             width={800}
             height={800}
             priority
@@ -142,7 +142,7 @@ export function ProductGallery({ product }: { product: Product }) {
       )}
       <p className="product-photo-caption">
         <Images aria-hidden="true" />
-        {product.live ? "Ảnh từ tin đăng" : "Ảnh minh họa sản phẩm"}
+        {product.live ? "Ảnh từ tin đăng" : "Ảnh sản phẩm"}
         <span>{count} ảnh</span>
       </p>
       {zoom && (
@@ -162,7 +162,7 @@ export function ProductGallery({ product }: { product: Product }) {
             className="zoom-image"
             src={photos[active]}
             unoptimized={product.live}
-            alt={`${product.name} — ảnh ${active + 1}`}
+            alt={`${product.name}, ảnh ${active + 1}`}
             width={1200}
             height={900}
           />

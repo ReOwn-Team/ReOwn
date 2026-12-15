@@ -478,8 +478,7 @@ function Detail({
                                                                         {
                                                                             finding.observation
                                                                         }
-                                                                    </span>{" "}
-                                                                    —{" "}
+                                                                    </span>:{" "}
                                                                     {
                                                                         finding.evidence
                                                                     }{" "}

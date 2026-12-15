@@ -25,11 +25,11 @@ export function PriceLines({ price, total }: { price: number; total: number }) {
         <dd>{money(price)}</dd>
       </div>
       <div>
-        <dt>Phí giao nhận (minh họa)</dt>
+        <dt>Phí giao nhận</dt>
         <dd>{money(total - price)}</dd>
       </div>
       <div>
-        <dt>Phí nền tảng (demo)</dt>
+        <dt>Phí nền tảng</dt>
         <dd>0₫</dd>
       </div>
     </dl>

@@ -235,7 +235,7 @@ export function BrowseScreen() {
             lịch thanh toán khi đặt hàng.
           </p>
           <p className="small muted">
-            Bạn đã xem hết {results.length} sản phẩm phù hợp. Dữ liệu minh họa.
+            Bạn đã xem hết {results.length} sản phẩm phù hợp.
           </p>
         </section>
       </div>

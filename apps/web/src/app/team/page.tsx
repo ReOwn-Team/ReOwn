@@ -8,7 +8,7 @@ import "./team.css";
 export const metadata: Metadata = {
     title: "Đội Ngũ ReOwn",
     description:
-        "Gặp gỡ năm thành viên đang xây dựng ReOwn — nơi đồ cũ tìm thấy giá trị mới.",
+        "Gặp gỡ năm thành viên đang xây dựng ReOwn, nơi đồ cũ tìm thấy giá trị mới.",
 };
 
 const members = [
@@ -70,7 +70,7 @@ export default function TeamPage() {
             <section className="team-roster" aria-labelledby="team-heading">
                 <header className="team-intro">
                     <p>
-                        Gặp năm thành viên đang xây dựng ReOwn — nơi đồ cũ tìm
+                        Gặp năm thành viên đang xây dựng ReOwn, nơi đồ cũ tìm
                         thấy giá trị mới.
                     </p>
                 </header>
@@ -106,7 +106,7 @@ export default function TeamPage() {
                 <h2>Đồ cũ, giá trị mới.</h2>
                 <p>
                     Mỗi món đồ vẫn có thể hữu ích với một người khác. ReOwn bắt
-                    đầu từ suy nghĩ giản dị đó — và được xây dựng từng ngày bởi
+                    đầu từ suy nghĩ giản dị đó và được xây dựng từng ngày bởi
                     cả đội ngũ.
                 </p>
             </aside>

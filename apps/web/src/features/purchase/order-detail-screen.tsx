@@ -39,7 +39,7 @@ function OrderDetail({ id }: { id: string }) {
     return (
       <div className="container page">
         <EmptyState title="Không tìm thấy đơn hàng">
-          Đơn có thể đã được xóa khi đặt lại demo.
+          Đơn có thể đã bị xóa.
         </EmptyState>
       </div>
     );
@@ -171,7 +171,7 @@ function OrderDetail({ id }: { id: string }) {
             <p className="purchase-help">
               {order.status === "Chờ thanh toán"
                 ? "Thông tin đơn đã được tạo. Chưa ghi nhận giao dịch thanh toán thành công."
-                : "Trạng thái minh họa được cập nhật xuyên suốt luồng mua và bán."}
+                : "Trạng thái được cập nhật xuyên suốt luồng mua và bán."}
             </p>
             {order.createdAt && (
               <time className="small muted" dateTime={order.createdAt}>
@@ -224,8 +224,8 @@ function OrderDetail({ id }: { id: string }) {
             )}
             <p className="purchase-help">
               {order.paid
-                ? "Thanh toán mô phỏng đã được ghi nhận. Không có khoản tiền thật bị trừ."
-                : "Bạn chưa bị trừ tiền. Trạng thái sẽ cập nhật khi mô phỏng thành công."}
+                ? "Thanh toán đã được ghi nhận. Không có khoản tiền nào bị trừ."
+                : "Bạn chưa bị trừ tiền. Trạng thái sẽ cập nhật khi thanh toán thành công."}
             </p>
           </section>
           {order.months > 1 && (
@@ -256,15 +256,15 @@ function OrderDetail({ id }: { id: string }) {
         </div>
       </div>
       {payment && (
-        <Dialog title="Thanh toán minh họa" onClose={() => setPayment(false)}>
+        <Dialog title="Thanh toán" onClose={() => setPayment(false)}>
           <div className="stack">
             <h2>Thanh toán đơn hàng</h2>
             <p>
               Tổng thanh toán: <strong>{money(order.total)}</strong>
             </p>
             <DemoNote>
-              Đây là mô phỏng. Không chuyển tiền hoặc nhập thông tin thanh toán
-              thật.
+              Thanh toán chưa được kích hoạt. Không chuyển tiền hoặc nhập thông tin
+              thanh toán.
             </DemoNote>
             {failure && (
               <p className="error" role="alert">
@@ -275,7 +275,7 @@ function OrderDetail({ id }: { id: string }) {
               className="button primary"
               onClick={() => transition("Chờ xác nhận")}
             >
-              Mô phỏng thanh toán thành công
+              Thanh toán thành công
             </button>
             <button
               className="button secondary"
@@ -285,7 +285,7 @@ function OrderDetail({ id }: { id: string }) {
                 )
               }
             >
-              Mô phỏng thanh toán thất bại
+              Thanh toán thất bại
             </button>
           </div>
         </Dialog>
@@ -296,7 +296,7 @@ function OrderDetail({ id }: { id: string }) {
             <h2>Hủy đơn {id}?</h2>
             <p>
               {order.paid
-                ? "Demo sẽ chuyển đơn sang đã hủy. Không có giao dịch hoàn tiền thật."
+                ? "Đơn sẽ chuyển sang đã hủy. Chưa có giao dịch hoàn tiền."
                 : "Đơn sẽ ngừng xử lý và không phát sinh thanh toán."}
             </p>
             <button

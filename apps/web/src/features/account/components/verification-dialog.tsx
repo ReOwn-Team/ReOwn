@@ -619,7 +619,7 @@ export function VerificationDialog({ onClose }: { onClose: () => void }) {
                                 </div>
                                 <p className="small muted" role="status">
                                     {busy
-                                        ? "Đang kiểm tra ảnh, thường mất 10–20 giây. Vui lòng không đóng cửa sổ."
+                                        ? "Đang kiểm tra ảnh, thường mất 10 đến 20 giây. Vui lòng không đóng cửa sổ."
                                         : "Kiểm tra ảnh đủ rõ rồi gửi. Bạn có thể quay lại để chụp lại."}
                                 </p>
                                 <div className="kyc-actions">

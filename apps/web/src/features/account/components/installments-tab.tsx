@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Info } from "lucide-react";
+import { ArrowRight, CalendarDays } from "lucide-react";
 
 import { money } from "@/mocks/data";
 import { useMock } from "@/mocks/store";
@@ -17,23 +17,12 @@ export function InstallmentsTab() {
             <header className="installments-heading">
                 <div>
                     <h1 id="installments-title">Trả sau</h1>
-                    <p>Xem lại các đơn đã chọn chia theo kỳ và lịch minh họa của từng đơn.</p>
+                    <p>Xem lại các đơn đã chọn chia theo kỳ và lịch thanh toán của từng đơn.</p>
                 </div>
                 <Link href="/help?topic=installments" className="installments-help">
                     Tìm hiểu trả sau <ArrowRight size={16} aria-hidden="true" />
                 </Link>
             </header>
-
-            <div className="installments-notice">
-                <Info size={19} aria-hidden="true" />
-                <div>
-                    <strong>Dữ liệu minh họa</strong>
-                    <p>
-                        Các đơn demo được lưu trên thiết bị này, không đồng bộ theo tài khoản.
-                        Lịch chia kỳ chỉ để tham khảo; không có khoản trả sau hoặc thanh toán thật.
-                    </p>
-                </div>
-            </div>
 
             {persistenceError && <p className="installments-storage-error" role="status">{persistenceError}</p>}
 
@@ -41,19 +30,19 @@ export function InstallmentsTab() {
                 <div className="installments-list-heading">
                     <div>
                         <h2>Đơn chia kỳ</h2>
-                        <p>Chọn một đơn để xem lịch thanh toán minh họa.</p>
+                        <p>Chọn một đơn để xem lịch thanh toán.</p>
                     </div>
                     {ready && installments.length > 0 && (
                         <span>{installments.length} đơn</span>
                     )}
                 </div>
                 {!ready ? (
-                    <p className="installments-loading" role="status">Đang tải dữ liệu trên thiết bị…</p>
+                    <p className="installments-loading" role="status">Đang tải…</p>
                 ) : installments.length === 0 ? (
                     <div className="installments-empty">
                         <CalendarDays size={28} strokeWidth={1.5} aria-hidden="true" />
                         <h3>Chưa có đơn chia kỳ</h3>
-                        <p>Khi bạn chọn chia theo tháng cho một đơn demo, đơn đó sẽ xuất hiện tại đây.</p>
+                        <p>Khi bạn chọn chia theo tháng cho một đơn, đơn đó sẽ xuất hiện tại đây.</p>
                         <Link href="/orders" className="installments-empty-link">
                             Xem đơn mua <ArrowRight size={16} aria-hidden="true" />
                         </Link>
@@ -75,10 +64,10 @@ export function InstallmentsTab() {
                                             )}
                                             <div className="installments-order-product">
                                                 <h3>{product?.name ?? "Sản phẩm không còn trong danh mục"}</h3>
-                                                <p>Chia thành {order.months} kỳ · Minh họa</p>
+                                                <p>Chia thành {order.months} kỳ</p>
                                             </div>
                                             <div className="installments-order-total">
-                                                <span>Tổng đơn demo</span>
+                                                <span>Tổng đơn</span>
                                                 <strong>{money(order.total)}</strong>
                                             </div>
                                         </div>

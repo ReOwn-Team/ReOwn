@@ -32,7 +32,7 @@ export function SavedScreen() {
             Sản phẩm đã lưu
           </h1>
           <p className="muted small" style={{ margin: "0.25rem 0 0" }}>
-            {items.length} sản phẩm · được lưu trên thiết bị này
+            {items.length} sản phẩm
           </p>
         </div>
       </div>

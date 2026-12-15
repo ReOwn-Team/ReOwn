@@ -32,7 +32,7 @@ export function SellerProfileScreen({ name }: { name: string }) {
           name,
     )
     .map((o) => ({
-      author: user?.name ?? "Người mua demo",
+      author: user?.name ?? "Người mua",
       stars: o.review!.stars,
       text: o.review!.text,
     }));
@@ -50,16 +50,15 @@ export function SellerProfileScreen({ name }: { name: string }) {
         </span>
         <div className="seller-profile-info">
           <h1>{name}</h1>
-          <p className="small muted">Thành viên từ 03/2026 · Dữ liệu mẫu</p>
+          <p className="small muted">Thành viên từ 03/2026</p>
           <div className="seller-profile-facts">
             <strong>
               {rating}
-              {rating !== "Chưa có đánh giá" && " · Đánh giá mẫu"}
             </strong>
             {name === "Minh Anh" && (
               <span className="verified-label">
                 <ShieldCheck size={16} />
-                Đã xác thực danh tính (mẫu)
+                Đã xác thực danh tính
               </span>
             )}
             <span>
@@ -72,8 +71,6 @@ export function SellerProfileScreen({ name }: { name: string }) {
           <b>{name === "Minh Anh" ? 12 : 0}</b>
           <span>
             Giao dịch hoàn tất
-            <br />
-            (minh họa)
           </span>
         </div>
       </section>
@@ -106,7 +103,6 @@ export function SellerProfileScreen({ name }: { name: string }) {
               <article key={index} className="panel">
                 <div className="section-heading">
                   <strong>{review.author}</strong>
-                  <span className="small muted">Đánh giá minh họa</span>
                 </div>
                 <p
                   className="review-score"

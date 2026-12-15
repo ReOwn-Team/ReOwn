@@ -313,7 +313,7 @@ function AuthForm({
                                     ? "Đăng nhập để tiếp tục mua, bán và theo dõi đơn hàng."
                                     : view === "register"
                                       ? "Tạo tài khoản để mua món đồ bạn cần, bán món đồ bạn có."
-                                      : "Khôi phục mật khẩu chưa khả dụng vì API hiện chưa hỗ trợ chức năng này."}
+                                      : "Tính năng khôi phục mật khẩu chưa khả dụng."}
                             </p>
                         </header>
                     )}

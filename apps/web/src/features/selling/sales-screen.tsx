@@ -129,7 +129,7 @@ function SalesContent() {
                                 <strong>{sale.status}</strong>
                                 <p className="small muted">
                                     {sale.rejection ||
-                                        "Trạng thái được đồng bộ với đơn mua trong bản demo."}
+                                        "Trạng thái được đồng bộ với đơn mua."}
                                 </p>
                             </section>
                         </div>
@@ -189,15 +189,14 @@ function SalesContent() {
                                     {money(product.price)}
                                 </strong>
                                 <span className="small muted">
-                                    Phí giao hàng minh họa:{" "}
+                                    Phí giao hàng:{" "}
                                     {money(sale.total - product.price)}
                                 </span>
                                 <DemoNote>
                                     {sale.months === 1
                                         ? "Thanh toán một lần"
                                         : `Thanh toán trong ${sale.months} tháng`}
-                                    . Đơn mô phỏng, không phát sinh khoản vay
-                                    hoặc giao dịch tiền thật.
+                                    . Không phát sinh khoản vay hoặc giao dịch tiền.
                                 </DemoNote>
                             </section>
                         </div>

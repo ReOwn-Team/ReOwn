@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
     return {
-        name: "ReOwn — Đồ cũ, khởi đầu mới",
+        name: "ReOwn | Đồ cũ, khởi đầu mới",
         short_name: "ReOwn",
         description: "Không gian trao đổi đồ đã qua sử dụng dành cho sinh viên.",
         start_url: "/",

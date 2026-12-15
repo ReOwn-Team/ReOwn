@@ -34,7 +34,7 @@ export function ReviewDialog({
                 : o,
             ),
           );
-          notify("Đã gửi đánh giá minh họa.");
+          notify("Đã gửi đánh giá.");
           onClose();
         }}
       >

@@ -115,7 +115,7 @@ export function MockProvider({ children }: { children: ReactNode }) {
             .catch(() => {
                 if (active)
                     setPersistenceError(
-                        "Không thể mở bộ nhớ demo. Thay đổi sẽ chỉ giữ trong phiên này.",
+                        "Không thể mở bộ nhớ trình duyệt. Thay đổi sẽ chỉ giữ trong phiên này.",
                     );
             })
             .finally(() => {
@@ -133,7 +133,7 @@ export function MockProvider({ children }: { children: ReactNode }) {
             .then(() => writeDemo(state))
             .catch(() =>
                 setPersistenceError(
-                    "Không thể lưu thay đổi trên thiết bị. Hãy thử đặt lại dữ liệu demo.",
+                    "Không thể lưu thay đổi trên thiết bị. Hãy thử lại.",
                 ),
             );
     }, [state, ready]);
@@ -243,7 +243,7 @@ export function MockProvider({ children }: { children: ReactNode }) {
         await queue.current;
         await writeDemo(initial);
         setPersistenceError("");
-        notify("Đã đặt lại dữ liệu demo.");
+        notify("Đã đặt lại dữ liệu.");
     }
     const completed = new Set(
         state.orders

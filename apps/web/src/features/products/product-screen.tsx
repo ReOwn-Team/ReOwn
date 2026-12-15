@@ -177,7 +177,7 @@ function ProductScreen({ product }: { product: Product }) {
                     <p className="product-checkout-note">
                         {product.live
                             ? "Sản phẩm này hiện chưa hỗ trợ đặt hàng trực tuyến."
-                            : "Kiểm tra cách thanh toán và giao nhận ở bước tiếp theo. Thanh toán là mô phỏng."}
+                            : "Kiểm tra cách thanh toán và giao nhận ở bước tiếp theo."}
                     </p>
                 </section>
                 <ProductSeller

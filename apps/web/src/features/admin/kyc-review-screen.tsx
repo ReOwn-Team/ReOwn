@@ -263,7 +263,7 @@ function Detail({
                     <dt>Niên khoá</dt>
                     <dd>
                         {extracted.cohort
-                            ? `${extracted.cohort.start}–${extracted.cohort.end}`
+                            ? `${extracted.cohort.start}-${extracted.cohort.end}`
                             : "Không đọc được"}
                     </dd>
                 </div>
