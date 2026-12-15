@@ -370,6 +370,8 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
                     .status,
             ).toBe(200);
         }
+        // Age the rotation beyond the reuse grace window so this is a real replay.
+        old.revokedAt = new Date(Date.now() - 60_000);
         const replay = await request("/auth/refresh", "POST", undefined, {
             cookie: first.cookie,
         });

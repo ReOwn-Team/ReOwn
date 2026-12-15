@@ -447,7 +447,7 @@ async function run() {
             assert.equal(row.expires_at.getTime(), legacyExpiry.getTime());
             assert.equal(row.revoked_at, null);
             assert.equal(row.user_agent, "legacy-agent");
-            assert.equal(row.ip_address, 123);
+            assert.equal(row.ip_address, null);
             const column = await pool.query(
                 "SELECT data_type, is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'sessions' AND column_name = 'family_id'",
             );

@@ -1,4 +1,10 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+    Injectable,
+    Logger,
+    OnApplicationBootstrap,
+    OnModuleDestroy,
+    UnauthorizedException,
+} from "@nestjs/common";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Prisma } from "../generated/prisma/client";
 import {
@@ -14,10 +20,54 @@ export {
 } from "../models/session.model";
 
 const REFRESH_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+export const DEFAULT_REFRESH_REUSE_GRACE_SECONDS = 10;
+export const DEFAULT_SESSION_CLEANUP_INTERVAL_SECONDS = 60 * 60;
+export const DEFAULT_SESSION_RETENTION_SECONDS = 7 * 24 * 60 * 60;
 
 @Injectable()
-export class SessionsService {
+export class SessionsService
+    implements OnApplicationBootstrap, OnModuleDestroy
+{
+    private readonly logger = new Logger(SessionsService.name);
+    private cleanupTimer?: NodeJS.Timeout;
+
     constructor(private readonly prisma: PrismaService) {}
+
+    onApplicationBootstrap(): void {
+        // Set SESSION_CLEANUP_INTERVAL_SECONDS=0 to disable the in-process job.
+        const intervalMs =
+            this.envSeconds(
+                "SESSION_CLEANUP_INTERVAL_SECONDS",
+                DEFAULT_SESSION_CLEANUP_INTERVAL_SECONDS,
+            ) * 1000;
+        if (intervalMs <= 0) {
+            return;
+        }
+        const run = () => {
+            this.cleanupExpired().then(
+                (count) => {
+                    if (count > 0) {
+                        this.logger.log(`Removed ${count} stale sessions`);
+                    }
+                },
+                (error: unknown) =>
+                    this.logger.error(
+                        "Session cleanup failed",
+                        error instanceof Error ? error.stack : String(error),
+                    ),
+            );
+        };
+        this.cleanupTimer = setInterval(run, intervalMs);
+        this.cleanupTimer.unref();
+        run();
+    }
+
+    onModuleDestroy(): void {
+        if (this.cleanupTimer) {
+            clearInterval(this.cleanupTimer);
+            this.cleanupTimer = undefined;
+        }
+    }
 
     async create(userId: string): Promise<SessionGrant> {
         const familyId = randomUUID();
@@ -64,6 +114,7 @@ export class SessionsService {
                         familyId: true,
                         expiresAt: true,
                         revokedAt: true,
+                        lastUsedAt: true,
                         user: { select: { status: true } },
                     },
                 });
@@ -72,7 +123,6 @@ export class SessionsService {
                 if (
                     !session ||
                     session.familyId !== existing.familyId ||
-                    session.revokedAt !== null ||
                     session.expiresAt <= now ||
                     session.user.status !== ACTIVE_USER_STATUS
                 ) {
@@ -81,27 +131,23 @@ export class SessionsService {
                     return null;
                 }
 
+                if (session.revokedAt !== null) {
+                    // A token that was just rotated may be legitimately retried
+                    // (lost response, parallel tabs). Within the grace window and
+                    // while the family still has a live successor, issue another
+                    // live token instead of treating it as theft.
+                    if (!(await this.isWithinReuseGrace(tx, session, now))) {
+                        await this.revokeFamily(tx, existing.familyId, now);
+                        return null;
+                    }
+                    return this.issueSuccessor(tx, session);
+                }
+
                 await tx.session.update({
                     where: { id: session.id },
                     data: { revokedAt: now, lastUsedAt: now },
                 });
-                const refreshToken = randomBytes(32).toString("base64url");
-                await tx.session.create({
-                    data: {
-                        id: randomUUID(),
-                        familyId: session.familyId,
-                        userId: session.userId,
-                        refreshTokenHash: this.hash(refreshToken),
-                        expiresAt: session.expiresAt,
-                    },
-                });
-
-                return {
-                    userId: session.userId,
-                    familyId: session.familyId,
-                    refreshToken,
-                    expiresAt: session.expiresAt,
-                };
+                return this.issueSuccessor(tx, session);
             },
             { isolationLevel: "ReadCommitted" },
         );
@@ -110,6 +156,27 @@ export class SessionsService {
             throw new UnauthorizedException();
         }
         return grant;
+    }
+
+    /**
+     * Deletes sessions that expired, or were revoked, longer ago than the
+     * retention period. Retention keeps recently rotated rows around so reuse
+     * detection and the grace window keep working.
+     */
+    async cleanupExpired(
+        now: Date = new Date(),
+        retentionSeconds = this.retentionSeconds(),
+    ): Promise<number> {
+        const cutoff = new Date(now.getTime() - retentionSeconds * 1000);
+        const result = await this.prisma.session.deleteMany({
+            where: {
+                OR: [
+                    { expiresAt: { lt: cutoff } },
+                    { revokedAt: { lt: cutoff } },
+                ],
+            },
+        });
+        return result.count;
     }
 
     async revoke(rawToken: string): Promise<void> {
@@ -147,6 +214,80 @@ export class SessionsService {
         if (!session) {
             throw new UnauthorizedException();
         }
+    }
+
+    private reuseGraceMs(): number {
+        return (
+            this.envSeconds(
+                "REFRESH_TOKEN_REUSE_GRACE_SECONDS",
+                DEFAULT_REFRESH_REUSE_GRACE_SECONDS,
+            ) * 1000
+        );
+    }
+
+    private retentionSeconds(): number {
+        return this.envSeconds(
+            "SESSION_CLEANUP_RETENTION_SECONDS",
+            DEFAULT_SESSION_RETENTION_SECONDS,
+        );
+    }
+
+    private envSeconds(name: string, fallback: number): number {
+        const raw = process.env[name];
+        if (raw === undefined || raw.trim() === "") {
+            return fallback;
+        }
+        const value = Number(raw);
+        return Number.isFinite(value) && value >= 0 ? value : fallback;
+    }
+
+    private async isWithinReuseGrace(
+        tx: Prisma.TransactionClient,
+        session: { familyId: string; revokedAt: Date | null; lastUsedAt: Date | null },
+        now: Date,
+    ): Promise<boolean> {
+        const graceMs = this.reuseGraceMs();
+        // Only rows revoked by rotation carry lastUsedAt; family revocation
+        // (logout, replay) never sets it and must never be forgiven.
+        if (
+            graceMs <= 0 ||
+            session.revokedAt === null ||
+            session.lastUsedAt === null ||
+            now.getTime() - session.revokedAt.getTime() > graceMs
+        ) {
+            return false;
+        }
+        const live = await tx.session.findFirst({
+            where: {
+                familyId: session.familyId,
+                revokedAt: null,
+                expiresAt: { gt: now },
+            },
+            select: { id: true },
+        });
+        return live !== null;
+    }
+
+    private async issueSuccessor(
+        tx: Prisma.TransactionClient,
+        session: { userId: string; familyId: string; expiresAt: Date },
+    ): Promise<SessionGrant> {
+        const refreshToken = randomBytes(32).toString("base64url");
+        await tx.session.create({
+            data: {
+                id: randomUUID(),
+                familyId: session.familyId,
+                userId: session.userId,
+                refreshTokenHash: this.hash(refreshToken),
+                expiresAt: session.expiresAt,
+            },
+        });
+        return {
+            userId: session.userId,
+            familyId: session.familyId,
+            refreshToken,
+            expiresAt: session.expiresAt,
+        };
     }
 
     private isWellFormed(rawToken: string): boolean {

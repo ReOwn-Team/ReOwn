@@ -50,6 +50,7 @@ function activeSession() {
         familyId,
         expiresAt,
         revokedAt: null as Date | null,
+        lastUsedAt: null as Date | null,
         user: { status: "active" },
     };
 }
@@ -69,11 +70,13 @@ describe("SessionsService", () => {
             update: mockQuery(),
             create: mockQuery(),
             updateMany: mockQuery(),
+            findFirst: mockQuery(),
         },
     };
     const prisma = {
         session: {
             create: mockQuery(),
+            deleteMany: mockQuery(),
             findUnique: mockQuery(),
             findFirst: mockQuery(),
         },
@@ -99,6 +102,9 @@ describe("SessionsService", () => {
         tx.session.update.mockResolvedValue({});
         tx.session.create.mockResolvedValue({});
         tx.session.updateMany.mockResolvedValue({ count: 1 });
+        tx.session.findFirst.mockResolvedValue({ id: "live" });
+        prisma.session.deleteMany.mockResolvedValue({ count: 3 });
+        delete process.env.REFRESH_TOKEN_REUSE_GRACE_SECONDS;
         prisma.$transaction.mockImplementation(async (callback) => {
             transactionEvents.push("begin");
             try {
@@ -238,6 +244,7 @@ describe("SessionsService", () => {
                     familyId: true,
                     expiresAt: true,
                     revokedAt: true,
+                    lastUsedAt: true,
                     user: { select: { status: true } },
                 },
             });
@@ -338,6 +345,93 @@ describe("SessionsService", () => {
                 expect(tx.session.update).not.toHaveBeenCalled();
             },
         );
+
+        describe("reuse grace window", () => {
+            const rotated = (ageMs: number) => ({
+                ...activeSession(),
+                revokedAt: new Date(now.getTime() - ageMs),
+                lastUsedAt: new Date(now.getTime() - ageMs),
+            });
+
+            it("issues a fresh token without revoking the family when a just-rotated token is reused", async () => {
+                tx.session.findUnique.mockResolvedValue(rotated(2000));
+
+                const grant = await service.rotate(oldToken);
+
+                expect(grant.familyId).toBe(familyId);
+                expect(grant.refreshToken).not.toBe(oldToken);
+                expect(tx.session.updateMany).not.toHaveBeenCalled();
+                expect(tx.session.update).not.toHaveBeenCalled();
+                expect(tx.session.create).toHaveBeenCalledTimes(1);
+                expect(tx.session.findFirst).toHaveBeenCalledWith({
+                    where: {
+                        familyId,
+                        revokedAt: null,
+                        expiresAt: { gt: now },
+                    },
+                    select: { id: true },
+                });
+                expect(transactionEvents).toEqual(["begin", "commit"]);
+            });
+
+            it("still accepts reuse exactly at the grace boundary", async () => {
+                tx.session.findUnique.mockResolvedValue(rotated(10_000));
+
+                await expect(service.rotate(oldToken)).resolves.toMatchObject({
+                    familyId,
+                });
+                expect(tx.session.updateMany).not.toHaveBeenCalled();
+            });
+
+            it("revokes the family when reuse happens after the grace window", async () => {
+                tx.session.findUnique.mockResolvedValue(rotated(10_001));
+
+                await expect(service.rotate(oldToken)).rejects.toBeInstanceOf(
+                    UnauthorizedException,
+                );
+
+                expectFamilyRevoked();
+                expect(tx.session.create).not.toHaveBeenCalled();
+            });
+
+            it("honours REFRESH_TOKEN_REUSE_GRACE_SECONDS", async () => {
+                process.env.REFRESH_TOKEN_REUSE_GRACE_SECONDS = "60";
+                tx.session.findUnique.mockResolvedValue(rotated(30_000));
+                await expect(service.rotate(oldToken)).resolves.toMatchObject({
+                    familyId,
+                });
+
+                process.env.REFRESH_TOKEN_REUSE_GRACE_SECONDS = "0";
+                await expect(service.rotate(oldToken)).rejects.toBeInstanceOf(
+                    UnauthorizedException,
+                );
+                expectFamilyRevoked();
+            });
+
+            it("does not forgive a token revoked by logout or replay (no lastUsedAt)", async () => {
+                tx.session.findUnique.mockResolvedValue({
+                    ...activeSession(),
+                    revokedAt: new Date(now.getTime() - 1000),
+                    lastUsedAt: null,
+                });
+
+                await expect(service.rotate(oldToken)).rejects.toBeInstanceOf(
+                    UnauthorizedException,
+                );
+                expectFamilyRevoked();
+            });
+
+            it("does not forgive reuse when the family has no live successor", async () => {
+                tx.session.findUnique.mockResolvedValue(rotated(1000));
+                tx.session.findFirst.mockResolvedValue(null);
+
+                await expect(service.rotate(oldToken)).rejects.toBeInstanceOf(
+                    UnauthorizedException,
+                );
+                expectFamilyRevoked();
+                expect(tx.session.create).not.toHaveBeenCalled();
+            });
+        });
 
         it("rejects the transaction callback when successor insertion fails, rather than committing old-token revocation", async () => {
             const error = new Error("Successor insert failed");
@@ -449,6 +543,36 @@ describe("SessionsService", () => {
         });
     });
 
+    describe("cleanupExpired", () => {
+        it("deletes sessions expired or revoked before the retention cutoff", async () => {
+            await expect(service.cleanupExpired(now, 3600)).resolves.toBe(3);
+
+            const cutoff = new Date(now.getTime() - 3600 * 1000);
+            expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+                where: {
+                    OR: [
+                        { expiresAt: { lt: cutoff } },
+                        { revokedAt: { lt: cutoff } },
+                    ],
+                },
+            });
+        });
+
+        it("uses the default retention when none is given", async () => {
+            await service.cleanupExpired(now);
+
+            const cutoff = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
+            expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+                where: {
+                    OR: [
+                        { expiresAt: { lt: cutoff } },
+                        { revokedAt: { lt: cutoff } },
+                    ],
+                },
+            });
+        });
+    });
+
     describe("assertActive", () => {
         it("requires a matching user and family with an unrevoked, strictly unexpired row", async () => {
             await expect(
@@ -534,6 +658,7 @@ describe("SessionsService", () => {
                         const row = {
                             ...fields,
                             revokedAt: null,
+                            lastUsedAt: null,
                             user: { status: "active" },
                         };
                         rows.set(refreshTokenHash, row);
