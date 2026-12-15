@@ -64,7 +64,7 @@ npm run dev
 | `apps/api` | `npm run openapi:check` | Verify the generated OpenAPI spec and types are current. |
 | `apps/api` | `npm run test:db` | Database integration tests (needs PostgreSQL). |
 
-GitHub Actions ([.github/workflows/](.github/workflows/)) runs web checks and API checks on pushes and pull requests.
+GitHub Actions ([.github/workflows/](.github/workflows/)) runs web and API checks on pull requests and on pushes to `main`.
 
 ## Repository layout
 
@@ -73,9 +73,5 @@ apps/
   web/               Next.js 16 frontend
   api/               NestJS + Prisma backend
 shared/              Search, scoring, policy logic, and generated API types (with tests)
-drafts/              Archived legacy code (api-v1, web-v1); not maintained or deployed
-docs/                Product documentation
 .github/workflows/   Automated checks
 ```
-
-Code under [drafts/](drafts/) is kept for reference only. Some [documentation](docs/) may describe those earlier implementations.
