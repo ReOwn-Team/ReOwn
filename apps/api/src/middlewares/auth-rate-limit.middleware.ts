@@ -1,14 +1,105 @@
-import { rateLimit } from "express-rate-limit";
+import type { Request } from "express";
+import { rateLimit, type Store } from "express-rate-limit";
 
-export function createAuthRateLimit(limit = 10) {
+const WINDOW_MS = 15 * 60 * 1000;
+const message = {
+    statusCode: 429,
+    message: "Too many authentication attempts; try again later",
+};
+
+/**
+ * Builds a rate-limit store for a named limiter. Return undefined to use the
+ * default in-memory store.
+ *
+ * The default store is per-process: with N API instances the effective limit
+ * is N times higher. To share counters across instances, install a store at
+ * startup, before the app is created, e.g. with `rate-limit-redis`
+ * (an optional dependency you add yourself; it is not required by this repo):
+ *
+ *   setAuthRateLimitStoreFactory((name) =>
+ *       new RedisStore({ prefix: `rl:${name}:`, sendCommand: (...a) => client.sendCommand(a) }));
+ */
+export type AuthRateLimitStoreFactory = (name: string) => Store | undefined;
+
+let storeFactory: AuthRateLimitStoreFactory = () => undefined;
+
+export function setAuthRateLimitStoreFactory(
+    factory: AuthRateLimitStoreFactory | undefined,
+): void {
+    storeFactory = factory ?? (() => undefined);
+}
+
+/** Per-IP limiter. */
+export function createAuthRateLimit(limit = 10, name = `ip-${limit}`) {
     return rateLimit({
-        windowMs: 15 * 60 * 1000,
+        windowMs: WINDOW_MS,
         limit,
         standardHeaders: "draft-8",
         legacyHeaders: false,
-        message: {
-            statusCode: 429,
-            message: "Too many authentication attempts; try again later",
-        },
+        store: storeFactory(name),
+        message,
     });
+}
+
+function normalizePhone(value: string): string {
+    return value.replace(/[\s().-]/g, "");
+}
+
+function text(value: unknown): string | undefined {
+    if (typeof value !== "string") return undefined;
+    const trimmed = value.trim().toLowerCase();
+    return trimmed || undefined;
+}
+
+type Body = Record<string, unknown>;
+
+const keyOf = (value: unknown) => {
+    const v = text(value);
+    return v && (v.includes("@") ? v : normalizePhone(v));
+};
+
+const extractors = {
+    // Login `identifier` (email or phone), or legacy email/phone, or register email.
+    primary: (b: Body) =>
+        keyOf(b.identifier) ?? keyOf(b.email) ?? keyOf(b.phone),
+    // Register's phone, counted separately when an email is also supplied.
+    secondary: (b: Body) =>
+        (keyOf(b.identifier) ?? keyOf(b.email)) ? keyOf(b.phone) : undefined,
+};
+
+function createIdentifierLimit(slot: keyof typeof extractors, limit: number) {
+    const extract = extractors[slot];
+    const bodyOf = (req: Request): Body =>
+        req.body && typeof req.body === "object" ? (req.body as Body) : {};
+    return rateLimit({
+        windowMs: WINDOW_MS,
+        limit,
+        standardHeaders: "draft-8",
+        legacyHeaders: false,
+        store: storeFactory(`identifier-${slot}`),
+        // Requests without a usable identifier are left to the per-IP limiter.
+        skip: (req) => extract(bodyOf(req)) === undefined,
+        keyGenerator: (req) => extract(bodyOf(req)) ?? "none",
+        message,
+    });
+}
+
+export function readIdentifierLimit(
+    raw = process.env.AUTH_IDENTIFIER_RATE_LIMIT,
+): number {
+    const value = Number(raw);
+    return raw && Number.isInteger(value) && value >= 1 ? value : 10;
+}
+
+/**
+ * Per-identifier (email/phone) limiters, so an attacker rotating IPs cannot
+ * brute-force a single account. Apply after the per-IP limiter; relies on the
+ * JSON body being parsed already (Nest does this). Limit:
+ * AUTH_IDENTIFIER_RATE_LIMIT per 15 minutes (default 10).
+ */
+export function createAuthIdentifierRateLimit(limit = readIdentifierLimit()) {
+    return [
+        createIdentifierLimit("primary", limit),
+        createIdentifierLimit("secondary", limit),
+    ];
 }
