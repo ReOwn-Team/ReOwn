@@ -3,7 +3,7 @@
 **A secondhand marketplace experience designed for students.** ReOwn brings product discovery, budget-aware recommendations, and buyer and seller trust signals into one responsive web app.
 
 > [!IMPORTANT]
-> ReOwn is currently a **frontend prototype**. Accounts, listings, orders, wallets, and installment payments are simulated with sample data stored in the browser. No transactions, identity checks, lending, or payments are processed. A new backend is planned but has not been implemented.
+> ReOwn is under active development and is **not a production financial service**. Payments, lending, and identity checks are not processed. Treat scoring and installment flows as product demonstrations.
 
 ## What you can explore
 
@@ -17,83 +17,65 @@ These flows demonstrate product behavior, **not** a production financial service
 
 ## Technology
 
-### Planned stack
-
 | Layer | Technology |
 | --- | --- |
-| Frontend | Next.js, React, TypeScript |
-| Styling | Tailwind CSS |
-| Backend | NestJS, TypeScript |
-| Runtime | Node.js |
-| Database | PostgreSQL |
-| ORM | Prisma |
-| Cache and job queues | Redis (planned) |
-| Object storage | Cloudflare R2 |
-| Containers | Docker |
+| Web | Next.js 16, React 19, TypeScript (`apps/web`) |
+| API | NestJS, TypeScript, Node.js (`apps/api`) |
+| Database / ORM | PostgreSQL, Prisma |
+| API contract | OpenAPI generated from the API (`apps/api/openapi.json`), typed client in `shared/api` |
+| Shared logic | Search, scoring, and policy modules with unit tests (`shared/`) |
 | Source control and CI | GitHub, GitHub Actions |
 
-Redis is intended for short-lived caching, rate limiting, and background jobs; PostgreSQL remains the system of record. Job queue tooling is not selected yet.
-
-### Search and AI: future options
-
-| Need | Candidate | When to consider it |
-| --- | --- | --- |
-| Product search | PostgreSQL full-text search first; Elasticsearch only if search requirements or scale justify a separate index | Advanced relevance, typo tolerance, or high-volume faceting beyond the simpler approach. |
-| Semantic search | PostgreSQL with pgvector | Vector-based retrieval if a validated feature needs it. |
-| Custom model training | PyTorch **or** TensorFlow | Only if real data and a defined AI use case warrant training and maintaining a model. |
-
-These are **evaluation candidates**, not selected dependencies. Elasticsearch is a search engine, not a replacement for PostgreSQL as the system of record; PyTorch and TensorFlow are machine-learning frameworks, not required for API-based AI features. Any AI service would sit behind the NestJS API. Model provider and inference tooling remain undecided. Current scoring and recommendations are rule-based, not AI-powered.
-
-### Current prototype
-
-The runnable frontend uses React 19, React Router 7, JavaScript (JSX), CSS, and Vite 8. Mock data and interactions run in the browser using `localStorage` and shared JavaScript modules. Vitest and Playwright cover the frontend; Vercel currently builds the static web app. The former Express/PostgreSQL backend is archived in [drafts/api-v1/](drafts/api-v1/) and is not deployed. PostgreSQL and Docker exist only in that archive. **Next.js, Tailwind CSS, NestJS, Prisma, Redis, and Cloudflare R2 are not implemented yet.**
+Redis, Cloudflare R2, Docker, and any search or AI tooling (Elasticsearch, pgvector, PyTorch/TensorFlow) are **not implemented**; they remain evaluation candidates. PostgreSQL stays the system of record. Current scoring and recommendations are rule-based, not AI-powered.
 
 ## Run locally
 
-**Requirements:** Node.js 22 and npm.
+**Requirements:** Node.js 22, npm, and PostgreSQL for the API.
+
+API (`apps/api`):
 
 ```bash
+cd apps/api
+cp .env.example .env      # fill in DATABASE_URL and JWT_SECRET
+npm ci
+npm run prisma:generate
+npm run prisma:deploy
+npm run dev
+```
+
+Web (`apps/web`, served on http://localhost:3001):
+
+```bash
+cd apps/web
+cp .env.example .env
 npm ci
 npm run dev
 ```
 
-Visit http://localhost:5173. The prototype runs without PostgreSQL or an API server. Leave `VITE_API_URL` unset or empty to enable the browser-based demo. Demo state is stored in your browser; clearing site storage resets local changes.
-
 ## Development
 
-| Command | Description |
-| --- | --- |
-| `npm test` | Run unit tests for shared logic and the web prototype. |
-| `npm run build` | Create a production build in `dist/`. |
-| `npm run preview` | Serve the production build locally. |
-| `npm run e2e` | Run Playwright tests against the demo. |
+| Location | Command | Description |
+| --- | --- | --- |
+| root | `npm test` | Run unit tests for `shared/`. |
+| `apps/web` | `npm run lint` / `npm run typecheck` | Lint and type-check the web app. |
+| `apps/web` | `npm run build` | Production build. |
+| `apps/web` | `npm run e2e` | Playwright tests (`npx playwright install chromium` first). |
+| `apps/api` | `npm test` | Jest unit tests. |
+| `apps/api` | `npm run openapi:check` | Verify the generated OpenAPI spec and types are current. |
+| `apps/api` | `npm run test:db` | Database integration tests (needs PostgreSQL). |
 
-Install the browser before the first end-to-end run:
-
-```bash
-npx playwright install chromium
-npm run e2e
-```
-
-GitHub Actions runs unit tests, builds the web app, and exercises browser flows on pushes and pull requests.
+GitHub Actions ([.github/workflows/](.github/workflows/)) runs web checks and API checks on pushes and pull requests.
 
 ## Repository layout
 
 ```text
 apps/
-  web/               Current React/Vite prototype; planned Next.js frontend
-  api/               Reserved for the planned NestJS backend (no service yet)
-shared/              Search, scoring, and policy logic
-drafts/
-  api-v1/            Archived Express/PostgreSQL backend
-docs/                Product and architecture documentation
-.github/workflows/    Automated checks
+  web/               Next.js 16 frontend
+  api/               NestJS + Prisma backend
+shared/              Search, scoring, policy logic, and generated API types (with tests)
+drafts/              Archived legacy code (api-v1, web-v1); not maintained or deployed
+docs/                Product documentation
+.github/workflows/   Automated checks
 ```
 
-The [archived backend](drafts/api-v1/) includes its tests and former Vercel entry point. It is retained for reference, not deployed. Some [documentation](docs/) describes that earlier implementation.
-
-## Deployment status
-
-[vercel.json](vercel.json) builds and serves the static frontend only. No backend function, API route, or scheduled job is configured. The Vercel build clears `VITE_API_URL` to keep the deployed app in demo mode. Changes to this repository do not affect an existing deployment until it is redeployed.
-
-For the backend rewrite, start in [apps/api/](apps/api/). Review the archived code and documentation as references, not as production-ready components.
+Code under [drafts/](drafts/) is kept for reference only. Some [documentation](docs/) may describe those earlier implementations.
