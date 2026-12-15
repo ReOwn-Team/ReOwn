@@ -102,7 +102,7 @@ dialog.auth-dialog {
 }
 .auth-body .button.primary {
     background: var(--header-brand);
-    color: white;
+    color: var(--on-header-brand);
 }
 .auth-body .button.primary:hover:not(:disabled) {
     background: color-mix(in srgb, var(--header-brand), black 8%);

@@ -5,7 +5,7 @@ test("logo provides press feedback and respects reduced motion", async ({
 }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/browse");
-    const logo = page.getByRole("link", { name: "ReOwn — trang chủ" });
+    const logo = page.getByRole("link", { name: "ReOwn, trang chủ" });
     const image = logo.locator("img");
     const box = await logo.boundingBox();
     expect(box).not.toBeNull();

@@ -173,7 +173,7 @@ export function MobileNav() {
                                 onClick={() => setAuthOpen(true)}
                             >
                                 <UserRound aria-hidden="true" />
-                                <span>Tài khoản</span>
+                                <span>Đăng nhập</span>
                             </button>
                         )}
                     </HighlightItem>

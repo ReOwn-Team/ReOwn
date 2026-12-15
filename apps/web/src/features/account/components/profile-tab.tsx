@@ -184,14 +184,16 @@ export function ProfileTab({ onVerify }: { onVerify: () => void }) {
                                 key={label}
                                 className="profile-verification-item"
                             >
-                                <Icon
-                                    size={19}
-                                    strokeWidth={1.6}
-                                    aria-hidden="true"
-                                />
-                                <div>
-                                    <dt>{label}</dt>
-                                    <dd>{value}</dd>
+                                <dt>
+                                    <Icon
+                                        size={19}
+                                        strokeWidth={1.6}
+                                        aria-hidden="true"
+                                    />
+                                    {label}
+                                </dt>
+                                <dd>
+                                    {value}
                                     {label === "Xác thực danh tính" && (
                                         <button
                                             className="profile-verify"
@@ -205,7 +207,7 @@ export function ProfileTab({ onVerify }: { onVerify: () => void }) {
                                             />
                                         </button>
                                     )}
-                                </div>
+                                </dd>
                             </div>
                         ))}
                     </dl>

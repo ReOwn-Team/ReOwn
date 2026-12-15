@@ -1,4 +1,4 @@
-import { completeOtp } from "./fixtures";
+import { accountEntry, completeOtp } from "./fixtures";
 import { test, expect, testPassword, type Page } from "./fixtures";
 async function login(page: Page) {
     await page
@@ -116,7 +116,7 @@ test("invalid credentials and rate limits cannot fake a login", async ({
     await expect(dialog.getByRole("alert")).toContainText("quá nhiều");
     await expect(dialog.locator("button[type=submit]")).toBeDisabled();
     await expect(
-        page.getByRole("link", { name: "Tài khoản Nguyễn An" }),
+        accountEntry(page),
     ).toHaveCount(0);
 });
 test("profile PATCH sends only displayName through the BFF", async ({
@@ -172,7 +172,7 @@ test("logout failures retain the session and successful logout propagates betwee
         "Máy chủ",
     );
     await expect(
-        page.getByRole("link", { name: "Tài khoản Nguyễn An" }),
+        accountEntry(page),
     ).toBeVisible();
     authApi.logoutFailure = null;
     await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
@@ -341,7 +341,7 @@ test("login remains usable when marketplace storage never finishes initializing"
     await expect(trigger).toBeEnabled();
     await login(page);
     await expect(
-        page.getByRole("link", { name: "Tài khoản Nguyễn An", exact: true }),
+        accountEntry(page),
     ).toBeVisible();
     expect(hydrationErrors).toEqual([]);
 });
@@ -383,10 +383,7 @@ test("reload disables login until cookie restoration finishes", async ({
             await expect(page.locator("dialog.auth-dialog")).toHaveCount(0);
         }
         await expect(
-            page.getByRole("link", {
-                name: "Tài khoản Nguyễn An",
-                exact: true,
-            }),
+            accountEntry(page),
         ).toBeVisible();
         await expect(page.locator("dialog.auth-dialog")).toHaveCount(0);
         await expect(

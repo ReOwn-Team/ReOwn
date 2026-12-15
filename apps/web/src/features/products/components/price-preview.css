@@ -116,7 +116,7 @@
   font-size: 12px;
 }
 .price-preview-monthly strong {
-  color: #ff3b30;
+  color: var(--price);
   font-family: "Manrope", var(--font-app);
   font-size: 27px;
   font-weight: 800;

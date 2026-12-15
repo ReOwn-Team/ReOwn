@@ -250,7 +250,7 @@
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.035em;
-  color: #ff3b30;
+  color: var(--price);
   font-variant-numeric: tabular-nums;
 }
 .product-actions {
@@ -811,7 +811,7 @@
   }
   .purchase-dock strong {
     font-size: 18px;
-    color: #ff3b30;
+    color: var(--price);
   }
   .purchase-dock small {
     display: none;

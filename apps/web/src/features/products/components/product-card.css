@@ -29,7 +29,7 @@
   border-radius: 12px;
 }
 .product-card .product-price {
-  color: #ff3b30;
+  color: var(--price);
   font-family: var(--font-app);
   font-size: 20px;
   font-weight: 500;

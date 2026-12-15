@@ -501,7 +501,7 @@
 }
 .sell-form-sections .button.primary {
     background: var(--header-brand);
-    color: white;
+    color: var(--on-header-brand);
 }
 .sell-form-sections .button.primary:hover:not(:disabled) {
     background: color-mix(in srgb, var(--header-brand), black 8%);

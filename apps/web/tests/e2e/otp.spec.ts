@@ -1,4 +1,4 @@
-import { test, expect, testPassword } from "./fixtures";
+import { test, expect, testPassword, accountEntry } from "./fixtures";
 
 test("login requires email OTP and rejects a wrong code before creating a session", async ({
     page,
@@ -19,7 +19,7 @@ test("login requires email OTP and rejects a wrong code before creating a sessio
         dialog.getByLabel("Mã xác nhận", { exact: true }),
     ).toBeFocused();
     await expect(
-        page.getByRole("link", { name: "Tài khoản Nguyễn An", exact: true }),
+        accountEntry(page),
     ).toHaveCount(0);
     expect(
         (await context.cookies()).some(
@@ -31,7 +31,7 @@ test("login requires email OTP and rejects a wrong code before creating a sessio
     await dialog.getByLabel("Mã xác nhận", { exact: true }).fill("123456");
     await expect(dialog).toHaveCount(0);
     await expect(
-        page.getByRole("link", { name: "Tài khoản Nguyễn An", exact: true }),
+        accountEntry(page),
     ).toBeVisible();
     await page.reload();
     await expect(page.getByLabel("Tên hiển thị")).toHaveValue("Nguyễn An");
@@ -63,7 +63,7 @@ test("OTP resend replaces the code and returning to credentials does not authent
         "",
     );
     await expect(
-        page.getByRole("link", { name: "Tài khoản Nguyễn An", exact: true }),
+        accountEntry(page),
     ).toHaveCount(0);
     await dialog.getByLabel("Mật khẩu", { exact: true }).fill(testPassword);
     await dialog.locator('button[type="submit"]').click();

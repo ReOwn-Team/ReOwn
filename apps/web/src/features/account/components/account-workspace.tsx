@@ -74,6 +74,11 @@ export function AccountWorkspace({ children }: { children: ReactNode }) {
                   ? "Mật khẩu & bảo mật"
                   : "Tài khoản";
 
+    const hasOwnHeading =
+        /^\/orders\/[^/]+/.test(pathname) ||
+        pathname === "/sell" ||
+        params.get("tab") === "installments";
+
     return (
         <div className="container account-workspace">
             <aside
@@ -114,7 +119,10 @@ export function AccountWorkspace({ children }: { children: ReactNode }) {
                 />
                 {actions}
             </details>
-            <div className="account-workspace-content">{children}</div>
+            <div className="account-workspace-content">
+                {hasOwnHeading ? null : <h1 className="sr-only">{active}</h1>}
+                {children}
+            </div>
         </div>
     );
 }

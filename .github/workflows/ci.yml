@@ -45,6 +45,8 @@ jobs:
             - name: Build Next.js
               working-directory: .
               run: npm run build
+              env:
+                  NEXT_PUBLIC_HCAPTCHA_SITEKEY: 10000000-ffff-ffff-ffff-000000000001
             - name: Cài Chromium cho Playwright
               working-directory: apps/web
               run: npx playwright install --with-deps chromium
