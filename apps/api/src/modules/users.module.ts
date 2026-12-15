@@ -10,7 +10,10 @@ import { AuthCookieProvider } from "../providers/auth-cookie.provider";
 import { CookieCsrfGuard } from "../guards/cookie-csrf.guard";
 import { SessionsService } from "../services/sessions.service";
 import { AccessTokenGuard } from "../guards/access-token.guard";
-import { createAuthRateLimit } from "../middlewares/auth-rate-limit.middleware";
+import {
+    createAuthIdentifierRateLimit,
+    createAuthRateLimit,
+} from "../middlewares/auth-rate-limit.middleware";
 import { PrismaModule } from "../prisma/prisma.module";
 import { AccessTokenProvider } from "../providers/access-token.provider";
 import { PasswordProvider } from "../providers/password.provider";
@@ -38,7 +41,7 @@ import { UsersService } from "../services/users.service";
 export class UsersModule implements NestModule {
     configure(consumer: MiddlewareConsumer): void {
         consumer
-            .apply(createAuthRateLimit())
+            .apply(createAuthRateLimit(), ...createAuthIdentifierRateLimit())
             .forRoutes(
                 {
                     path: "users/register",
