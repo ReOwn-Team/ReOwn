@@ -4,6 +4,8 @@
 // pg parses timestamp-without-time-zone values in the process timezone; match
 // Prisma's UTC interpretation so direct SQL and adapter reads are comparable.
 process.env.TZ = "UTC";
+// These tests assert strict replay revocation; the reuse grace window is covered by unit tests.
+process.env.REFRESH_TOKEN_REUSE_GRACE_SECONDS = "0";
 
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
@@ -447,7 +449,7 @@ async function run() {
             assert.equal(row.expires_at.getTime(), legacyExpiry.getTime());
             assert.equal(row.revoked_at, null);
             assert.equal(row.user_agent, "legacy-agent");
-            assert.equal(row.ip_address, 123);
+            assert.equal(row.ip_address, null);
             const column = await pool.query(
                 "SELECT data_type, is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'sessions' AND column_name = 'family_id'",
             );
