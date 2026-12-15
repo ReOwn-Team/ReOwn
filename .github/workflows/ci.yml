@@ -43,13 +43,13 @@ jobs:
               working-directory: apps/web
               run: npm run typecheck
             - name: Build Next.js
-              working-directory: .
+              working-directory: apps/web
               run: npm run build
             - name: Cài Chromium cho Playwright
               working-directory: apps/web
               run: npx playwright install --with-deps chromium
             - name: Smoke test trình duyệt
-              working-directory: .
+              working-directory: apps/web
               run: npm run e2e
             - uses: actions/upload-artifact@v6
               if: failure()
