@@ -4,6 +4,8 @@
 // pg parses timestamp-without-time-zone values in the process timezone; match
 // Prisma's UTC interpretation so direct SQL and adapter reads are comparable.
 process.env.TZ = "UTC";
+// These tests assert strict replay revocation; the reuse grace window is covered by unit tests.
+process.env.REFRESH_TOKEN_REUSE_GRACE_SECONDS = "0";
 
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
