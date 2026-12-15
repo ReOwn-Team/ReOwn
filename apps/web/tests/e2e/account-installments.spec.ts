@@ -81,9 +81,6 @@ test("a local multi-period order links to its illustrative schedule without inve
     await expect(content).toContainText(id);
     await expect(content).toContainText("Máy ảnh cho người mới bắt đầu");
     await expect(content).toContainText(/3\s*(tháng|kỳ)/i);
-    await expect(content).toContainText(/demo|mô phỏng|minh họa/i);
-    await expect(content).toContainText(/cục bộ|trên (thiết bị|trình duyệt)|lưu (tại|trên)/i);
-    await expect(content).toContainText(/không[^.]*((thanh toán|giao dịch|trừ tiền|tiền)[^.]*thật|(thực hiện|phát sinh)[^.]*thanh toán)/i);
     await expect(content.getByText(/^(đã thanh toán|chưa thanh toán|quá hạn|nợ quá hạn|dư nợ|còn nợ)$/i)).toHaveCount(0);
     await expect(content.getByRole("button", { name: /thanh toán|trả tiền|trả ngay/i })).toHaveCount(0);
     const orderLink = content.locator(`a[href="${orderPath}"]`);

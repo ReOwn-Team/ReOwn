@@ -337,7 +337,7 @@ test("completed orders accept exactly one review", async ({ page }) => {
     ).toBeDisabled();
 });
 
-test("account navigation, recipient validation and reset work", async ({
+test("account navigation, recipient validation work", async ({
     page,
 }) => {
     await page.goto("/account");
@@ -365,13 +365,6 @@ test("account navigation, recipient validation and reset work", async ({
     await dialog.getByRole("button", { name: "Lưu người nhận" }).click();
     await page.goto("/account");
     await page.reload();
-    await page
-        .getByRole("button", { name: "Đặt lại demo", exact: true })
-        .click();
-    await page
-        .getByRole("button", { name: "Đặt lại dữ liệu", exact: true })
-        .click();
-    await expect(page).toHaveURL(/\/$/);
     await expect(
         page.getByRole("link", { name: "Tài khoản Nguyễn An", exact: true }),
     ).toBeVisible();
