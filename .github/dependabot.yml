@@ -6,6 +6,16 @@ updates:
       schedule:
           interval: weekly
       open-pull-requests-limit: 5
+      ignore:
+          - dependency-name: typescript
+            update-types:
+                - version-update:semver-major
+          - dependency-name: eslint
+            update-types:
+                - version-update:semver-major
+          - dependency-name: "@types/node"
+            update-types:
+                - version-update:semver-major
       groups:
           shared:
               patterns:
@@ -19,6 +29,16 @@ updates:
       schedule:
           interval: weekly
       open-pull-requests-limit: 5
+      ignore:
+          - dependency-name: typescript
+            update-types:
+                - version-update:semver-major
+          - dependency-name: eslint
+            update-types:
+                - version-update:semver-major
+          - dependency-name: "@types/node"
+            update-types:
+                - version-update:semver-major
       groups:
           web:
               patterns:
@@ -32,10 +52,31 @@ updates:
       schedule:
           interval: weekly
       open-pull-requests-limit: 5
+      ignore:
+          - dependency-name: typescript
+            update-types:
+                - version-update:semver-major
+          - dependency-name: eslint
+            update-types:
+                - version-update:semver-major
+          - dependency-name: "@types/node"
+            update-types:
+                - version-update:semver-major
       groups:
+          nestjs:
+              patterns:
+                  - "@nestjs/*"
+          zod:
+              patterns:
+                  - "zod"
+                  - "@asteasolutions/zod-to-openapi"
           api:
               patterns:
                   - "*"
+              exclude-patterns:
+                  - "@nestjs/*"
+                  - "zod"
+                  - "@asteasolutions/zod-to-openapi"
               update-types:
                   - minor
                   - patch
