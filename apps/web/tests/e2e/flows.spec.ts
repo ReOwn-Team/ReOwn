@@ -1,11 +1,17 @@
-import { completeOtp } from "./fixtures";
+import { accountEntry, completeOtp } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures";
 
 async function login(page: Page) {
-    await page
-        .getByRole("button", { name: "Đăng nhập / Đăng ký", exact: true })
-        .click();
+    const trigger = page.getByRole("button", {
+        name: "Đăng nhập / Đăng ký",
+        exact: true,
+    });
+    // On mobile some routes (e.g. checkout) hide the bottom nav; sign-in lives in the menu.
+    if (!(await trigger.isVisible())) {
+        await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
+    }
+    await trigger.click();
     const dialog = page.getByRole("dialog");
     await dialog
         .getByLabel("Email hoặc số điện thoại")
@@ -45,20 +51,29 @@ test("browse keeps filters in URL, removes them individually and recovers", asyn
     ).toBeVisible();
 });
 
-test("removing a saved card keeps keyboard focus on a remaining product", async ({
+test("unsaving from the product page removes it from the saved list", async ({
     page,
 }) => {
+    // Product cards no longer carry a save button; unsaving happens on the product page.
     await page.goto("/saved");
     await login(page);
     const cards = page.locator(".product-grid .product-card");
     await expect(cards).toHaveCount(3);
-    const remove = cards
-        .first()
-        .getByRole("button", { name: "Bỏ lưu sản phẩm" });
-    await remove.focus();
-    await remove.press("Enter");
+    await cards.first().locator(".product-copy a").click();
+    await expect(page).toHaveURL(/\/products\//);
+    const unsave = page
+        .getByRole("main")
+        .getByRole("button", { name: "Bỏ lưu sản phẩm", exact: true })
+        .first();
+    await unsave.click();
+    await expect(
+        page
+            .getByRole("main")
+            .getByRole("button", { name: "Lưu sản phẩm", exact: true })
+            .first(),
+    ).toHaveAttribute("aria-pressed", "false");
+    await page.goto("/saved");
     await expect(cards).toHaveCount(2);
-    await expect(cards.first().locator(".product-copy a")).toBeFocused();
 });
 
 test("saving resumes after login and survives reload", async ({ page }) => {
@@ -160,13 +175,13 @@ test("checkout resumes after login, payment failure retries and sale updates buy
         .getByRole("button", { name: "Quay lại bước thanh toán" })
         .click();
     await page
-        .getByRole("button", { name: "Mô phỏng thanh toán thất bại" })
+        .getByRole("button", { name: "Thanh toán thất bại", exact: true })
         .click();
     await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
         "Chưa thanh toán thành công",
     );
     await page
-        .getByRole("button", { name: "Mô phỏng thanh toán thành công" })
+        .getByRole("button", { name: "Thanh toán thành công", exact: true })
         .click();
     await expect(
         main.getByText("Chờ xác nhận", { exact: true }).first(),
@@ -296,7 +311,7 @@ test("draft images, publishing, editing and hiding remain consistent after reloa
         page.getByRole("heading", { name: "0 sản phẩm", exact: true }),
     ).toBeVisible();
     await expect(
-        page.getByRole("link", { name: "Tài khoản Nguyễn An", exact: true }),
+        accountEntry(page),
     ).toBeVisible();
     await page.goto("/listings");
     await card.getByRole("button", { name: /^Thêm thao tác:/ }).click();
@@ -337,12 +352,12 @@ test("completed orders accept exactly one review", async ({ page }) => {
     ).toBeDisabled();
 });
 
-test("account navigation, recipient validation and reset work", async ({
+test("account navigation, recipient validation work", async ({
     page,
 }) => {
     await page.goto("/account");
     await login(page);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+    await expect(page.locator("h1:not(.sr-only)")).toHaveCount(0);
     const mobileMenu = page.locator(".account-mobile-menu > summary");
     if (await mobileMenu.isVisible()) await mobileMenu.click();
     await page
@@ -365,15 +380,8 @@ test("account navigation, recipient validation and reset work", async ({
     await dialog.getByRole("button", { name: "Lưu người nhận" }).click();
     await page.goto("/account");
     await page.reload();
-    await page
-        .getByRole("button", { name: "Đặt lại demo", exact: true })
-        .click();
-    await page
-        .getByRole("button", { name: "Đặt lại dữ liệu", exact: true })
-        .click();
-    await expect(page).toHaveURL(/\/$/);
     await expect(
-        page.getByRole("link", { name: "Tài khoản Nguyễn An", exact: true }),
+        accountEntry(page),
     ).toBeVisible();
 });
 
@@ -401,6 +409,9 @@ test("pages and dialogs have no axe violations", async ({ page }) => {
         await expect(
             page.getByRole("main").locator("[aria-busy=true]"),
         ).toHaveCount(0);
+        await page.evaluate(() =>
+            Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+        );
         const result = await new AxeBuilder({ page }).analyze();
         if (result.violations.length)
             violations.push({

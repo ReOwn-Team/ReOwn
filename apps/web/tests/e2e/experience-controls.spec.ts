@@ -3,11 +3,13 @@ import AxeBuilder from "@axe-core/playwright";
 
 test("category navigation has no list markers", async ({ page }) => {
   await page.goto("/");
-  expect(
-    await page
-      .locator(".home-categories ul")
-      .evaluate((element) => getComputedStyle(element).listStyleType),
-  ).toBe("none");
+  const styles = await page
+    .locator(".home-categories ul")
+    .evaluateAll((elements) =>
+      elements.map((element) => getComputedStyle(element).listStyleType),
+    );
+  expect(styles.length).toBeGreaterThan(0);
+  expect(styles.every((style) => style === "none")).toBe(true);
 });
 
 test("mobile bottom navigation stays on screen and the hamburger menu supports dismissal and navigation", async ({
@@ -141,7 +143,7 @@ test("mobile purchase dock follows visibility and leaves payment choice to check
   await expect(dock).toHaveCount(0);
   await page.evaluate(() => window.scrollBy(0, window.innerHeight));
   await expect(dock).toBeVisible();
-  await expect(dock).toContainText("Chọn thanh toán ở bước tiếp theo");
+  await expect(dock).toContainText("Kiểm tra thanh toán ở bước tiếp theo");
   await dock
     .getByRole("button", { name: "Tiếp tục đặt hàng", exact: true })
     .click();

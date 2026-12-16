@@ -46,9 +46,7 @@ test("all screens fit the responsive matrix and local assets render", async ({
             await page.goto(route);
             const main = page.getByRole("main");
             if (accountListRoutes.has(route))
-                await expect(
-                    main.getByRole("heading", { level: 1 }),
-                ).toHaveCount(0);
+                await expect(main.locator("h1:not(.sr-only)")).toHaveCount(0);
             else
                 await expect(
                     main.getByRole("heading", { level: 1 }),
@@ -150,9 +148,10 @@ test("registration fits short screens and keeps close reachable while scrolling"
             .getByRole("button", { name: "Đăng ký", exact: true })
             .click();
         const bounds = await dialog.boundingBox();
-        expect(bounds!.y).toBeGreaterThanOrEqual(15);
-        expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height - 15);
-        expect(bounds!.width).toBeLessThanOrEqual(width - 32);
+        // Mobile auth dialog keeps a 12px gutter (auth.css, max-width: 767px).
+        expect(bounds!.y).toBeGreaterThanOrEqual(11);
+        expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height - 11);
+        expect(bounds!.width).toBeLessThanOrEqual(width - 23);
         const tabs = dialog.locator(".auth-tabs");
         const tabBounds = await tabs.boundingBox();
         expect(tabBounds!.y).toBeGreaterThanOrEqual(bounds!.y);
@@ -174,7 +173,7 @@ test("registration fits short screens and keeps close reachable while scrolling"
         const close = dialog.getByRole("button", { name: "Đóng", exact: true });
         const closeBounds = await close.boundingBox();
         expect(closeBounds!.y).toBeGreaterThanOrEqual(bounds!.y);
-        expect(closeBounds!.y + closeBounds!.height).toBeLessThan(height - 15);
+        expect(closeBounds!.y + closeBounds!.height).toBeLessThan(height - 11);
         await close.click();
         await expect(dialog).toHaveCount(0);
         await expect(trigger).toBeFocused();

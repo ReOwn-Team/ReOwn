@@ -510,3 +510,10 @@ export async function completeOtp(page: Page, code = "123456") {
     await dialog.getByLabel("Mã xác nhận", { exact: true }).fill(code);
     await expect(dialog).toHaveCount(0);
 }
+
+/** Account entry: dropdown button on desktop, nav link on mobile. */
+export function accountEntry(page: Page) {
+    return page
+        .getByRole("button", { name: "Tài khoản Nguyễn An", exact: true })
+        .or(page.getByRole("link", { name: "Tài khoản Nguyễn An", exact: true }));
+}

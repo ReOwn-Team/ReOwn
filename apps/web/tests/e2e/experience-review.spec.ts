@@ -14,7 +14,7 @@ test("customer journeys keep their primary content reachable on every screen", a
   if (directory) mkdirSync(directory, { recursive: true });
   async function inspect(name: string, path: string) {
     await page.goto(path);
-    await expect(page.locator("main h1").first()).toBeVisible();
+    await expect(page.locator("main :is(h1, h2, article)").first()).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -24,7 +24,7 @@ test("customer journeys keep their primary content reachable on every screen", a
     expect(errors, `Runtime errors on ${path}`).toEqual([]);
     expect(
       await page.evaluate(() => getComputedStyle(document.body).fontFamily),
-    ).toContain("Be Vietnam Pro");
+    ).toContain("Inter");
     if (directory)
       await page.screenshot({
         path: join(directory, `${testInfo.project.name}-${name}.png`),

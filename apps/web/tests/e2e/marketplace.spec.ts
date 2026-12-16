@@ -21,7 +21,7 @@ test("product cards keep imagery clear and use a stable red price", async ({
   await expect(card.locator("time")).toHaveText("38 phút trước");
   await expect(card.locator(".product-photo button")).toHaveCount(0);
   const price = card.locator(".product-price");
-  await expect(price).toHaveCSS("color", "rgb(255, 59, 48)");
+  await expect(price).toHaveCSS("color", "rgb(217, 45, 32)");
   const title = card.getByRole("link", {
     name: "Bộ sách cho kỳ học mới",
     exact: true,

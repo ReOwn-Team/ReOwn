@@ -228,7 +228,7 @@
 }
 .profile-fields input[readonly] {
     background: var(--surface-muted);
-    color: var(--muted);
+    color: var(--foreground);
 }
 .profile-contact-hint {
     margin: 14px 0 0;
@@ -244,7 +244,7 @@
 }
 .profile-save .button.primary {
     background: var(--header-brand);
-    color: white;
+    color: var(--on-header-brand);
 }
 .profile-save .button.primary:hover:not(:disabled) {
     background: color-mix(in srgb, var(--header-brand), black 8%);
@@ -256,23 +256,23 @@
     margin-top: 16px;
 }
 .profile-verification-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
     padding: 16px 0;
 }
 .profile-verification-item + .profile-verification-item {
     border-top: 1px solid var(--border);
 }
-.profile-verification-item > svg {
+.profile-verification-item > dt > svg {
     flex-shrink: 0;
-    margin-top: 2px;
     color: var(--muted);
 }
-.profile-verification-item > div {
+.profile-verification-item > dd {
     min-width: 0;
+    margin-left: 33px;
 }
 .profile-verification .profile-overview dt {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     margin: 0 0 4px;
     color: var(--foreground);
     font-size: 13px;

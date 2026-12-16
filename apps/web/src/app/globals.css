@@ -16,7 +16,11 @@
     --border: #e5e5e9;
     --control-border: #85897e;
     --brand: #e67e22;
+    --on-brand: #1d1d1f;
     --header-brand: #ed8324;
+    --on-header-brand: #1d1d1f;
+    --on-header-brand-icon: brightness(0);
+    --price: #d92d20;
     --brand-strong: #a4411c;
     --brand-soft: #fff3e8;
     --focus: #2459a6;
@@ -41,7 +45,11 @@
     --border: #34343a;
     --control-border: #7a7d86;
     --brand: #f0903a;
+    --on-brand: #1d1d1f;
     --header-brand: #c4601a;
+    --on-header-brand: #fff;
+    --on-header-brand-icon: none;
+    --price: #ff6b5f;
     --brand-strong: #ffb07a;
     --brand-soft: #3a2616;
     --focus: #7aa7ee;
@@ -2269,11 +2277,11 @@ main ul:not([class]) {
         padding-inline: 16px;
         border: 0;
         background: var(--header-brand);
-        color: white;
+        color: var(--on-header-brand);
         border-radius: 10px;
     }
     .site-header .header-sell .figma-icon {
-        filter: none;
+        filter: var(--on-header-brand-icon);
     }
     .site-header .header-sell:hover {
         background: color-mix(in srgb, var(--header-brand), black 8%);
