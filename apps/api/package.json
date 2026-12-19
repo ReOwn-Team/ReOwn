@@ -20,9 +20,9 @@
     },
     "dependencies": {
         "@asteasolutions/zod-to-openapi": "^9.1.0",
-        "@nestjs/common": "^11.2.12",
-        "@nestjs/core": "^11.2.12",
-        "@nestjs/platform-express": "^11.2.12",
+        "@nestjs/common": "^11.2.14",
+        "@nestjs/core": "^11.2.14",
+        "@nestjs/platform-express": "^11.2.14",
         "@nestjs/swagger": "^11.4.8",
         "@prisma/adapter-pg": "^7.10.1",
         "@prisma/client": "^7.10.1",
@@ -38,7 +38,7 @@
     "devDependencies": {
         "@nestjs/cli": "^11.0.0",
         "@nestjs/schematics": "^11.0.0",
-        "@nestjs/testing": "^11.2.12",
+        "@nestjs/testing": "^11.2.14",
         "@types/cookie-parser": "^1.4.10",
         "@types/express": "^5.0.6",
         "@types/jest": "^30.0.0",
