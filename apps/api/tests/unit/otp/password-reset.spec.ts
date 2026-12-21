@@ -41,8 +41,12 @@ describe("password reset via email OTP", () => {
         const a = await t.service.forgotPassword({ email: known.email });
         const b = await t.service.forgotPassword({ email: "nobody@example.com" });
         expect(Object.keys(a).sort()).toEqual(Object.keys(b).sort());
-        expect(a).toMatchObject({ requiresOtp: true, expiresIn: 300, resendAfter: 60 });
-        expect(b).toMatchObject({ requiresOtp: true, expiresIn: 300, resendAfter: 60 });
+        // expiresIn is floored from the remaining ms, so a slow run may see 299.
+        for (const c of [a, b]) {
+            expect(c).toMatchObject({ requiresOtp: true, resendAfter: 60 });
+            expect(c.expiresIn).toBeGreaterThanOrEqual(299);
+            expect(c.expiresIn).toBeLessThanOrEqual(300);
+        }
         expect(a.challengeId).toHaveLength(43);
         expect(b.challengeId).toHaveLength(43);
         expect(a.emailHint).toBe("a***@example.com");

@@ -71,6 +71,7 @@ describe("SessionsService", () => {
             create: mockQuery(),
             updateMany: mockQuery(),
             findFirst: mockQuery(),
+            findMany: mockQuery(),
         },
     };
     const prisma = {
@@ -540,6 +541,297 @@ describe("SessionsService", () => {
             await expect(service.revoke(oldToken)).rejects.toBe(error);
 
             expect(transactionEvents).toEqual(["begin", "rollback"]);
+        });
+    });
+
+    describe("revokeAllForUser", () => {
+        it("locks every live family (deduplicated, sorted) before revoking, skipping the kept family", async () => {
+            tx.session.findMany.mockResolvedValue([
+                { familyId: "f-b" },
+                { familyId: "f-a" },
+                { familyId: "f-b" },
+            ]);
+            tx.session.updateMany.mockResolvedValue({ count: 3 });
+
+            await expect(
+                service.revokeAllForUser(
+                    userId,
+                    "keep",
+                    tx as unknown as Prisma.TransactionClient,
+                ),
+            ).resolves.toBe(3);
+
+            const scope = {
+                userId,
+                revokedAt: null,
+                familyId: { not: "keep" },
+            };
+            expect(tx.session.findMany).toHaveBeenCalledWith({
+                where: scope,
+                select: { familyId: true },
+                distinct: ["familyId"],
+            });
+            expect(
+                tx.$queryRaw.mock.calls.map(([, lockedFamily]) => lockedFamily),
+            ).toEqual(["f-a", "f-b"]);
+            expect(tx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
+                tx.session.updateMany.mock.invocationCallOrder[0],
+            );
+            expect(tx.session.updateMany).toHaveBeenCalledWith({
+                where: scope,
+                data: { revokedAt: now },
+            });
+            // Runs inside the caller's transaction, never a separate one.
+            expect(prisma.$transaction).not.toHaveBeenCalled();
+        });
+
+        it("opens its own READ COMMITTED transaction when no client is given, so the locks are held", async () => {
+            tx.session.findMany.mockResolvedValue([{ familyId }]);
+
+            await service.revokeAllForUser(userId);
+
+            expect(prisma.$transaction).toHaveBeenCalledWith(
+                expect.any(Function),
+                { isolationLevel: "ReadCommitted" },
+            );
+            expect(tx.session.updateMany).toHaveBeenCalledWith({
+                where: { userId, revokedAt: null },
+                data: { revokedAt: now },
+            });
+            expect(transactionEvents).toEqual(["begin", "commit"]);
+        });
+    });
+
+    describe("rotate racing revokeAllForUser (simulated READ COMMITTED + advisory locks, not a PostgreSQL integration test)", () => {
+        type Row = {
+            id: string;
+            userId: string;
+            familyId: string;
+            refreshTokenHash: string;
+            expiresAt: Date;
+            revokedAt: Date | null;
+            lastUsedAt: Date | null;
+        };
+        type Where = {
+            id?: string;
+            userId?: string;
+            familyId?: string | { not: string };
+            revokedAt?: null;
+            refreshTokenHash?: string;
+            expiresAt?: { gt: Date };
+        };
+        const matches = (row: Row, where: Where) =>
+            (where.id === undefined || row.id === where.id) &&
+            (where.userId === undefined || row.userId === where.userId) &&
+            (where.refreshTokenHash === undefined ||
+                row.refreshTokenHash === where.refreshTokenHash) &&
+            (where.revokedAt === undefined || row.revokedAt === null) &&
+            (where.expiresAt === undefined ||
+                row.expiresAt > where.expiresAt.gt) &&
+            (where.familyId === undefined ||
+                (typeof where.familyId === "string"
+                    ? row.familyId === where.familyId
+                    : row.familyId !== where.familyId.not));
+        const flush = async () => {
+            for (let i = 0; i < 50; i += 1) await Promise.resolve();
+        };
+        const deferred = () => {
+            let resolve!: () => void;
+            const promise = new Promise<void>((r) => (resolve = r));
+            return { promise, resolve };
+        };
+
+        let committed: Map<string, Row>;
+        let commits: number;
+        let hooks: {
+            beforeRead?: Promise<void>;
+            beforeUpdateMany?: Promise<void>;
+        };
+
+        beforeEach(() => {
+            committed = new Map([
+                [
+                    familyId,
+                    {
+                        id: familyId,
+                        userId,
+                        familyId,
+                        refreshTokenHash: oldHash,
+                        expiresAt,
+                        revokedAt: null,
+                        lastUsedAt: null,
+                    },
+                ],
+            ]);
+            commits = 0;
+            hooks = {};
+            const locks = new Map<string, Promise<void>>();
+            prisma.session.findUnique.mockImplementation(async (args) => {
+                const { where } = args as { where: Where };
+                const row = [...committed.values()].find((r) =>
+                    matches(r, where),
+                );
+                return row ? { familyId: row.familyId } : null;
+            });
+            prisma.session.findFirst.mockImplementation(async (args) => {
+                const { where } = args as { where: Where };
+                const row = [...committed.values()].find((r) =>
+                    matches(r, where),
+                );
+                return row ? { id: row.id } : null;
+            });
+            prisma.$transaction.mockImplementation(async (callback) => {
+                // Uncommitted writes stay private to the transaction, as in
+                // READ COMMITTED; each statement reads the latest commits.
+                const pending = new Map<string, Row>();
+                const held: Array<() => void> = [];
+                const view = () => {
+                    const rows = new Map(committed);
+                    for (const [id, row] of pending) rows.set(id, row);
+                    return [...rows.values()];
+                };
+                const client = {
+                    $queryRaw: async (
+                        _strings: TemplateStringsArray,
+                        lockedFamily: string,
+                    ) => {
+                        const previous =
+                            locks.get(lockedFamily) ?? Promise.resolve();
+                        const mine = deferred();
+                        locks.set(
+                            lockedFamily,
+                            previous.then(() => mine.promise),
+                        );
+                        await previous;
+                        held.push(mine.resolve);
+                        return [];
+                    },
+                    session: {
+                        findUnique: async ({ where }: { where: Where }) => {
+                            await hooks.beforeRead;
+                            const row = view().find((r) => matches(r, where));
+                            return row
+                                ? { ...row, user: { status: "active" } }
+                                : null;
+                        },
+                        findFirst: async ({ where }: { where: Where }) => {
+                            const row = view().find((r) => matches(r, where));
+                            return row ? { id: row.id } : null;
+                        },
+                        findMany: async ({ where }: { where: Where }) =>
+                            view()
+                                .filter((r) => matches(r, where))
+                                .map((r) => ({ familyId: r.familyId })),
+                        update: async ({
+                            where,
+                            data,
+                        }: {
+                            where: Where;
+                            data: Partial<Row>;
+                        }) => {
+                            const row = view().find((r) => matches(r, where))!;
+                            pending.set(row.id, { ...row, ...data });
+                            return {};
+                        },
+                        create: async ({ data }: { data: Row }) => {
+                            pending.set(data.id, {
+                                ...data,
+                                revokedAt: null,
+                                lastUsedAt: null,
+                            });
+                            return {};
+                        },
+                        updateMany: async ({
+                            where,
+                            data,
+                        }: {
+                            where: Where;
+                            data: Partial<Row>;
+                        }) => {
+                            await hooks.beforeUpdateMany;
+                            let count = 0;
+                            for (const row of view()) {
+                                if (matches(row, where)) {
+                                    pending.set(row.id, { ...row, ...data });
+                                    count += 1;
+                                }
+                            }
+                            return { count };
+                        },
+                    },
+                };
+                try {
+                    const result = await callback(
+                        client as unknown as Prisma.TransactionClient,
+                    );
+                    for (const [id, row] of pending) committed.set(id, row);
+                    commits += 1;
+                    return result;
+                } finally {
+                    held.forEach((release) => release());
+                }
+            });
+        });
+
+        it("revokes the successor minted by a rotation that was already in flight", async () => {
+            const gate = deferred();
+            hooks.beforeRead = gate.promise;
+
+            const rotation = service.rotate(oldToken);
+            await flush();
+            const revocation = service.revokeAllForUser(userId);
+            await flush();
+            // Revocation must wait for the rotation's family lock.
+            expect(commits).toBe(0);
+
+            gate.resolve();
+            const [grant] = await Promise.all([rotation, revocation]);
+
+            expect(commits).toBe(2);
+            expect(committed.size).toBe(2);
+            const successor = [...committed.values()].find(
+                (row) => row.refreshTokenHash === hash(grant.refreshToken),
+            );
+            expect(successor?.revokedAt).toEqual(now);
+            expect(
+                [...committed.values()].every((row) => row.revokedAt !== null),
+            ).toBe(true);
+            await expect(service.rotate(grant.refreshToken)).rejects.toBeInstanceOf(
+                UnauthorizedException,
+            );
+            await expect(
+                service.assertActive(userId, familyId),
+            ).rejects.toBeInstanceOf(UnauthorizedException);
+        });
+
+        it("refuses a rotation that queued behind the revocation and mints nothing", async () => {
+            const gate = deferred();
+            hooks.beforeUpdateMany = gate.promise;
+
+            const revocation = service.revokeAllForUser(userId);
+            await flush();
+            const rotation = service.rotate(oldToken);
+            await flush();
+            expect(commits).toBe(0);
+
+            gate.resolve();
+            const [rotated] = await Promise.allSettled([rotation, revocation]);
+
+            expect(rotated).toMatchObject({
+                status: "rejected",
+                reason: expect.any(UnauthorizedException),
+            });
+            expect(committed.size).toBe(1);
+            expect(committed.get(familyId)?.revokedAt).toEqual(now);
+        });
+
+        it("leaves the kept family (password change) free to rotate", async () => {
+            await expect(
+                service.revokeAllForUser(userId, familyId),
+            ).resolves.toBe(0);
+            await expect(service.rotate(oldToken)).resolves.toMatchObject({
+                familyId,
+            });
         });
     });
 

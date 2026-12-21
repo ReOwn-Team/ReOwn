@@ -209,18 +209,49 @@ export class SessionsService
      * (the caller's own). Used after password change/reset. Pass the
      * transaction client so the revocation commits atomically with the
      * password update. Rows already revoked keep their original timestamp.
+     *
+     * Concurrency: `rotate` mints a successor while holding its family's
+     * advisory lock. A plain `updateMany` here could run while such a rotation
+     * is in flight; under READ COMMITTED it would not see the successor row
+     * inserted by the uncommitted rotation, so a fresh refresh token would
+     * outlive the password change. To close that window we take the same
+     * family locks (sorted, to avoid lock-order deadlocks) before revoking,
+     * which serialises with every rotation of the affected families:
+     *  - a rotation that got the lock first commits its successor, and the
+     *    `updateMany` below (a new statement, so a new snapshot) revokes it;
+     *  - a rotation that waits re-reads its row after we commit, finds it
+     *    revoked without `lastUsedAt` and fails closed.
+     * Families with no live row are not locked: a rotation there can only
+     * succeed through the reuse grace path, which needs a live successor.
      */
     async revokeAllForUser(
         userId: string,
         keepFamilyId?: string,
-        database: Pick<Prisma.TransactionClient, "session"> = this.prisma,
+        database?: Pick<Prisma.TransactionClient, "session" | "$queryRaw">,
     ): Promise<number> {
+        if (!database) {
+            // Advisory xact locks only hold inside a transaction.
+            return this.prisma.$transaction(
+                (tx) => this.revokeAllForUser(userId, keepFamilyId, tx),
+                { isolationLevel: "ReadCommitted" },
+            );
+        }
+        const scope = {
+            userId,
+            revokedAt: null,
+            ...(keepFamilyId ? { familyId: { not: keepFamilyId } } : {}),
+        };
+        const live = await database.session.findMany({
+            where: scope,
+            select: { familyId: true },
+            distinct: ["familyId"],
+        });
+        const families = [...new Set(live.map((row) => row.familyId))].sort();
+        for (const familyId of families) {
+            await this.lockFamily(database, familyId);
+        }
         const result = await database.session.updateMany({
-            where: {
-                userId,
-                revokedAt: null,
-                ...(keepFamilyId ? { familyId: { not: keepFamilyId } } : {}),
-            },
+            where: scope,
             data: { revokedAt: new Date() },
         });
         return result.count;
@@ -328,7 +359,7 @@ export class SessionsService
     }
 
     private async lockFamily(
-        tx: Prisma.TransactionClient,
+        tx: Pick<Prisma.TransactionClient, "$queryRaw">,
         familyId: string,
     ): Promise<void> {
         // Cast PostgreSQL's void result so Prisma can deserialize the raw query result.
