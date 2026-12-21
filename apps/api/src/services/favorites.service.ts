@@ -28,6 +28,7 @@ type ProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
 export function serializePublicProduct(row: ProductRow) {
     return {
         id: row.id,
+        slug: row.slug,
         title: row.title,
         category: row.category.name,
         description: row.description,

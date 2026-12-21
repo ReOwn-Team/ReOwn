@@ -24,7 +24,9 @@ import {
     createOrderSchema,
     disputeOrderSchema,
     listOrdersQuerySchema,
+    resolveDisputeSchema,
 } from "../dtos/order.dto";
+import { AdminGuard } from "../inspection/admin.guard";
 import { AccessTokenGuard } from "../guards/access-token.guard";
 import type { UserProfile } from "../models/user.model";
 import { ApiErrors, schemaRef } from "../openapi/decorators";
@@ -157,5 +159,33 @@ export class OrdersController {
         body: ReturnType<typeof disputeOrderSchema.parse>,
     ) {
         return this.orders.act(user, id, "dispute", body.reason);
+    }
+}
+
+@ApiTags("admin")
+@ApiBearerAuth("accessToken")
+@UseGuards(AccessTokenGuard, AdminGuard)
+@Controller({ path: "admin", version: "1" })
+export class AdminOrderDisputesController {
+    constructor(private readonly orders: OrdersService) {}
+
+    @Post("reports/:id/resolve-dispute")
+    @HttpCode(200)
+    @ApiOperation({
+        operationId: "adminOrderDisputeResolve",
+        summary:
+            "Close an order_dispute report by marking the cash order completed or cancelled (audited)",
+    })
+    @ApiBody({ schema: schemaRef("ResolveDisputeRequest") })
+    @ApiResponse({ status: 200, schema: schemaRef("ResolveDisputeResponse") })
+    @ApiErrors(400, 401, 403, 404, 409, 500)
+    @Header("Cache-Control", "no-store")
+    resolveDispute(
+        @CurrentUser() admin: UserProfile,
+        @Param("id", new ParseUUIDPipe()) id: string,
+        @Body(new ZodValidationPipe(resolveDisputeSchema))
+        body: ReturnType<typeof resolveDisputeSchema.parse>,
+    ) {
+        return this.orders.resolveDispute(admin.id, id, body);
     }
 }

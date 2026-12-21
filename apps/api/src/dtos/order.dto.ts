@@ -44,3 +44,15 @@ export const listOrdersQuerySchema = z
         limit: z.coerce.number().int().min(1).max(100).default(50),
     })
     .strict();
+
+/**
+ * Admin outcome for a disputed cash order. There is no escrow or refund in the
+ * cash-only model: the admin only records whether the deal went through.
+ */
+export const resolveDisputeSchema = z
+    .object({
+        outcome: z.enum(["completed", "cancelled"]),
+        note: z.string().trim().min(1).max(1000),
+    })
+    .strict();
+export type ResolveDisputeInput = z.infer<typeof resolveDisputeSchema>;

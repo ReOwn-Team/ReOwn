@@ -86,6 +86,11 @@ describe("ProductsService.bySlug", () => {
                     _count: { _all: 3 },
                 }),
             },
+            user: {
+                findUnique: jest
+                    .fn()
+                    .mockResolvedValue({ createdAt: new Date("2026-01-02T00:00:00Z") }),
+            },
             $executeRaw: jest.fn().mockResolvedValue(1),
         };
         const result = await make(prisma).bySlug("tin-0-00000000");
@@ -96,6 +101,11 @@ describe("ProductsService.bySlug", () => {
             activeListings: 3,
             ratingAverage: 4.7,
             ratingCount: 3,
+            memberSince: "2026-01-02T00:00:00.000Z",
+        });
+        expect(prisma.review.aggregate.mock.calls[0][0].where).toEqual({
+            revieweeId: expect.any(String),
+            status: "visible",
         });
         expect(result.product?.rejectionReason).toBeNull();
     });
@@ -136,8 +146,11 @@ describe("ProductsService.sellerProfile", () => {
                 findMany: jest.fn().mockResolvedValue([]),
             },
         };
+        const findUnique = jest
+            .fn()
+            .mockResolvedValue({ createdAt: new Date("2025-05-01T00:00:00Z") });
         await expect(
-            make({ ...base, user: { findFirst: jest.fn().mockResolvedValue(null) } }).sellerProfile(ids[0]),
+            make({ ...base, user: { findFirst: jest.fn().mockResolvedValue(null), findUnique } }).sellerProfile(ids[0]),
         ).rejects.toBeInstanceOf(NotFoundException);
         const profile = await make({
             ...base,
@@ -147,10 +160,14 @@ describe("ProductsService.sellerProfile", () => {
                     displayName: "An",
                     kycStatus: 2,
                 }),
+                findUnique,
             },
         }).sellerProfile(ids[0]);
         expect(profile).toMatchObject({
             verified: true,
+            memberSince: "2025-05-01T00:00:00.000Z",
+            ratingReliable: false,
+            badges: ["kyc_verified"],
             soldCount: 2,
             activeListings: 2,
             ratingAverage: null,

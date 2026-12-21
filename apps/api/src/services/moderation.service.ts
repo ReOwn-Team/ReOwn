@@ -21,6 +21,7 @@ const reportSelect = {
     id: true,
     reporterId: true,
     productId: true,
+    orderId: true,
     reportedUserId: true,
     reasonCode: true,
     description: true,
@@ -244,6 +245,14 @@ export class ModerationService {
 
     async resolve(actorId: string, id: string, input: ResolveReportInput) {
         return this.prisma.$transaction(async (tx) => {
+            const kind = await tx.report.findUnique({
+                where: { id },
+                select: { reasonCode: true, orderId: true },
+            });
+            if (kind?.reasonCode === "order_dispute" && kind.orderId)
+                throw new ConflictException(
+                    "Tranh chấp đơn hàng cần được xử lý bằng resolve-dispute",
+                );
             const now = new Date();
             const updated = await tx.report.updateMany({
                 where: { id, status: { in: OPEN } },

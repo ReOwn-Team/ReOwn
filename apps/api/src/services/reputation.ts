@@ -1,3 +1,7 @@
+/** Review.status values. Only "visible" reviews count publicly; an admin may set "hidden". */
+export const REVIEW_VISIBLE = "visible";
+export const REVIEW_HIDDEN = "hidden";
+
 /** Minimum number of visible reviews before the average is presented as reliable. */
 export const RELIABLE_REVIEW_COUNT = 3;
 export const KYC_VERIFIED = 2;

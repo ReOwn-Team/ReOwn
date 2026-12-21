@@ -38,6 +38,10 @@ function orderRow(over: Record<string, unknown> = {}) {
         confirmedAt: null,
         cancelledById: null,
         cancellationReason: null,
+        completedAt: null,
+        createdAt: new Date("2026-12-01T00:00:00Z"),
+        updatedAt: new Date("2026-12-01T00:00:00Z"),
+        product: { slug: "laptop-abc" },
         payments: [{ status: "pending", provider: "cash" }],
         reviews: [],
         ...over,
@@ -55,6 +59,7 @@ function setup() {
             create: jest.fn(),
             count: jest.fn().mockResolvedValue(0),
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            update: jest.fn(),
         },
         product: {
             findFirst: jest.fn(),
@@ -63,10 +68,19 @@ function setup() {
         },
         payment: { create: jest.fn(), updateMany: jest.fn() },
         auditLog: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
-        report: { create: jest.fn() },
+        report: {
+            create: jest.fn(),
+            findUnique: jest.fn(),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
     };
     prisma.$transaction = jest.fn((fn: any) => fn(prisma));
-    return { prisma, service: new OrdersService(prisma as PrismaService) };
+    const moderation = { isBlockedEitherWay: jest.fn().mockResolvedValue(false) };
+    return {
+        prisma,
+        moderation,
+        service: new OrdersService(prisma as PrismaService, moderation as any),
+    };
 }
 const product = (over: Record<string, unknown> = {}) => ({
     id: PRODUCT,
@@ -212,6 +226,137 @@ describe("OrdersService access control and transitions", () => {
         prisma.order.findFirst.mockResolvedValue(orderRow({ status: "handed_over" }));
         await service.act(user(BUYER), ORDER, "dispute", "Hàng không đúng mô tả");
         expect(prisma.report.create.mock.calls[0][0].data).toMatchObject({ reporterId: BUYER, reportedUserId: SELLER, orderId: ORDER, reasonCode: "order_dispute" });
+    });
+});
+
+describe("OrdersService integration rules", () => {
+    const HOUR = 3_600_000;
+    afterEach(() => {
+        delete process.env.BUYER_RECEIVE_WAIT_HOURS;
+    });
+
+    it("refuses an order between users who blocked each other (either way)", async () => {
+        const { service, prisma, moderation } = setup();
+        prisma.order.findUnique.mockResolvedValue(null);
+        prisma.product.findFirst.mockResolvedValue(product());
+        moderation.isBlockedEitherWay.mockResolvedValue(true);
+        await expect(service.create(user(BUYER), input())).rejects.toMatchObject({
+            status: 403,
+            response: expect.objectContaining({ error: "USER_BLOCKED" }),
+        });
+        expect(moderation.isBlockedEitherWay).toHaveBeenCalledWith(BUYER, SELLER);
+        expect(prisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it("serializes real timestamps and the current slug", async () => {
+        const { service, prisma } = setup();
+        prisma.order.findFirst.mockResolvedValue(orderRow());
+        const out = await service.get(user(BUYER), ORDER);
+        expect(out.createdAt).toBe("2026-12-01T00:00:00.000Z");
+        expect(out.productSlug).toBe("laptop-abc");
+        expect(out.completedAt).toBeNull();
+        expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
+    });
+
+    it("buyer cannot mark a confirmed order received before the wait (default 24h)", async () => {
+        const { service, prisma } = setup();
+        const confirmedAt = new Date(Date.now() - 23 * HOUR);
+        prisma.order.findFirst.mockResolvedValue(orderRow({ status: "confirmed", confirmedAt }));
+        await expect(service.act(user(BUYER), ORDER, "receive")).rejects.toMatchObject({
+            status: 409,
+            response: expect.objectContaining({
+                error: "RECEIVE_NOT_YET_ALLOWED",
+                availableAt: new Date(confirmedAt.getTime() + 24 * HOUR).toISOString(),
+            }),
+        });
+        expect(prisma.order.updateMany).not.toHaveBeenCalled();
+        const view = await service.get(user(BUYER), ORDER);
+        expect(view.actions).not.toContain("receive");
+        expect(view.buyerCanReceiveAt).toBe(new Date(confirmedAt.getTime() + 24 * HOUR).toISOString());
+    });
+
+    it("buyer can mark a confirmed order received once the wait passed", async () => {
+        const { service, prisma } = setup();
+        const confirmedAt = new Date(Date.now() - 25 * HOUR);
+        prisma.order.findFirst.mockResolvedValue(orderRow({ status: "confirmed", confirmedAt }));
+        expect((await service.get(user(BUYER), ORDER)).actions).toContain("receive");
+        await service.act(user(BUYER), ORDER, "receive");
+        const update = prisma.order.updateMany.mock.calls[0][0];
+        expect(update.where).toEqual({ id: ORDER, status: "confirmed" });
+        expect(update.data).toMatchObject({ status: "completed", completedAt: expect.any(Date) });
+        expect(prisma.product.update).toHaveBeenCalledWith({ where: { id: PRODUCT }, data: { status: "sold" } });
+        expect(prisma.auditLog.create.mock.calls[0][0].data.metadata).toMatchObject({ withoutHandover: true });
+    });
+
+    it("honours BUYER_RECEIVE_WAIT_HOURS and still lets the seller hand over first", async () => {
+        process.env.BUYER_RECEIVE_WAIT_HOURS = "2";
+        const { service, prisma } = setup();
+        prisma.order.findFirst.mockResolvedValue(
+            orderRow({ status: "confirmed", confirmedAt: new Date(Date.now() - 3 * HOUR) }),
+        );
+        await service.act(user(BUYER), ORDER, "receive");
+        expect(prisma.order.updateMany).toHaveBeenCalledTimes(1);
+        // The seller can still never mark received.
+        await expect(service.act(user(SELLER), ORDER, "receive")).rejects.toMatchObject({ status: 403 });
+    });
+
+    describe("admin dispute resolution", () => {
+        const REPORT = "77777777-7777-4777-8777-777777777777";
+        const ADMIN = "88888888-8888-4888-8888-888888888888";
+        const dispute = (over: object = {}) => ({
+            id: REPORT,
+            reasonCode: "order_dispute",
+            orderId: ORDER,
+            status: "open",
+            ...over,
+        });
+
+        it("completes a disputed order: cash paid, product sold, reports closed, audited", async () => {
+            const { service, prisma } = setup();
+            prisma.report.findUnique.mockResolvedValue(dispute());
+            prisma.order.findUniqueOrThrow.mockResolvedValue(orderRow({ status: "disputed" }));
+            const out = await service.resolveDispute(ADMIN, REPORT, { outcome: "completed", note: "Đã giao đủ" });
+            expect(out).toEqual({ reportId: REPORT, orderId: ORDER, status: "completed" });
+            expect(prisma.order.update.mock.calls[0][0].data).toMatchObject({ status: "completed", completedAt: expect.any(Date) });
+            expect(prisma.payment.updateMany.mock.calls[0][0].data).toMatchObject({ status: "paid" });
+            expect(prisma.product.update).toHaveBeenCalledWith({ where: { id: PRODUCT }, data: { status: "sold" } });
+            expect(prisma.report.updateMany.mock.calls[0][0]).toMatchObject({
+                where: { orderId: ORDER, reasonCode: "order_dispute" },
+                data: { status: "resolved", resolutionNote: "Đã giao đủ", assignedToId: ADMIN },
+            });
+            expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({
+                actorId: ADMIN,
+                actorType: "admin",
+                action: "admin.order.dispute_resolve",
+                entityId: ORDER,
+                metadata: { reportId: REPORT, to: "completed", note: "Đã giao đủ" },
+            });
+        });
+
+        it("cancels a disputed order and returns the stock", async () => {
+            const { service, prisma } = setup();
+            prisma.report.findUnique.mockResolvedValue(dispute({ status: "in_review" }));
+            prisma.order.findUniqueOrThrow.mockResolvedValue(orderRow({ status: "disputed" }));
+            await service.resolveDispute(ADMIN, REPORT, { outcome: "cancelled", note: "Không gặp được" });
+            expect(prisma.order.update.mock.calls[0][0].data).toMatchObject({ status: "cancelled", cancellationReason: "admin: Không gặp được" });
+            expect(prisma.product.update).toHaveBeenCalledWith({ where: { id: PRODUCT }, data: { amount: { increment: 1 } } });
+            expect(prisma.payment.updateMany.mock.calls[0][0].data).toEqual({ status: "cancelled" });
+        });
+
+        it("rejects reports that are not open order disputes and orders not disputed", async () => {
+            const { service, prisma } = setup();
+            prisma.report.findUnique.mockResolvedValue(null);
+            await expect(service.resolveDispute(ADMIN, REPORT, { outcome: "completed", note: "x" })).rejects.toBeInstanceOf(NotFoundException);
+            prisma.report.findUnique.mockResolvedValue(dispute({ reasonCode: "scam" }));
+            await expect(service.resolveDispute(ADMIN, REPORT, { outcome: "completed", note: "x" })).rejects.toMatchObject({ status: 400 });
+            prisma.report.findUnique.mockResolvedValue(dispute({ status: "resolved" }));
+            await expect(service.resolveDispute(ADMIN, REPORT, { outcome: "completed", note: "x" })).rejects.toBeInstanceOf(ConflictException);
+            prisma.report.findUnique.mockResolvedValue(dispute());
+            prisma.order.findUniqueOrThrow.mockResolvedValue(orderRow({ status: "completed" }));
+            await expect(service.resolveDispute(ADMIN, REPORT, { outcome: "cancelled", note: "x" })).rejects.toBeInstanceOf(ConflictException);
+            expect(prisma.order.update).not.toHaveBeenCalled();
+            expect(prisma.auditLog.create).not.toHaveBeenCalled();
+        });
     });
 });
 

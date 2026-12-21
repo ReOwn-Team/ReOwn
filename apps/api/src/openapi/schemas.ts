@@ -30,6 +30,7 @@ import {
     createOrderSchema,
     disputeOrderSchema,
     ORDER_STATUSES,
+    resolveDisputeSchema,
 } from "../dtos/order.dto";
 import { createReviewSchema } from "../dtos/review.dto";
 extendZodWithOpenApi(z);
@@ -170,6 +171,7 @@ registry.register(
             activeListings: z.number().int(),
             ratingAverage: z.number().nullable(),
             ratingCount: z.number().int(),
+            memberSince: z.string(),
         }),
     }),
 );
@@ -203,10 +205,14 @@ registry.register(
         id: z.string().uuid(),
         displayName: z.string(),
         verified: z.boolean(),
+        memberSince: z.string(),
         soldCount: z.number().int(),
         activeListings: z.number().int(),
         ratingAverage: z.number().nullable(),
         ratingCount: z.number().int(),
+        /** True once there are enough reviews for the average to mean something. */
+        ratingReliable: z.boolean(),
+        badges: z.array(z.enum(["kyc_verified", "top_rated"])),
         reviews: z.array(
             z.object({
                 id: z.string().uuid(),
@@ -223,6 +229,15 @@ registry.register("CreateOrderRequest", createOrderSchema);
 registry.register("CancelOrderRequest", cancelOrderSchema);
 registry.register("DisputeOrderRequest", disputeOrderSchema);
 registry.register("CreateReviewRequest", createReviewSchema);
+registry.register("ResolveDisputeRequest", resolveDisputeSchema);
+registry.register(
+    "ResolveDisputeResponse",
+    z.object({
+        reportId: z.string().uuid(),
+        orderId: z.string().uuid(),
+        status: z.enum(["completed", "cancelled"]),
+    }),
+);
 registry.register(
     "OrderResponse",
     z.object({
@@ -241,6 +256,8 @@ registry.register(
             seller: z.object({ id: z.string().uuid(), displayName: z.string() }),
         }),
         productId: z.string().uuid(),
+        /** Current public slug of the listing (null if it no longer has one). */
+        productSlug: z.string().nullable(),
         buyerId: z.string().uuid(),
         sellerId: z.string().uuid(),
         itemPrice: z.number().int(),
@@ -259,7 +276,11 @@ registry.register(
         confirmedAt: z.string().nullable(),
         cancellationReason: z.string().nullable(),
         cancelledByRole: z.enum(["buyer", "seller"]).nullable(),
-        createdAt: z.string().nullable(),
+        createdAt: z.string(),
+        updatedAt: z.string(),
+        completedAt: z.string().nullable(),
+        /** For a confirmed order: when the buyer may mark it received without the seller's handover. */
+        buyerCanReceiveAt: z.string().nullable(),
         reviewed: z.boolean(),
         actions: z.array(
             z.enum(["confirm", "handover", "receive", "cancel", "dispute"]),
@@ -325,7 +346,9 @@ export type ContractSchemaName =
     | "DisputeOrderRequest"
     | "CreateReviewRequest"
     | "ReviewResponse"
-    | "UserReviewsResponse";
+    | "UserReviewsResponse"
+    | "ResolveDisputeRequest"
+    | "ResolveDisputeResponse";
 
 export function createContractSchemas() {
     const schemas =

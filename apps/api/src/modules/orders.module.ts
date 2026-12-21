@@ -1,5 +1,10 @@
 import { Module } from "@nestjs/common";
-import { OrdersController } from "../controllers/orders.controller";
+import {
+    AdminOrderDisputesController,
+    OrdersController,
+} from "../controllers/orders.controller";
+import { AdminGuard } from "../inspection/admin.guard";
+import { ModerationModule } from "./moderation.module";
 import { ReviewsController } from "../controllers/reviews.controller";
 import { PrismaModule } from "../prisma/prisma.module";
 import { OrdersService } from "../services/orders.service";
@@ -7,8 +12,12 @@ import { ReviewsService } from "../services/reviews.service";
 import { UsersModule } from "./users.module";
 
 @Module({
-    imports: [PrismaModule, UsersModule],
-    controllers: [OrdersController, ReviewsController],
-    providers: [OrdersService, ReviewsService],
+    imports: [PrismaModule, UsersModule, ModerationModule],
+    controllers: [
+        OrdersController,
+        AdminOrderDisputesController,
+        ReviewsController,
+    ],
+    providers: [OrdersService, ReviewsService, AdminGuard],
 })
 export class OrdersModule {}

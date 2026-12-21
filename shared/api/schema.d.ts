@@ -348,6 +348,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reports/{id}/resolve-dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close an order_dispute report by marking the cash order completed or cancelled (audited) */
+        post: operations["adminOrderDisputeResolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/statistics": {
         parameters: {
             query?: never;
@@ -1115,14 +1132,16 @@ export interface components {
         OrderResponse: {
             actions: ("confirm" | "handover" | "receive" | "cancel" | "dispute")[];
             amount: number;
+            buyerCanReceiveAt: string | null;
             /** Format: uuid */
             buyerId: string;
             buyerNote: string[];
             cancellationReason: string | null;
             /** @enum {string|null} */
             cancelledByRole: "buyer" | "seller" | null;
+            completedAt: string | null;
             confirmedAt: string | null;
-            createdAt: string | null;
+            createdAt: string;
             /** @enum {string} */
             fulfillmentMethod: "meetup" | "shipping";
             /** Format: uuid */
@@ -1151,6 +1170,7 @@ export interface components {
             };
             /** Format: uuid */
             productId: string;
+            productSlug: string | null;
             recipientName: string;
             recipientPhone: string | null;
             reservationExpiresAt: string | null;
@@ -1163,6 +1183,7 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "confirmed" | "handed_over" | "completed" | "cancelled" | "disputed";
             totalPrice: number;
+            updatedAt: string;
         };
         OtpChallenge: {
             challengeId: string;
@@ -1229,6 +1250,7 @@ export interface components {
                 displayName: string;
                 /** Format: uuid */
                 id: string;
+                memberSince: string;
                 ratingAverage: number | null;
                 ratingCount: number;
             };
@@ -1601,6 +1623,19 @@ export interface components {
             password: string;
             phone: string;
         };
+        ResolveDisputeRequest: {
+            note: string;
+            /** @enum {string} */
+            outcome: "completed" | "cancelled";
+        };
+        ResolveDisputeResponse: {
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            reportId: string;
+            /** @enum {string} */
+            status: "completed" | "cancelled";
+        };
         ReviewResponse: {
             comment: string;
             createdAt: string;
@@ -1617,11 +1652,14 @@ export interface components {
         };
         SellerProfile: {
             activeListings: number;
+            badges: ("kyc_verified" | "top_rated")[];
             displayName: string;
             /** Format: uuid */
             id: string;
+            memberSince: string;
             ratingAverage: number | null;
             ratingCount: number;
+            ratingReliable: boolean;
             reviews: {
                 author: string;
                 comment: string;
@@ -3029,6 +3067,85 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description CSRF policy rejected the Origin or X-ReOwn-Client header; this is not a login failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description An account with these details already exists; the conflicting field is not disclosed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    adminOrderDisputeResolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveDisputeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolveDisputeResponse"];
                 };
             };
             /** @description Invalid JSON or request validation failed; unknown fields are rejected. */

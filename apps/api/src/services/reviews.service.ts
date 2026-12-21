@@ -6,9 +6,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import type { UserProfile } from "../models/user.model";
 import type { CreateReviewInput } from "../dtos/review.dto";
-import { computeReputation } from "./reputation";
-
-const VISIBLE = "visible";
+import { computeReputation, REVIEW_VISIBLE as VISIBLE } from "./reputation";
 
 @Injectable()
 export class ReviewsService {

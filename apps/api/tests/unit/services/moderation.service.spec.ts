@@ -186,6 +186,29 @@ describe("admin queue", () => {
         ).rejects.toThrow(ConflictException);
         expect(prisma.auditLog.create).not.toHaveBeenCalled();
     });
+    it("refuses to close an order dispute through the generic resolve", async () => {
+        const { prisma, service } = setup();
+        prisma.report.findUnique.mockResolvedValue({
+            reasonCode: "order_dispute",
+            orderId: P1,
+        });
+        await expect(
+            service.resolve(U1, R1, {
+                decision: "resolved",
+                note: "n",
+                hideProduct: false,
+            }),
+        ).rejects.toThrow(ConflictException);
+        expect(prisma.report.updateMany).not.toHaveBeenCalled();
+    });
+    it("dispute resolution endpoint is admin-only", () => {
+        const {
+            AdminOrderDisputesController,
+        } = require("../../../src/controllers/orders.controller");
+        expect(
+            Reflect.getMetadata(GUARDS_METADATA, AdminOrderDisputesController),
+        ).toEqual([AccessTokenGuard, AdminGuard]);
+    });
     it("controllers require auth, admin ones also the admin role", () => {
         expect(Reflect.getMetadata(GUARDS_METADATA, ModerationController)).toEqual(
             [AccessTokenGuard],

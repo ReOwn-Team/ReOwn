@@ -249,6 +249,10 @@
           "amount": {
             "type": "integer"
           },
+          "buyerCanReceiveAt": {
+            "nullable": true,
+            "type": "string"
+          },
           "buyerId": {
             "format": "uuid",
             "type": "string"
@@ -272,12 +276,15 @@
             "nullable": true,
             "type": "string"
           },
+          "completedAt": {
+            "nullable": true,
+            "type": "string"
+          },
           "confirmedAt": {
             "nullable": true,
             "type": "string"
           },
           "createdAt": {
-            "nullable": true,
             "type": "string"
           },
           "fulfillmentMethod": {
@@ -372,6 +379,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "productSlug": {
+            "nullable": true,
+            "type": "string"
+          },
           "recipientName": {
             "type": "string"
           },
@@ -415,6 +426,9 @@
           },
           "totalPrice": {
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -424,6 +438,7 @@
           "role",
           "product",
           "productId",
+          "productSlug",
           "buyerId",
           "sellerId",
           "itemPrice",
@@ -443,6 +458,9 @@
           "cancellationReason",
           "cancelledByRole",
           "createdAt",
+          "updatedAt",
+          "completedAt",
+          "buyerCanReceiveAt",
           "reviewed",
           "actions"
         ],
@@ -697,6 +715,9 @@
                 "format": "uuid",
                 "type": "string"
               },
+              "memberSince": {
+                "type": "string"
+              },
               "ratingAverage": {
                 "nullable": true,
                 "type": "number"
@@ -710,7 +731,8 @@
               "displayName",
               "activeListings",
               "ratingAverage",
-              "ratingCount"
+              "ratingCount",
+              "memberSince"
             ],
             "type": "object"
           },
@@ -2548,6 +2570,53 @@
         ],
         "type": "object"
       },
+      "ResolveDisputeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "note"
+        ],
+        "type": "object"
+      },
+      "ResolveDisputeResponse": {
+        "properties": {
+          "orderId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reportId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reportId",
+          "orderId",
+          "status"
+        ],
+        "type": "object"
+      },
       "ReviewResponse": {
         "properties": {
           "comment": {
@@ -2598,11 +2667,24 @@
           "activeListings": {
             "type": "integer"
           },
+          "badges": {
+            "items": {
+              "enum": [
+                "kyc_verified",
+                "top_rated"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "displayName": {
             "type": "string"
           },
           "id": {
             "format": "uuid",
+            "type": "string"
+          },
+          "memberSince": {
             "type": "string"
           },
           "ratingAverage": {
@@ -2611,6 +2693,9 @@
           },
           "ratingCount": {
             "type": "integer"
+          },
+          "ratingReliable": {
+            "type": "boolean"
           },
           "reviews": {
             "items": {
@@ -2654,10 +2739,13 @@
           "id",
           "displayName",
           "verified",
+          "memberSince",
           "soldCount",
           "activeListings",
           "ratingAverage",
           "ratingCount",
+          "ratingReliable",
+          "badges",
           "reviews"
         ],
         "type": "object"
@@ -5116,6 +5204,119 @@
           }
         ],
         "summary": "Resolve or dismiss a report (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/reports/{id}/resolve-dispute": {
+      "post": {
+        "operationId": "adminOrderDisputeResolve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveDisputeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolveDisputeResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid JSON or request validation failed; unknown fields are rejected."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "CSRF policy rejected the Origin or X-ReOwn-Client header; this is not a login failure."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Resource not found or not owned by the current user."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "An account with these details already exists; the conflicting field is not disclosed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Unexpected server or database error."
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Close an order_dispute report by marking the cash order completed or cancelled (audited)",
         "tags": [
           "admin"
         ]

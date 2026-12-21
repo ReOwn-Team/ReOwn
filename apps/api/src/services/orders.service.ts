@@ -8,11 +8,16 @@ import {
 } from "@nestjs/common";
 import { randomBytes, randomUUID } from "node:crypto";
 import { PrismaService } from "../prisma/prisma.service";
+import { ModerationService } from "./moderation.service";
 import type { Prisma } from "../generated/prisma/client";
 import type { UserProfile } from "../models/user.model";
-import type { CreateOrderInput } from "../dtos/order.dto";
+import type {
+    CreateOrderInput,
+    ResolveDisputeInput,
+} from "../dtos/order.dto";
 import {
     availableActions,
+    buyerReceiveAvailableAt,
     canActorDo,
     canTransition,
     ORDER_TRANSITIONS,
@@ -32,6 +37,7 @@ const HOLDING = ["pending", "confirmed", "handed_over", "disputed"];
 const orderInclude = {
     payments: { select: { status: true, provider: true } },
     reviews: { select: { reviewerId: true } },
+    product: { select: { slug: true } },
 };
 type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 
@@ -60,7 +66,10 @@ function makeOrderCode(now = new Date()): string {
 
 @Injectable()
 export class OrdersService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly moderation: ModerationService,
+    ) {}
 
     private role(order: { buyerId: string; sellerId: string }, userId: string) {
         return order.buyerId === userId
@@ -70,20 +79,8 @@ export class OrdersService {
               : null;
     }
 
-    private async createdAtByOrder(ids: string[], db: Tx | PrismaService) {
-        if (!ids.length) return new Map<string, string>();
-        const logs = await db.auditLog.findMany({
-            where: {
-                entityType: "order",
-                action: "order.created",
-                entityId: { in: ids },
-            },
-            select: { entityId: true, createdAt: true },
-        });
-        return new Map(logs.map((l) => [l.entityId, l.createdAt.toISOString()]));
-    }
 
-    serialize(row: OrderRow, viewerId: string, createdAt: string | null) {
+    serialize(row: OrderRow, viewerId: string, now = new Date()) {
         const role = this.role(row, viewerId);
         const payment = row.payments[0];
         return {
@@ -93,6 +90,7 @@ export class OrdersService {
             role,
             product: row.productSnapshot,
             productId: row.productId,
+            productSlug: row.product?.slug ?? null,
             buyerId: row.buyerId,
             sellerId: row.sellerId,
             itemPrice: row.itemPrice,
@@ -119,9 +117,20 @@ export class OrdersService {
                     ? "buyer"
                     : "seller"
                 : null,
-            createdAt,
+            createdAt: row.createdAt.toISOString(),
+            updatedAt: row.updatedAt.toISOString(),
+            completedAt: row.completedAt?.toISOString() ?? null,
+            buyerCanReceiveAt:
+                row.status === "confirmed" && row.confirmedAt
+                    ? buyerReceiveAvailableAt(row.confirmedAt).toISOString()
+                    : null,
             reviewed: row.reviews.some((r) => r.reviewerId === viewerId),
-            actions: role ? availableActions(row.status, role) : [],
+            actions: role
+                ? availableActions(row.status, role, {
+                      confirmedAt: row.confirmedAt,
+                      now,
+                  })
+                : [],
         };
     }
 
@@ -200,11 +209,7 @@ export class OrdersService {
                 const created = await this.prisma.$transaction((tx) =>
                     this.createInTx(tx, user, input, provider),
                 );
-                return this.serialize(
-                    created.order,
-                    user.id,
-                    created.createdAt,
-                );
+                return this.serialize(created, user.id);
             } catch (error) {
                 if (isUnique(error, "idempotency_key")) {
                     const again = await this.replay(user, input);
@@ -226,8 +231,7 @@ export class OrdersService {
         if (!existing) return null;
         if (existing.buyerId !== user.id || existing.productId !== input.productId)
             throw new ConflictException("Idempotency key is already in use");
-        const map = await this.createdAtByOrder([existing.id], this.prisma);
-        return this.serialize(existing, user.id, map.get(existing.id) ?? null);
+        return this.serialize(existing, user.id);
     }
 
     private async createInTx(
@@ -253,6 +257,12 @@ export class OrdersService {
             throw new NotFoundException("Listing not found");
         if (product.sellerId === user.id)
             throw new ForbiddenException("You cannot buy your own listing");
+        if (await this.moderation.isBlockedEitherWay(user.id, product.sellerId))
+            throw new ForbiddenException({
+                statusCode: 403,
+                error: "USER_BLOCKED",
+                message: "Bạn không thể đặt mua từ người dùng này.",
+            });
         if (!product.fulfillmentMethods.includes(input.fulfillmentMethod))
             throw new BadRequestException(
                 "Listing does not offer this fulfillment method",
@@ -338,11 +348,10 @@ export class OrdersService {
         await this.audit(tx, user.id, "order.created", order.id, {
             productId: product.id,
         });
-        const full = await tx.order.findUniqueOrThrow({
+        return tx.order.findUniqueOrThrow({
             where: { id: order.id },
             include: orderInclude,
         });
-        return { order: full, createdAt: now.toISOString() };
     }
 
     async list(
@@ -357,17 +366,10 @@ export class OrdersService {
                 ...(query.status ? { status: query.status } : {}),
             },
             include: orderInclude,
-            orderBy: { id: "asc" },
-            take: 500,
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: query.limit,
         });
-        const dates = await this.createdAtByOrder(
-            rows.map((r) => r.id),
-            this.prisma,
-        );
-        return rows
-            .map((r) => this.serialize(r, user.id, dates.get(r.id) ?? null))
-            .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
-            .slice(0, query.limit);
+        return rows.map((r) => this.serialize(r, user.id));
     }
 
     /** 404 (never 403) for orders the caller is not part of, so ids cannot be probed. */
@@ -380,8 +382,7 @@ export class OrdersService {
             include: orderInclude,
         });
         if (!row) throw new NotFoundException("Order not found");
-        const dates = await this.createdAtByOrder([row.id], this.prisma);
-        return this.serialize(row, user.id, dates.get(row.id) ?? null);
+        return this.serialize(row, user.id);
     }
 
     async act(
@@ -404,20 +405,37 @@ export class OrdersService {
                 throw new ForbiddenException(
                     "You are not allowed to perform this action",
                 );
-            if (!canTransition(action, order.status))
+            const now = new Date();
+            if (
+                !canTransition(action, order.status, {
+                    confirmedAt: order.confirmedAt,
+                    now,
+                })
+            ) {
+                if (action === "receive" && order.status === "confirmed")
+                    throw new ConflictException({
+                        statusCode: 409,
+                        error: "RECEIVE_NOT_YET_ALLOWED",
+                        message:
+                            "Người bán cần bấm đã giao/gặp trước. Bạn có thể tự xác nhận đã nhận sau thời gian chờ.",
+                        availableAt: order.confirmedAt
+                            ? buyerReceiveAvailableAt(order.confirmedAt).toISOString()
+                            : null,
+                    });
                 throw new ConflictException({
                     statusCode: 409,
                     error: "INVALID_ORDER_STATE",
                     message: `Cannot ${action} an order that is ${order.status}`,
                 });
-            const now = new Date();
+            }
             const moved = await tx.order.updateMany({
-                where: { id, status: { in: [...transition.from] } },
+                where: { id, status: order.status },
                 data: {
                     status: transition.to,
                     ...(action === "confirm"
                         ? { confirmedAt: now, reservationExpiresAt: null }
                         : {}),
+                    ...(action === "receive" ? { completedAt: now } : {}),
                     ...(action === "cancel"
                         ? {
                               cancelledById: user.id,
@@ -472,9 +490,116 @@ export class OrdersService {
                 from: order.status,
                 to: transition.to,
                 actor,
+                ...(action === "receive" && order.status === "confirmed"
+                    ? { withoutHandover: true }
+                    : {}),
                 ...(reason ? { reason } : {}),
             });
         });
         return this.get(user, id);
+    }
+
+    /**
+     * Admin closes an `order_dispute` report by recording what happened to the
+     * cash deal: completed (item and cash changed hands) or cancelled (the
+     * listing becomes available again). No money moves on ReOwn either way.
+     */
+    async resolveDispute(
+        adminId: string,
+        reportId: string,
+        input: ResolveDisputeInput,
+    ) {
+        return this.prisma.$transaction(async (tx) => {
+            const report = await tx.report.findUnique({
+                where: { id: reportId },
+                select: { id: true, reasonCode: true, orderId: true, status: true },
+            });
+            if (!report) throw new NotFoundException("Report not found");
+            if (report.reasonCode !== "order_dispute" || !report.orderId)
+                throw new BadRequestException({
+                    statusCode: 400,
+                    error: "NOT_ORDER_DISPUTE",
+                    message: "Báo cáo này không phải tranh chấp đơn hàng.",
+                });
+            if (!["open", "in_review"].includes(report.status))
+                throw new ConflictException({
+                    statusCode: 409,
+                    error: "REPORT_CLOSED",
+                    message: "Báo cáo đã được xử lý.",
+                });
+            const orderId = report.orderId;
+            await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+            const order = await tx.order.findUniqueOrThrow({
+                where: { id: orderId },
+            });
+            if (order.status !== "disputed")
+                throw new ConflictException({
+                    statusCode: 409,
+                    error: "INVALID_ORDER_STATE",
+                    message: `Order is ${order.status}, not disputed`,
+                });
+            const now = new Date();
+            const completed = input.outcome === "completed";
+            await tx.order.update({
+                where: { id: orderId },
+                data: completed
+                    ? { status: "completed", completedAt: now }
+                    : {
+                          status: "cancelled",
+                          cancellationReason: `admin: ${input.note}`,
+                      },
+            });
+            if (completed) {
+                await tx.payment.updateMany({
+                    where: { orderId, status: "pending" },
+                    data: { status: "paid", paidAt: now },
+                });
+                await tx.product.update({
+                    where: { id: order.productId },
+                    data: { status: "sold" },
+                });
+            } else {
+                await tx.$queryRaw`SELECT id FROM products WHERE id = ${order.productId}::uuid FOR UPDATE`;
+                await tx.product.update({
+                    where: { id: order.productId },
+                    data: { amount: { increment: order.amount } },
+                });
+                await tx.payment.updateMany({
+                    where: { orderId, status: "pending" },
+                    data: { status: "cancelled" },
+                });
+            }
+            // Every open dispute report on this order is closed by the decision.
+            await tx.report.updateMany({
+                where: {
+                    orderId,
+                    reasonCode: "order_dispute",
+                    status: { in: ["open", "in_review"] },
+                },
+                data: {
+                    status: "resolved",
+                    resolutionNote: input.note,
+                    resolvedAt: now,
+                    assignedToId: adminId,
+                    updatedAt: now,
+                },
+            });
+            await tx.auditLog.create({
+                data: {
+                    actorId: adminId,
+                    actorType: "admin",
+                    action: "admin.order.dispute_resolve",
+                    entityType: "order",
+                    entityId: orderId,
+                    metadata: {
+                        reportId,
+                        from: "disputed",
+                        to: input.outcome,
+                        note: input.note,
+                    },
+                },
+            });
+            return { reportId, orderId, status: input.outcome };
+        });
     }
 }

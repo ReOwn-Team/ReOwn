@@ -26,6 +26,7 @@ import {
 import { photoError } from "../inspection/photo-metadata";
 import { PrismaService } from "../prisma/prisma.service";
 import { KeywordFilterService } from "./keyword-filter.service";
+import { computeReputation, REVIEW_VISIBLE } from "./reputation";
 import type { ProductInput } from "../dtos/product.dto";
 import { Prisma } from "../generated/prisma/client";
 
@@ -140,7 +141,11 @@ export class ProductsService {
         };
     }
     private async sellerStats(sellerId: string) {
-        const [active, rating] = await Promise.all([
+        const [user, active, rating] = await Promise.all([
+            this.prisma.user.findUnique({
+                where: { id: sellerId },
+                select: { createdAt: true },
+            }),
             this.prisma.product.count({
                 where: {
                     sellerId,
@@ -150,12 +155,13 @@ export class ProductsService {
                 },
             }),
             this.prisma.review.aggregate({
-                where: { revieweeId: sellerId, status: { not: "hidden" } },
+                where: { revieweeId: sellerId, status: REVIEW_VISIBLE },
                 _avg: { rating: true },
                 _count: { _all: true },
             }),
         ]);
         return {
+            memberSince: (user?.createdAt ?? new Date()).toISOString(),
             activeListings: active,
             ratingAverage:
                 rating._count._all > 0
@@ -211,13 +217,13 @@ export class ProductsService {
             select: { id: true, displayName: true, kycStatus: true },
         });
         if (!user) throw new NotFoundException("Seller not found");
-        const [stats, sold, reviews] = await Promise.all([
+        const [stats, sold, reviews, ratings] = await Promise.all([
             this.sellerStats(id),
             this.prisma.product.count({
                 where: { sellerId: id, deletedAt: null, status: "sold" },
             }),
             this.prisma.review.findMany({
-                where: { revieweeId: id, status: { not: "hidden" } },
+                where: { revieweeId: id, status: REVIEW_VISIBLE },
                 orderBy: { createdAt: "desc" },
                 take: 20,
                 select: {
@@ -228,13 +234,24 @@ export class ProductsService {
                     reviewer: { select: { displayName: true } },
                 },
             }),
+            this.prisma.review.findMany({
+                where: { revieweeId: id, status: REVIEW_VISIBLE },
+                select: { rating: true },
+            }),
         ]);
+        // Same reputation rules as GET /reviews/users/:id (module C).
+        const reputation = computeReputation({
+            kycStatus: user.kycStatus,
+            ratings: ratings.map((r) => r.rating),
+        });
         return {
             id: user.id,
             displayName: user.displayName,
-            verified: user.kycStatus === 2,
+            verified: reputation.kycVerified,
             soldCount: sold,
             ...stats,
+            ratingReliable: reputation.reliable,
+            badges: reputation.badges,
             reviews: reviews.map((r) => ({
                 id: r.id,
                 author: r.reviewer.displayName,
