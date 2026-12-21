@@ -7,7 +7,7 @@ const statuses = ["open", "in_review", "resolved", "dismissed"];
 type Context = { params: Promise<{ path?: string[] }> };
 
 // Allowed (admin only, enforced again by the API):
-//   GET reports | GET reports/:id | POST reports/:id/(assign|resolve)
+//   GET reports | GET reports/:id | POST reports/:id/(assign|resolve|resolve-dispute)
 //   GET,POST banned-keywords | DELETE banned-keywords/:id
 async function route(request: NextRequest, context: Context) {
     const path = (await context.params).path ?? [];
@@ -19,7 +19,9 @@ async function route(request: NextRequest, context: Context) {
                 (m === "POST" &&
                     path.length === 3 &&
                     uuid.test(id) &&
-                    (action === "assign" || action === "resolve")))) ||
+                    (action === "assign" ||
+                        action === "resolve" ||
+                        action === "resolve-dispute")))) ||
         (head === "banned-keywords" &&
             ((path.length === 1 && (m === "GET" || m === "POST")) ||
                 (path.length === 2 && uuid.test(id) && m === "DELETE")));

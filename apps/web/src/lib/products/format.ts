@@ -1,8 +1,15 @@
 export const money = (value: number) =>
     new Intl.NumberFormat("vi-VN").format(value) + "₫";
 
+/**
+ * Wall-clock "now" that Cache Components accepts while prerendering: Date.now()
+ * aborts the ISR render of "/" ("unstable value Date.now()"), the performance
+ * clock does not. Labels are only as fresh as the page's revalidate window.
+ */
+export const renderNow = () => performance.timeOrigin + performance.now();
+
 /** "12 phút trước" style label; computed on the server so SSR and client agree. */
-export function timeAgo(iso: string | null, now = Date.now()): string {
+export function timeAgo(iso: string | null, now = renderNow()): string {
     if (!iso) return "";
     const time = Date.parse(iso);
     if (Number.isNaN(time)) return "";

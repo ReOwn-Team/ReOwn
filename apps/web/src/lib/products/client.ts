@@ -1,4 +1,5 @@
 import { authSession } from "@/lib/auth/session";
+import { dataUrlToBlob } from "@/lib/data-url";
 import type { components } from "@reown/api-contract";
 import type { Listing, ListingDraft } from "@/mocks/data";
 import { cardToProduct, type ProductPageData } from "./public";
@@ -137,7 +138,7 @@ export async function saveProduct(
                 )
             )
                 throw new Error("Chọn ảnh thật từ thiết bị để đăng bán.");
-            const blob = await (await fetch(url)).blob();
+            const blob = dataUrlToBlob(url);
             const upload = uploads++;
             form.append(
                 "files",

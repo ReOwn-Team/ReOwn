@@ -11,6 +11,7 @@ import { DemoNote } from "@/components/ui/demo-note";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { EmptyState } from "@/components/ui/empty-state";
 import { placeOrder } from "@/lib/orders/client";
+import { productHref } from "@/lib/products/public";
 import { PriceLines } from "@/features/purchase/components/order-summary";
 import { IN_DEVELOPMENT, PAYMENT_OPTIONS } from "@/features/purchase/order-format";
 
@@ -85,11 +86,14 @@ export function CheckoutScreen() {
       setError("Sản phẩm đã bán. Hãy chọn món khác.");
       return;
     }
-    if (!name.trim() || !/^\+?[0-9]{9,15}$/.test(phone.trim())) {
-      setError("Nhập họ tên và số điện thoại hợp lệ để người bán liên hệ.");
-      return;
-    }
+    // Signed-out buyers log in first; their profile then fills empty fields.
     store.requireAuth(async (buyer) => {
+      const recipientName = name.trim() || buyer.displayName;
+      const recipientPhone = phone.trim() || buyer.phone;
+      if (!recipientName || !/^\+?[0-9]{9,15}$/.test(recipientPhone)) {
+        setError("Nhập họ tên và số điện thoại hợp lệ để người bán liên hệ.");
+        return;
+      }
       if (buyer.id === current.sellerId) {
         setError("Bạn không thể mua tin đăng của chính mình.");
         return;
@@ -99,8 +103,8 @@ export function CheckoutScreen() {
         const order = await placeOrder({
           idempotencyKey: idempotencyKey.current,
           productId: current.id,
-          recipientName: name.trim(),
-          recipientPhone: phone.trim(),
+          recipientName,
+          recipientPhone,
           meetupLocation: place.trim(),
           note: note.trim(),
         });
@@ -115,7 +119,7 @@ export function CheckoutScreen() {
   return (
     <div className="container page purchase-page purchase-checkout">
       <div className="purchase-heading">
-        <Link className="purchase-back" href={`/products/${current.id}`}>
+        <Link className="purchase-back" href={productHref(current)}>
           ‹ Quay lại sản phẩm
         </Link>
         <h1>Kiểm tra đơn hàng</h1>

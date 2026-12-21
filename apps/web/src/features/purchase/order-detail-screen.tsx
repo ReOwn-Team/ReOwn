@@ -26,6 +26,10 @@ import {
   StatusBadge,
 } from "@/features/purchase/components/order-summary";
 import { ReviewDialog } from "@/features/purchase/components/review-dialog";
+import { productHref } from "@/lib/products/public";
+
+const formatTime = (value: string) =>
+  new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 export function OrderDetailScreen({ id }: { id: string }) {
   return (
@@ -121,7 +125,13 @@ function OrderDetail({ id }: { id: string }) {
                   ? ` bởi ${current.cancelledByRole === "buyer" ? "người mua" : "người bán"}`
                   : ""}
                 {current.cancellationReason
-                  ? `: ${current.cancellationReason === "reservation_expired" ? "người bán không phản hồi kịp thời hạn" : current.cancellationReason}`
+                  ? `: ${
+                      current.cancellationReason === "reservation_expired"
+                        ? "người bán không phản hồi kịp thời hạn"
+                        : current.cancellationReason.startsWith("admin: ")
+                          ? `quản trị viên đóng tranh chấp (${current.cancellationReason.slice(7)})`
+                          : current.cancellationReason
+                    }`
                   : ""}
                 .
               </p>
@@ -157,7 +167,10 @@ function OrderDetail({ id }: { id: string }) {
           <section className="purchase-card">
             <h2>Sản phẩm trong đơn</h2>
             <ProductLine product={current.product} />
-            <Link className="button secondary" href={`/products/${current.productId}`}>
+            <Link
+              className="button secondary"
+              href={productHref({ id: current.productId, slug: current.productSlug ?? undefined })}
+            >
               Xem sản phẩm
             </Link>
           </section>
@@ -183,12 +196,12 @@ function OrderDetail({ id }: { id: string }) {
           <section className="purchase-card">
             <h2>Cập nhật đơn hàng</h2>
             <strong>{statusLabel[current.status]}</strong>
-            {current.createdAt && (
-              <time className="small muted" dateTime={current.createdAt}>
-                Tạo lúc{" "}
-                {new Date(current.createdAt).toLocaleString("vi-VN", {
-                  timeZone: "Asia/Ho_Chi_Minh",
-                })}
+            <time className="small muted" dateTime={current.createdAt}>
+              Tạo lúc {formatTime(current.createdAt)}
+            </time>
+            {current.completedAt && (
+              <time className="small muted" dateTime={current.completedAt}>
+                Hoàn tất lúc {formatTime(current.completedAt)}
               </time>
             )}
           </section>
@@ -230,6 +243,13 @@ function OrderDetail({ id }: { id: string }) {
               <button className="button primary full" disabled={busy} onClick={() => run("receive")}>
                 Đã nhận hàng và trả tiền
               </button>
+            )}
+            {isBuyer && current.status === "confirmed" && current.buyerCanReceiveAt && (
+              <p className="purchase-help" data-testid="receive-window">
+                {can("receive")
+                  ? "Người bán chưa bấm đã giao/gặp. Nếu bạn đã nhận hàng và trả tiền, bạn có thể tự xác nhận."
+                  : `Chờ người bán bấm đã giao/gặp. Nếu người bán không bấm, bạn có thể tự xác nhận đã nhận từ ${formatTime(current.buyerCanReceiveAt)}.`}
+              </p>
             )}
             {current.status === "completed" && (
               <button

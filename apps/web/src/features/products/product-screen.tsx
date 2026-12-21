@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
     ArrowRight,
     ChevronRight,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import type { Product } from "@/mocks/data";
 import { useAuth } from "@/lib/auth/provider";
+import { useBlockedIds } from "@/lib/moderation/blocks";
 import { useMock } from "@/mocks/store";
 import { getProduct } from "@/lib/products/client";
 import { Button } from "@/components/primitives/button";
@@ -20,6 +22,7 @@ import { ProductGallery } from "./components/product-gallery";
 import { ProductInformation } from "./components/product-information";
 import { ProductSeller } from "./components/product-seller";
 import { ProductFulfillment } from "./components/product-fulfillment";
+import { PurchaseDock } from "./components/purchase-dock";
 import {
     BlockButton,
     ReportButton,
@@ -39,6 +42,8 @@ export function ProductScreen({
     listingCount?: number | null;
 }) {
     const { markViewed } = useMock();
+    const router = useRouter();
+    const viewerId = useAuth().user?.id;
     const sold = Boolean(product.sold) || ("status" in product && product.status === "Đã bán");
     const hidden = "status" in product && product.status === "Đã ẩn";
     const pending =
@@ -46,9 +51,24 @@ export function ProductScreen({
     const awaitingSellerConfirmation =
         "reviewStatus" in product &&
         product.reviewStatus === "seller_confirmation";
+    const own = Boolean(viewerId && product.sellerId === viewerId);
+    const blockedSeller = useBlockedIds().has(product.sellerId ?? "");
+    // Only real, public listings can be ordered (cash, meetup). The API is the
+    // final judge (reserved, blocked, own listing); this only hides dead ends.
+    const canOrder =
+        Boolean(product.live) &&
+        !own &&
+        !blockedSeller &&
+        !sold &&
+        !hidden &&
+        !pending &&
+        !awaitingSellerConfirmation;
     useEffect(() => {
         markViewed(product.id);
     }, [product.id, markViewed]);
+    function order() {
+        router.push(`/checkout?${new URLSearchParams({ product: product.id })}`);
+    }
     return (
         <div className="container page product-page">
             <nav className="product-breadcrumb" aria-label="Đường dẫn">
@@ -140,7 +160,8 @@ export function ProductScreen({
                             variant="outline"
                             size="lg"
                             type="button"
-                            disabled
+                            disabled={!canOrder}
+                            onClick={order}
                         >
                             <ShoppingBag
                                 aria-hidden="true"
@@ -152,9 +173,16 @@ export function ProductScreen({
                                   ? "Tin đăng đang ẩn"
                                   : awaitingSellerConfirmation
                                     ? "Chờ người bán xác nhận"
-                                    : "Đặt hàng (đang phát triển)"}
+                                    : own
+                                      ? "Tin đăng của bạn"
+                                      : blockedSeller
+                                        ? "Bạn đã chặn người bán này"
+                                        : "Đặt hàng"}
                         </Button>
-                        <SaveButton id={product.id} />
+                        <SaveButton
+                            id={product.id}
+                            preview={{ name: product.name, image: product.image }}
+                        />
                         {product.live && (
                             <>
                                 <ReportButton
@@ -170,8 +198,9 @@ export function ProductScreen({
                         )}
                     </div>
                     <p className="product-checkout-note">
-                        Đặt hàng trực tuyến đang phát triển. Hiện chỉ hỗ trợ
-                        thanh toán tiền mặt khi nhận hàng.
+                        Hiện chỉ hỗ trợ thanh toán tiền mặt khi gặp trực tiếp.
+                        Ví điện tử, chuyển khoản, trả góp và giao hàng vận
+                        chuyển đang phát triển.
                     </p>
                 </section>
                 <ProductSeller product={product} listingCount={listingCount} />
@@ -199,6 +228,9 @@ export function ProductScreen({
                     </div>
                     <ProductGrid items={related} />
                 </section>
+            )}
+            {canOrder && (
+                <PurchaseDock price={product.price} onContinue={order} />
             )}
         </div>
     );

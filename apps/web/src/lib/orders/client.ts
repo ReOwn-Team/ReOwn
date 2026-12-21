@@ -34,6 +34,10 @@ function message(status: number, code?: string) {
   if (code === "ORDER_NOT_COMPLETED")
     return "Chỉ đánh giá được sau khi giao dịch hoàn tất.";
   if (code === "REVIEW_EXISTS") return "Bạn đã đánh giá giao dịch này.";
+  if (code === "USER_BLOCKED")
+    return "Bạn không thể đặt mua vì một trong hai bên đã chặn người kia.";
+  if (code === "RECEIVE_NOT_YET_ALLOWED")
+    return "Người bán cần bấm đã giao/gặp trước. Bạn có thể tự xác nhận sau thời gian chờ.";
   if (status === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
   if (status === 403) return "Bạn không thể thực hiện thao tác này.";
   if (status === 404) return "Không tìm thấy đơn hàng hoặc sản phẩm.";

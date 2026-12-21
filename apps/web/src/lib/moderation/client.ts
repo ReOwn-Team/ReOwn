@@ -8,6 +8,11 @@ export const REPORT_REASONS = [
     { value: "harassment", label: "Quấy rối" },
     { value: "other", label: "Lý do khác" },
 ] as const;
+/** Labels for every reasonCode the queue can contain, including system-filed ones. */
+export const REASON_LABELS: Record<string, string> = {
+    ...Object.fromEntries(REPORT_REASONS.map((r) => [r.value, r.label])),
+    order_dispute: "Tranh chấp đơn hàng",
+};
 export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
 export type ReportStatus = "open" | "in_review" | "resolved" | "dismissed";
 
@@ -15,6 +20,7 @@ export type AdminReport = {
     id: string;
     reporterId: string;
     productId: string | null;
+    orderId: string | null;
     reportedUserId: string | null;
     reasonCode: string;
     description: string;
@@ -107,6 +113,11 @@ export const resolveReport = (
     id: string,
     body: { decision: "resolved" | "dismissed"; note: string; hideProduct: boolean },
 ) => admin(`/reports/${id}/resolve`, { method: "POST", body });
+/** Close an order_dispute report: the cash order is marked completed or cancelled. */
+export const resolveOrderDispute = (
+    id: string,
+    body: { outcome: "completed" | "cancelled"; note: string },
+) => admin(`/reports/${id}/resolve-dispute`, { method: "POST", body });
 export const listKeywords = () =>
     admin<{ items: BannedKeyword[] }>("/banned-keywords");
 export const addKeyword = (keyword: string) =>

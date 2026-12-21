@@ -11,6 +11,7 @@ import {
   Truck,
 } from "lucide-react";
 import type { Product } from "@/mocks/data";
+import { memberSinceLabel } from "@/lib/products/public";
 
 export function ProductSeller({
   product,
@@ -39,7 +40,11 @@ export function ProductSeller({
         <span className="seller-avatar" aria-hidden="true">{initials}</span>
         <div className="product-seller-name">
           <h2 id="product-seller-title">{product.seller}</h2>
-          <p>Người bán trên ReOwn</p>
+          <p>
+            {product.sellerSince
+              ? `Thành viên từ ${memberSinceLabel(product.sellerSince)}`
+              : "Người bán trên ReOwn"}
+          </p>
         </div>
         {product.sellerId && (
           <Link className="product-seller-shop" href={`/sellers/${product.sellerId}`}>

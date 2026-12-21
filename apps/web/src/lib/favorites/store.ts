@@ -29,6 +29,8 @@ function subscribe(listener: () => void) {
 async function refresh(): Promise<void> {
   const mine = epoch;
   try {
+    // A toggle made while the session was restoring may still be in flight.
+    await Promise.all(pendingToggles.values());
     const ids = await fetchFavoriteIds();
     // Ignore the answer if the user changed meanwhile or a toggle is in flight.
     if (mine === epoch && pendingToggles.size === 0)
@@ -44,10 +46,19 @@ async function refresh(): Promise<void> {
 /** Keep the store bound to the signed-in user (null = signed out). */
 function bind(userId: string | null) {
   if (owner === userId) return;
+  // Signed-out -> signed-in is the session-restore case: a save clicked while
+  // restoring already ran for this user (requireAuth waited for the session),
+  // so keep its optimistic id and let refresh() wait for it.
+  const restoring = owner === null && userId !== null;
   owner = userId;
-  epoch += 1;
-  pendingToggles.clear();
-  publish({ ids: [], loaded: userId === null });
+  if (!restoring) {
+    epoch += 1;
+    pendingToggles.clear();
+  }
+  publish({
+    ids: restoring ? state.ids.filter((id) => pendingToggles.has(id)) : [],
+    loaded: userId === null,
+  });
   if (userId) void refresh();
 }
 

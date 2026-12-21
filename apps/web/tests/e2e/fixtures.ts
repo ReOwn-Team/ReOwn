@@ -8,6 +8,15 @@ import { readFileSync } from "node:fs";
 import type { ApiProduct } from "@/lib/products/client";
 import { randomBytes, createHash } from "node:crypto";
 import type { UserProfile } from "@reown/api-contract";
+import {
+    activateMarket,
+    createMarketState,
+    handleMarketRoute,
+    publicPage,
+    seedListing,
+    startInternalApi,
+    type MarketState,
+} from "./marketplace-api";
 export { expect, type Page };
 export const testPassword = "reown-test-password-2026";
 export const testUser: UserProfile = {
@@ -45,6 +54,10 @@ export type AuthApi = {
     kycOutcome?: { status: number; body: unknown };
     kycStatus: "none" | "needs_review" | "verified" | "rejected";
     kycAvailable: boolean;
+    /** Favorites, addresses, orders, reviews, blocks and reports (modules B-D). */
+    market: MarketState;
+    /** A published, approved listing by another seller (visible to RSC pages too). */
+    seedListing: (over?: Partial<ApiProduct>) => ApiProduct;
 };
 // UI fixture models the browser-facing BFF only. Actual Redis/rotation/locking
 // are exercised against real Next.js in scripts/test-server-session.cjs.
@@ -63,7 +76,11 @@ async function install(
         { user: UserProfile; password?: string; code: string }
     >();
     const products = new Map<string, ApiProduct>();
+    const market = createMarketState(products, users);
+    activateMarket(market);
     const api: AuthApi = {
+        market,
+        seedListing: (over) => seedListing(market, over),
         requests: [],
         setUserRole(role) {
             users.get(testUser.id)!.role = role;
@@ -83,7 +100,8 @@ async function install(
             if (!product) throw new Error("Unknown test product");
             product.reviewStatus = "approved";
             product.status = "published";
-            product.publishedAt = new Date().toISOString();
+            // Older than the baseline catalogue so the ISR home page stays stable.
+            product.publishedAt = "2026-12-01T00:00:00.000Z";
         },
     };
     await context.route("https://js.hcaptcha.com/1/api.js**", (route) =>
@@ -183,6 +201,18 @@ async function install(
             await reply(404);
             return;
         }
+        if (
+            await handleMarketRoute(
+                market,
+                request.method(),
+                path,
+                new URL(request.url()).searchParams,
+                body,
+                currentUser(),
+                reply,
+            )
+        )
+            return;
         if (path.startsWith("/api/product-images/")) {
             await route.fulfill({
                 status: 200,
@@ -255,11 +285,11 @@ async function install(
                 }
                 await reply(
                     200,
-                    [...products.values()].filter((item) =>
-                        mine
-                            ? item.seller.id === user!.id
-                            : item.status === "published",
-                    ),
+                    mine
+                        ? [...products.values()].filter(
+                              (item) => item.seller.id === user!.id,
+                          )
+                        : publicPage(market, new URL(request.url()).searchParams),
                 );
                 return;
             }
@@ -339,7 +369,7 @@ async function install(
                 fulfillmentMethods: data.fulfillmentMethods,
                 status: "hidden",
                 seller: { id: user.id, displayName: user.displayName },
-                publishedAt: new Date().toISOString(),
+                publishedAt: "2026-12-01T00:00:00.000Z",
                 updatedAt: new Date().toISOString(),
                 images: data.images.map((image: { id?: string }) => {
                     const id = image.id ?? crypto.randomUUID();
@@ -496,10 +526,41 @@ async function install(
     });
     return api;
 }
-export const test = base.extend<{ authApi: AuthApi }>({
+/**
+ * "/" is prerendered at build time (API unreachable) and revalidated every
+ * 30 s; request it until the regenerated page shows the baseline catalogue so
+ * the first home test does not get the build-time "unavailable" page.
+ */
+async function warmHome() {
+    const base = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3001";
+    for (let attempt = 0; attempt < 70; attempt++) {
+        const html = await fetch(base)
+            .then((r) => r.text())
+            .catch(() => "");
+        if (html.includes("Bộ sách cho kỳ học mới")) return;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+}
+
+/** Port of the stand-in Nest API used by server components (see playwright.config.ts). */
+export const internalApiPort = Number(process.env.E2E_API_PORT ?? 3999);
+export const test = base.extend<
+    { authApi: AuthApi },
+    { internalApi: void }
+>({
+    internalApi: [
+        async ({}, use) => {
+            const server = await startInternalApi(internalApiPort);
+            await warmHome();
+            await use();
+            await new Promise((resolve) => server.close(resolve));
+        },
+        { scope: "worker", auto: true, timeout: 120_000 },
+    ],
     authApi: [
         async ({ context, baseURL }, use) => {
             await use(await install(context, new URL(baseURL!).origin));
+            activateMarket(null);
         },
         { auto: true },
     ],

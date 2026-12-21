@@ -14,7 +14,14 @@ import {
 import { FigmaIcon } from "@/components/icons/figma-icon";
 import { useMock } from "@/mocks/store";
 
-export function SaveButton({ id }: { id: string }) {
+export function SaveButton({
+  id,
+  preview,
+}: {
+  id: string;
+  /** Name and photo for the "saved" toast. */
+  preview?: { name: string; image: string };
+}) {
   const { saved, toggleSaved } = useMock();
   const { transition, scale, blur } = useMotionTokens();
   const reduce = useShouldReduceMotion();
@@ -28,7 +35,7 @@ export function SaveButton({ id }: { id: string }) {
           type="button"
           aria-label={label}
           aria-pressed={active}
-          onClick={() => toggleSaved(id)}
+          onClick={() => toggleSaved(id, preview)}
         >
           <span className="save-icon-swap" aria-hidden="true">
             <AnimatePresence mode="popLayout" initial={false}>

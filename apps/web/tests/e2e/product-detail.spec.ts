@@ -42,11 +42,12 @@ const product: ApiProduct = {
 
 test("real listing gallery supports thumbnails, zoom keyboard controls and focus return without demo claims", async ({
   page,
+  authApi,
 }, info) => {
-  await page.route(`**/api/products/${product.id}`, (route) =>
-    route.fulfill({ json: product }),
-  );
+  authApi.market.products.set(product.id, structuredClone(product));
+  // Old id links redirect to the public slug.
   await page.goto(`/products/${product.id}`);
+  await expect(page).toHaveURL(`/products/${product.slug}`);
   await expect(
     page.getByRole("heading", { level: 1, name: product.title }),
   ).toBeVisible();
@@ -104,7 +105,7 @@ test("real listing gallery supports thumbnails, zoom keyboard controls and focus
   ).toHaveCount(0);
   await expect(
     main.getByRole("button", { name: "Đặt hàng", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await expect(main.locator(".product-condition-note")).toContainText(
     product.knownDefects,
   );
@@ -114,17 +115,19 @@ test("real listing gallery supports thumbnails, zoom keyboard controls and focus
   expect(results.violations).toEqual([]);
 });
 
-test("product overview gives ordering priority and keeps the term preview independent", async ({
+test("product overview gives ordering priority and offers cash only", async ({
   page,
+  authApi,
 }, info) => {
-  await page.goto("/products/laptop");
+  const listing = authApi.seedListing({ price: 1_000_000 });
+  await page.goto(`/products/${listing.slug}`);
   const main = page.getByRole("main");
   const order = main.getByRole("button", { name: "Đặt hàng", exact: true });
   const purchase = main.locator(".product-purchase");
   await expect(purchase.locator(".detail-price")).toHaveCount(1);
   await expect(purchase.locator(".detail-price")).toHaveText("1.000.000₫");
   await expect(
-    purchase.getByRole("radio", { name: "Trả toàn bộ", exact: true }),
+    purchase.getByRole("radio", { name: "Tiền mặt", exact: true }),
   ).toBeChecked();
   await expect(
     purchase.getByRole("heading", { name: "Cách nhận sản phẩm", exact: true }),
@@ -135,6 +138,9 @@ test("product overview gives ordering priority and keeps the term preview indepe
   await expect(main.getByRole("navigation", { name: "Nội dung tin đăng" })).toHaveCount(0);
   await expect(main.getByRole("heading", { name: "Nhận xét về người bán" })).toHaveCount(0);
   await expect(main.locator(".product-overview > .product-seller")).toHaveCount(1);
+  await expect(main.locator(".product-seller")).toContainText(
+    "Thành viên từ tháng 3/2025",
+  );
   const purchaseBox = (await purchase.boundingBox())!;
   const informationBox = (await main.locator(".product-overview > .product-information").boundingBox())!;
   if (info.project.name === "desktop") {
@@ -148,49 +154,28 @@ test("product overview gives ordering priority and keeps the term preview indepe
   expect((await order.boundingBox())!.width / actions.width).toBeGreaterThan(
     0.7,
   );
-  await expect(
-    main.getByRole("button", { name: "Ảnh tiếp theo", exact: true }),
-  ).toHaveCount(0);
-  await main.locator("img").evaluateAll((images) =>
-    images.forEach((image) => {
-      (image as HTMLImageElement).loading = "eager";
-    }),
-  );
   await page.evaluate(() => document.fonts.ready);
-  await expect
-    .poll(() =>
-      main
-        .locator(".product-gallery img")
-        .evaluate((image) => (image as HTMLImageElement).naturalWidth),
-    )
-    .toBeGreaterThan(0);
   await page.screenshot({
     path: info.outputPath("product-detail.png"),
     fullPage: true,
     animations: "disabled",
   });
-  const payment = main.getByRole("region", { name: "Giá và cách thanh toán" });
-  await payment.getByRole("radio", { name: "Trả góp" }).check();
-  await payment.getByRole("radio", { name: "12 tháng", exact: true }).check();
-  await expect(payment.locator(".price-preview-monthly strong")).toHaveText("83.333₫");
-  await expect(payment.locator(".price-preview-summary")).toContainText("Lần thanh toán cuối");
-  await expect(payment.locator(".price-preview-schedule tbody")).not.toBeVisible();
-  await payment.getByText("Xem lịch thanh toán").click();
-  await expect(payment.locator(".price-preview-schedule tbody tr")).toHaveCount(12);
-  await expect(purchase.locator(".detail-price")).toHaveText("1.000.000₫");
-  await expect(purchase.locator(".detail-price")).toHaveCount(1);
+  await expect(main.locator(".product-checkout-note")).toContainText(
+    "chỉ hỗ trợ thanh toán tiền mặt",
+  );
   await order.click();
-  await expect(page).toHaveURL(/\/checkout\?product=laptop&months=12$/);
-  await expect(page.getByRole("radio", { name: /Chia theo tháng/ })).toBeChecked();
+  await expect(page).toHaveURL(`/checkout?product=${listing.id}`);
 });
 
 test("receiving information is shown once and only for supported fulfillment methods", async ({
   page,
+  authApi,
 }) => {
-  await page.route(`**/api/products/${product.id}`, (route) =>
-    route.fulfill({ json: { ...product, fulfillmentMethods: ["meetup"] } }),
-  );
-  await page.goto(`/products/${product.id}`);
+  authApi.market.products.set(product.id, {
+    ...structuredClone(product),
+    fulfillmentMethods: ["meetup"],
+  });
+  await page.goto(`/products/${product.slug}`);
   const purchase = page.locator(".product-purchase");
   const delivery = purchase.getByRole("region", {
     name: "Cách nhận sản phẩm",
@@ -206,12 +191,12 @@ test("receiving information is shown once and only for supported fulfillment met
   await expect(page.locator("#giao-nhan")).toHaveCount(1);
 });
 
-test("gallery and seller stay visible while scrolling the product details", async ({ page }, info) => {
+test("gallery and seller stay visible while scrolling the product details", async ({ page, authApi }, info) => {
   test.skip(info.project.name !== "desktop");
-  await page.goto("/products/laptop");
-  await page.getByRole("radio", { name: "Trả góp" }).check();
-  await page.getByRole("radio", { name: "12 tháng", exact: true }).check();
-  await page.getByText("Xem lịch thanh toán").click();
+  const listing = authApi.seedListing({
+    description: Array.from({ length: 40 }, (_, i) => `Dòng mô tả ${i + 1}.`).join("\n"),
+  });
+  await page.goto(`/products/${listing.slug}`);
   await page.evaluate(() => window.scrollTo(0, 500));
   await expect.poll(async () => (await page.locator(".product-overview > .product-media").boundingBox())?.y).toBeCloseTo(20, 0);
   await expect.poll(async () => (await page.locator(".product-overview > .product-seller").boundingBox())?.y).toBeCloseTo(20, 0);

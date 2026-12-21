@@ -56,7 +56,7 @@ type MockStore = DemoState & {
     setListings: Setter<Listing[]>;
     setDraft: Setter<ListingDraft>;
     setEditDrafts: Setter<Record<string, ListingDraft>>;
-    toggleSaved: (id: string) => void;
+    toggleSaved: (id: string, preview?: { name: string; image: string }) => void;
     dismissSavedToast: () => void;
     undoSavedToast: () => void;
     savedToast: SavedProductToast | null;
@@ -201,7 +201,7 @@ export function MockProvider({ children }: { children: ReactNode }) {
         action?.(currentUser);
         notify("Đã đăng nhập.");
     }
-    function toggleSaved(id: string) {
+    function toggleSaved(id: string, preview?: { name: string; image: string }) {
         requireAuth(() => {
             const isSaved = favorites.ids.includes(id);
             favorites
@@ -211,7 +211,9 @@ export function MockProvider({ children }: { children: ReactNode }) {
                         setSavedToast(null);
                         return;
                     }
-                    const product = catalog.find((item) => item.id === id);
+                    const product = preview
+                        ? { id, ...preview }
+                        : catalog.find((item) => item.id === id);
                     if (product)
                         setSavedToast({
                             id: product.id,

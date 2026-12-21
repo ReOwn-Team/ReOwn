@@ -2,9 +2,9 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <main
-      id="noi-dung"
-      tabIndex={-1}
+    // The root layout already renders <main id="noi-dung">; a second one
+    // duplicated the landmark and the id.
+    <section
       className="mx-auto flex min-h-svh max-w-3xl flex-col items-start justify-center gap-6 px-6 py-16"
     >
       <h1 className="text-3xl leading-tight font-bold">Trang này chưa có.</h1>
@@ -17,6 +17,6 @@ export default function NotFound() {
       >
         Về trang chủ
       </Link>
-    </main>
+    </section>
   );
 }

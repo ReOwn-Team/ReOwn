@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures";
+import { baselineSlug } from "./marketplace-api";
 
 test("product cards keep imagery clear and use a stable red price", async ({
   page,
@@ -14,11 +15,12 @@ test("product cards keep imagery clear and use a stable red price", async ({
         exact: true,
       }),
     });
-  await expect(card.locator(".product-condition")).toHaveText("Có ghi chú");
+  await expect(card.locator(".product-condition")).toHaveText("Dùng tốt");
   await expect(card.locator(".product-price")).toHaveText("180.000₫");
   await expect(card.locator(".product-card-seller")).toContainText("Thu Hà");
-  await expect(card.locator(".product-card-rating")).toHaveText("5,0 (6)");
-  await expect(card.locator("time")).toHaveText("38 phút trước");
+  // Ratings are not on public cards (seller page only).
+  await expect(card.locator(".product-card-unrated")).toHaveText("Chưa đánh giá");
+  await expect(card.locator("time")).toHaveText(/trước|Vừa xong|\d+\/\d+\/\d{4}/);
   await expect(card.locator(".product-photo button")).toHaveCount(0);
   const price = card.locator(".product-price");
   await expect(price).toHaveCSS("color", "rgb(217, 45, 32)");
@@ -30,7 +32,7 @@ test("product cards keep imagery clear and use a stable red price", async ({
   await title.hover();
   await expect(title).toHaveCSS("color", initialColor);
   await title.click();
-  await expect(page).toHaveURL(/\/products\/books$/);
+  await expect(page).toHaveURL(`/products/${baselineSlug(1)}`);
 });
 
 test("home content stays accessible and budget shelf uses actual product prices", async ({

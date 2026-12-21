@@ -14,6 +14,7 @@ import "./product-card.css";
 import type { Product } from "@/mocks/data";
 import { money } from "@/lib/products/format";
 import { productHref } from "@/lib/products/public";
+import { useBlockedIds } from "@/lib/moderation/blocks";
 
 export function ProductCard({
     product,
@@ -159,10 +160,14 @@ export function ProductGrid({
 }) {
     const { transition, spring, scale } = useMotionTokens();
     const reduce = useShouldReduceMotion();
+    const blocked = useBlockedIds();
+    const visible = blocked.size
+        ? items.filter((item) => !item.sellerId || !blocked.has(item.sellerId))
+        : items;
     return (
         <div className="product-grid">
             <AnimatePresence initial={false} mode="popLayout">
-                {items.map((product) => (
+                {visible.map((product) => (
                     <motion.div
                         key={product.id}
                         layout="position"

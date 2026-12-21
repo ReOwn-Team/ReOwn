@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { dataUrlToBlob } from "@/lib/data-url";
 export function ProductPhotoPreview({
   src,
   alt,
@@ -24,7 +25,7 @@ export function ProductPhotoPreview({
       objectUrl: string | undefined;
     void (async () => {
       try {
-        const original = await (await fetch(src)).blob();
+        const original = dataUrlToBlob(src);
         const { heicTo } = await import("heic-to/next");
         const bytes = await heicTo({
           blob: original,

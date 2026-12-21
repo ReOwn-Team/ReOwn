@@ -355,7 +355,7 @@ test("reload disables login until cookie restoration finishes", async ({
         if (message.type() === "error" && /hydrat/i.test(message.text()))
             hydrationErrors.push(message.text());
     });
-    await page.goto("/products/camera");
+    await page.goto(`/products/${authApi.seedListing({ title: "Máy ảnh cho người mới bắt đầu" }).slug}`);
     await login(page);
     authApi.refreshDelay = 1500;
     const before = authApi.requests.filter((request) =>
@@ -404,7 +404,7 @@ test("saving waits for restoration failure before asking to log in", async ({
     page,
     authApi,
 }) => {
-    await page.goto("/products/camera");
+    await page.goto(`/products/${authApi.seedListing({ title: "Máy ảnh cho người mới bắt đầu" }).slug}`);
     await login(page);
     authApi.refreshDelay = 1500;
     authApi.refreshFailure = 401;

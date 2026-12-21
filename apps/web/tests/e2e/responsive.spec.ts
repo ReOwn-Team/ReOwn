@@ -3,8 +3,10 @@ import { expect, test } from "./fixtures";
 
 test("all screens fit the responsive matrix and local assets render", async ({
     page,
+    authApi,
 }, info) => {
-    test.setTimeout(120000);
+    test.setTimeout(150000);
+    const listing = authApi.seedListing();
     await page.goto("/");
     await page
         .getByRole("button", { name: "Đăng nhập / Đăng ký", exact: true })
@@ -23,14 +25,15 @@ test("all screens fit the responsive matrix and local assets render", async ({
     const routes = [
         "/",
         "/browse",
-        "/products/laptop",
+        `/products/${listing.slug}`,
+        `/checkout?product=${listing.id}`,
         "/orders",
         "/sell",
         "/listings",
         "/sales",
         "/account",
         "/saved",
-        
+        `/sellers/${authApi.market.seller.id}`,
     ];
     const accountListRoutes = new Set([
         "/account",

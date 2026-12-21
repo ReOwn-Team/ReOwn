@@ -10,6 +10,7 @@ import {
     unblockUser,
     type ReportReason,
 } from "@/lib/moderation/client";
+import { markBlocked, useBlockedIds } from "@/lib/moderation/blocks";
 
 const msg = (e: unknown) =>
     e instanceof Error ? e.message : "Không xử lý được yêu cầu.";
@@ -90,7 +91,7 @@ export function ReportButton({
 /** Block / unblock a user. Local state only: the API is idempotent. */
 export function BlockButton({ userId }: { userId: string }) {
     const { user } = useAuth();
-    const [blocked, setBlocked] = useState(false);
+    const blocked = useBlockedIds().has(userId);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     if (!user || user.id === userId) return null;
@@ -100,7 +101,7 @@ export function BlockButton({ userId }: { userId: string }) {
         setError("");
         try {
             await (blocked ? unblockUser(userId) : blockUser(userId));
-            setBlocked(!blocked);
+            markBlocked(userId, !blocked);
         } catch (e) {
             setError(msg(e));
         } finally {

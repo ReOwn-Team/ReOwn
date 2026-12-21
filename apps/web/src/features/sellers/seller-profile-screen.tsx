@@ -2,7 +2,11 @@
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import type { Product } from "@/mocks/data";
-import type { SellerProfileData } from "@/lib/products/public";
+import { memberSinceLabel, type SellerProfileData } from "@/lib/products/public";
+import {
+  BlockButton,
+  ReportButton,
+} from "@/features/moderation/report-block-actions";
 import { InfiniteProductGrid } from "@/features/products/components/infinite-product-grid";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -51,6 +55,23 @@ export function SellerProfileScreen({
                 Đã xác thực danh tính
               </span>
             )}
+            {profile.badges.includes("top_rated") && (
+              <span className="verified-label">Được đánh giá cao</span>
+            )}
+            <span>Thành viên từ {memberSinceLabel(profile.memberSince)}</span>
+          </div>
+          {!profile.ratingReliable && profile.ratingCount > 0 && (
+            <p className="small muted">
+              Mới có ít đánh giá, điểm trung bình chưa phản ánh đầy đủ.
+            </p>
+          )}
+          <div className="action-row">
+            <ReportButton
+              targetType="user"
+              targetId={profile.id}
+              label="Báo cáo người dùng"
+            />
+            <BlockButton userId={profile.id} />
           </div>
         </div>
         <div className="seller-profile-count">
@@ -92,6 +113,9 @@ export function SellerProfileScreen({
               <article key={review.id} className="panel">
                 <div className="section-heading">
                   <strong>{review.author}</strong>
+                  <time className="small muted" dateTime={review.createdAt}>
+                    {new Date(review.createdAt).toLocaleDateString("vi-VN")}
+                  </time>
                 </div>
                 <p
                   className="review-score"

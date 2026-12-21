@@ -120,8 +120,10 @@ test("filter choices have usable touch targets and keyboard selection", async ({
 
 test("mobile purchase dock follows visibility and leaves payment choice to checkout", async ({
   page,
+  authApi,
 }, info) => {
-  await page.goto("/products/laptop");
+  const listing = authApi.seedListing();
+  await page.goto(`/products/${listing.slug}`);
   const dock = page.getByRole("complementary", {
     name: "Tiếp tục mua sản phẩm",
   });
@@ -130,9 +132,6 @@ test("mobile purchase dock follows visibility and leaves payment choice to check
     return;
   }
   await expect(dock).toHaveCount(0);
-  await expect(
-    page.getByRole("radio", { name: /Chia theo tháng/ }),
-  ).toHaveCount(0);
   const original = page.getByRole("button", { name: "Đặt hàng", exact: true });
   await original.evaluate((element) =>
     window.scrollTo(
@@ -147,28 +146,34 @@ test("mobile purchase dock follows visibility and leaves payment choice to check
   await dock
     .getByRole("button", { name: "Tiếp tục đặt hàng", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/checkout\?product=laptop$/);
-  await expect(page.getByRole("radio", { name: /Trả thẳng/ })).toBeChecked();
-  await page.getByRole("radio", { name: /Chia theo tháng/ }).check();
-  await page.getByRole("button", { name: "6 tháng", exact: true }).click();
-  await expect(page.locator(".payment-schedule ol li")).toHaveCount(6);
+  await expect(page).toHaveURL(`/checkout?product=${listing.id}`);
+  const payment = page.getByRole("group", { name: "Cách thanh toán" });
+  await expect(
+    payment.getByRole("radio", { name: /Tiền mặt khi gặp/ }),
+  ).toBeChecked();
+  await expect(
+    payment.getByRole("button", { name: /Trả góp/ }),
+  ).toContainText("Đang phát triển");
 });
 
-test("product payment choice carries the selected term into checkout", async ({
+test("installments are announced as in development on the product page", async ({
   page,
+  authApi,
 }) => {
-  await page.goto("/products/laptop");
+  const listing = authApi.seedListing({ price: 1_000_000 });
+  await page.goto(`/products/${listing.slug}`);
   const preview = page.getByRole("region", {
     name: "Giá và cách thanh toán",
     exact: true,
   });
-  await preview.getByRole("radio", { name: "Trả góp" }).check();
-  await preview.getByRole("radio", { name: "12 tháng", exact: true }).check();
-  await expect(preview.locator(".price-preview-monthly")).toContainText(
-    "83.333₫",
+  await expect(preview.locator(".detail-price")).toHaveText("1.000.000₫");
+  await expect(preview.getByRole("radio", { name: "Tiền mặt" })).toBeChecked();
+  // Controlled radio: choosing it only shows the notice, cash stays selected.
+  await preview.getByRole("radio", { name: "Trả góp" }).click();
+  await expect(preview.getByRole("status")).toContainText(
+    "Trả góp đang phát triển",
   );
+  await expect(preview.getByRole("radio", { name: "Tiền mặt" })).toBeChecked();
   await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
-  await expect(page).toHaveURL(/\/checkout\?product=laptop&months=12$/);
-  await expect(page.getByRole("radio", { name: /Chia theo tháng/ })).toBeChecked();
-  await expect(page.getByRole("button", { name: "12 tháng", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(`/checkout?product=${listing.id}`);
 });

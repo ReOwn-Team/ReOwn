@@ -26,8 +26,13 @@ async function login(page: Page) {
 
 test("browse keeps filters in URL, removes them individually and recovers", async ({
     page,
+    authApi,
 }, info) => {
-    await page.goto("/browse?q=laptop");
+    // A per-run word keeps the URL out of the Next.js data cache of earlier runs.
+    const tag = `may${Date.now().toString(36)}`;
+    authApi.seedListing({ title: `Laptop Dell ${tag}`, category: "Laptop", price: 4_500_000 });
+    authApi.seedListing({ title: `Laptop ThinkPad ${tag}`, category: "Laptop", price: 7_000_000 });
+    await page.goto(`/browse?q=${tag}`);
     if (info.project.name === "mobile")
         await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
     await page
@@ -53,7 +58,11 @@ test("browse keeps filters in URL, removes them individually and recovers", asyn
 
 test("unsaving from the product page removes it from the saved list", async ({
     page,
+    authApi,
 }) => {
+    authApi.market.favorites = ["Laptop", "Tai nghe", "Sách"].map(
+        (title) => authApi.seedListing({ title }).id,
+    );
     // Product cards no longer carry a save button; unsaving happens on the product page.
     await page.goto("/saved");
     await login(page);
@@ -76,8 +85,11 @@ test("unsaving from the product page removes it from the saved list", async ({
     await expect(cards).toHaveCount(2);
 });
 
-test("saving resumes after login and survives reload", async ({ page }) => {
-    await page.goto("/products/camera");
+test("saving resumes after login and survives reload", async ({
+    page,
+    authApi,
+}) => {
+    await page.goto(`/products/${authApi.seedListing({ title: "Máy ảnh cho người mới bắt đầu" }).slug}`);
     await page
         .getByRole("main")
         .getByRole("button", { name: "Lưu sản phẩm", exact: true })
@@ -118,8 +130,9 @@ test("saving resumes after login and survives reload", async ({ page }) => {
 
 test("saving a product shows a detailed toast with keyboard undo and dismiss", async ({
     page,
+    authApi,
 }) => {
-    await page.goto("/products/camera");
+    await page.goto(`/products/${authApi.seedListing({ title: "Máy ảnh cho người mới bắt đầu" }).slug}`);
     await login(page);
     const save = page.locator(".product-purchase .save-button").first();
     await save.click();
@@ -257,6 +270,7 @@ test("draft images, publishing, editing and hiding remain consistent after reloa
 
 test("account navigation, recipient validation work", async ({
     page,
+    authApi,
 }) => {
     await page.goto("/account");
     await login(page);
@@ -272,15 +286,19 @@ test("account navigation, recipient validation work", async ({
         .click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Lưu người nhận" }).click();
-    await expect(dialog.getByRole("alert")).toHaveCount(3);
+    // Six required fields (module B structured address).
+    await expect(dialog.getByRole("alert")).toHaveCount(6);
     await dialog.getByLabel("Họ và tên người nhận").fill("Nguyễn An");
     await dialog
         .getByLabel("Số điện thoại", { exact: true })
         .fill("0901234567");
-    await dialog
-        .getByLabel("Địa chỉ chi tiết")
-        .fill("123 Nguyễn Văn Bảo, TP. Hồ Chí Minh");
+    await dialog.getByLabel("Tỉnh / Thành phố").fill("TP. Hồ Chí Minh");
+    await dialog.getByLabel("Quận / Huyện").fill("Gò Vấp");
+    await dialog.getByLabel("Phường / Xã").fill("Phường 5");
+    await dialog.getByLabel("Số nhà, tên đường").fill("123 Nguyễn Văn Bảo");
     await dialog.getByRole("button", { name: "Lưu người nhận" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(authApi.market.addresses).toHaveLength(1);
     await page.goto("/account");
     await page.reload();
     await expect(
@@ -288,15 +306,27 @@ test("account navigation, recipient validation work", async ({
     ).toBeVisible();
 });
 
-test("pages and dialogs have no axe violations", async ({ page }) => {
-    test.setTimeout(60000);
+test("pages and dialogs have no axe violations", async ({ page, authApi }) => {
+    test.setTimeout(90000);
+    const listing = authApi.seedListing();
     const violations: Array<{ path: string; issues: string[] }> = [];
-    await page.goto("/");
+    await page.goto(`/checkout?product=${listing.id}`);
     await login(page);
+    await page
+        .getByRole("main")
+        .getByRole("button", { name: "Đặt mua (trả tiền mặt khi gặp)" })
+        .click();
+    await expect(page).toHaveURL(/\/orders\/[a-f0-9-]{36}\?created=1$/);
+    const orderPath = new URL(page.url()).pathname;
+    authApi.market.orders.get(orderPath.split("/").at(-1)!)!.status = "cancelled";
+    const second = authApi.seedListing({ title: "Ghế văn phòng" });
     for (const path of [
         "/",
         "/browse",
-        "/products/laptop",
+        `/products/${listing.slug}`,
+        `/checkout?product=${second.id}`,
+        orderPath,
+        `/sellers/${authApi.market.seller.id}`,
         "/sell",
         "/saved",
         "/orders",
@@ -332,31 +362,4 @@ test("pages and dialogs have no axe violations", async ({ page }) => {
             ),
         });
     expect(violations).toEqual([]);
-});
-
-test("installment schedules preserve VND totals for every supported term", async ({
-    page,
-}) => {
-    await page.goto("/products/laptop");
-    const main = page.getByRole("main");
-    await expect(
-        main.getByRole("radio", { name: /Chia theo tháng/ }),
-    ).toHaveCount(0);
-    await main.getByRole("button", { name: "Đặt hàng", exact: true }).click();
-    await expect(page).toHaveURL(/\/checkout\?product=laptop$/);
-    await main.getByRole("radio", { name: /Gặp trực tiếp/ }).check();
-    await main.getByLabel(/Chia theo tháng/).check();
-    const schedule = main.locator(".payment-schedule");
-    for (const months of [3, 6, 9, 12]) {
-        await main
-            .getByRole("button", { name: `${months} tháng`, exact: true })
-            .click();
-        const amounts = await schedule
-            .locator("ol li strong")
-            .allTextContents();
-        expect(amounts).toHaveLength(months);
-        const values = amounts.map((text) => Number(text.replace(/\D/g, "")));
-        expect(values.reduce((sum, value) => sum + value, 0)).toBe(1000000);
-        expect(values.every(Number.isSafeInteger)).toBe(true);
-    }
 });

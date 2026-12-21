@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import {
-    REPORT_REASONS,
+    REASON_LABELS,
     addKeyword,
     assignReport,
     getReport,
     listKeywords,
     listReports,
     removeKeyword,
+    resolveOrderDispute,
     resolveReport,
     type AdminReport,
     type AdminReportDetail,
@@ -23,8 +24,7 @@ const statusLabel: Record<ReportStatus, string> = {
     resolved: "Đã xử lý",
     dismissed: "Bác bỏ",
 };
-const reason = (code: string) =>
-    REPORT_REASONS.find((r) => r.value === code)?.label ?? code;
+const reason = (code: string) => REASON_LABELS[code] ?? code;
 const signalLabel: Record<string, string> = {
     external_link: "Có liên kết ngoài",
     bank_account: "Có số tài khoản",
@@ -108,7 +108,7 @@ export function AdminModerationScreen() {
                 {items.map((r) => (
                     <li key={r.id} className="panel">
                         <strong>{reason(r.reasonCode)}</strong> ·{" "}
-                        {r.productId ? "Tin đăng" : "Người dùng"} · {statusLabel[r.status]} ·{" "}
+                        {r.orderId ? "Đơn hàng" : r.productId ? "Tin đăng" : "Người dùng"} · {statusLabel[r.status]} ·{" "}
                         <time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleString("vi-VN")}</time>{" "}
                         <button type="button" className="button" onClick={() => open(r.id)}>Xem</button>
                     </li>
@@ -148,6 +148,22 @@ export function AdminModerationScreen() {
                                 Ghi chú (bắt buộc)
                                 <textarea value={note} rows={3} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
                             </label>
+                            {detail.reasonCode === "order_dispute" && detail.orderId ? (
+                                <div>
+                                    <p className="small muted">
+                                        Giao dịch tiền mặt, ReOwn không giữ tiền: chỉ ghi nhận kết quả đơn.
+                                    </p>
+                                    <button type="button" className="button primary" disabled={busy || !note.trim()}
+                                        onClick={() => act(() => resolveOrderDispute(detail.id, { outcome: "completed", note }))}>
+                                        Đánh dấu đơn hoàn tất
+                                    </button>{" "}
+                                    <button type="button" className="button" disabled={busy || !note.trim()}
+                                        onClick={() => act(() => resolveOrderDispute(detail.id, { outcome: "cancelled", note }))}>
+                                        Hủy đơn
+                                    </button>
+                                </div>
+                            ) : (
+                            <>
                             {detail.productId && (
                                 <label>
                                     <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} /> Ẩn tin đăng
@@ -163,6 +179,8 @@ export function AdminModerationScreen() {
                                     Bác bỏ
                                 </button>
                             </div>
+                            </>
+                            )}
                         </>
                     )}
                     <button type="button" className="button ghost" onClick={() => setDetail(null)}>Đóng</button>

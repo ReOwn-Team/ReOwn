@@ -1,6 +1,8 @@
 export type Product = {
     live?: boolean;
     sellerId?: string;
+    /** ISO date the seller joined ReOwn (public detail only). */
+    sellerSince?: string;
     slug?: string;
     imageCount?: number;
     id: string;
