@@ -26,7 +26,7 @@ export function ProductPhotoPreview({
     void (async () => {
       try {
         const original = dataUrlToBlob(src);
-        const { heicTo } = await import("heic-to/next");
+        const { heicTo } = await import("heic-to/csp");
         const bytes = await heicTo({
           blob: original,
           type: "image/jpeg",

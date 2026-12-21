@@ -40,7 +40,8 @@ const csp = [
   `connect-src ${["'self'", ...hcaptcha, ...wsOrigins, ...(isDev ? ["ws:", "wss:"] : [])].join(" ")}`,
   `frame-src ${hcaptcha.join(" ")}`,
   "font-src 'self'",
-  "worker-src 'self'",
+  // heic-to/next decodes HEIC previews in a worker it creates from a blob: URL.
+  "worker-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
