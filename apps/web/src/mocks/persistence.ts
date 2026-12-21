@@ -1,9 +1,7 @@
-import type { Address, Listing, ListingDraft, MockOrder } from "./data";
+import type { Listing, ListingDraft, MockOrder } from "./data";
 
 export type DemoState = {
-  saved: string[];
   viewed: string[];
-  addresses: Address[];
   orders: MockOrder[];
   listings: Listing[];
   sales: MockOrder[];
@@ -33,8 +31,11 @@ export async function readDemo(): Promise<DemoState | undefined> {
           resolve(undefined);
           return;
         }
-        const { user: legacyUser, ...marketplace } = stored;
+        // Saved ids and addresses now live on the server; drop old local copies.
+        const { user: legacyUser, saved, addresses, ...marketplace } = stored;
         void legacyUser;
+        void saved;
+        void addresses;
         resolve(marketplace);
       };
       request.onerror = () => reject(request.error);
