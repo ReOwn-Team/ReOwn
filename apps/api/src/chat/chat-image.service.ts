@@ -8,6 +8,8 @@ import sharp from "sharp";
 import { ProductStorageService } from "../storage/product-storage.service";
 
 export const CHAT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+/** R2 key prefix for chat photos, kept apart from public listing photos. */
+export const CHAT_IMAGE_PREFIX = "chat";
 const MAX_PIXELS = 40_000_000;
 const MAX_EDGE = 1600;
 
@@ -35,7 +37,8 @@ export function sniffImage(buffer: Buffer): ChatImageKind | null {
  * Chat photo pipeline: size limit, magic-byte check, decode with a pixel cap,
  * apply EXIF orientation, then re-encode as WebP. Re-encoding drops all
  * metadata (EXIF/GPS/ICC) because sharp keeps none unless asked to. Objects
- * are written with the existing product storage (R2, or local in tests).
+ * are written with the existing storage service (R2, or local in tests) but
+ * under their own `chat/` prefix, never `products/`.
  */
 @Injectable()
 export class ChatImageService {
@@ -64,14 +67,18 @@ export class ChatImageService {
     /** Validates, strips metadata and stores. Returns the storage key. */
     async store(buffer: Buffer): Promise<string> {
         const bytes = await this.prepare(buffer);
-        return this.storage.put(randomUUID(), bytes);
+        return this.storage.put(randomUUID(), bytes, CHAT_IMAGE_PREFIX);
     }
 
     read(key: string) {
         return this.storage.read(key);
     }
 
-    async discard(keys: string[]) {
-        await Promise.allSettled(keys.map((key) => this.storage.delete(key)));
+    /** Best-effort delete; returns how many objects were removed. */
+    async discard(keys: string[]): Promise<number> {
+        const results = await Promise.allSettled(
+            keys.map((key) => this.storage.delete(key)),
+        );
+        return results.filter((r) => r.status === "fulfilled").length;
     }
 }

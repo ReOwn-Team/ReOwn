@@ -469,6 +469,29 @@ export class ChatService {
         return this.images.read(key);
     }
 
+    // ---- housekeeping ----
+
+    /**
+     * Deletes a conversation (messages cascade, report evidence is set to
+     * NULL) and then removes its photos from storage. System/admin use only:
+     * there is no participant check here. Object deletion runs after the rows
+     * are gone, so a storage failure leaves an orphan object, never a message
+     * pointing at a missing photo.
+     */
+    async deleteConversation(conversationId: string) {
+        const rows = await this.prisma.message.findMany({
+            where: { conversationId, imageKeys: { isEmpty: false } },
+            select: { imageKeys: true },
+        });
+        const keys = [...new Set(rows.flatMap((row) => row.imageKeys))];
+        const { count } = await this.prisma.conversation.deleteMany({
+            where: { id: conversationId },
+        });
+        if (count === 0) return { deleted: false, imagesRemoved: 0 };
+        const imagesRemoved = await this.images.discard(keys);
+        return { deleted: true, imagesRemoved };
+    }
+
     // ---- moderation ----
 
     private pair(conversation: { buyerId: string; sellerId: string }) {
@@ -528,29 +551,26 @@ export class ChatService {
     ) {
         const conversation = await this.mine(userId, conversationId);
         const otherId = this.other(conversation, userId);
-        let quoted = "";
         if (input.messageId) {
             const message = await this.prisma.message.findFirst({
                 where: { id: input.messageId, conversationId },
-                select: { senderId: true, body: true },
+                select: { senderId: true },
             });
             if (!message) throw new NotFoundException("Message not found");
             if (message.senderId === userId)
                 throw new BadRequestException("Không thể báo cáo tin nhắn của chính bạn");
-            quoted = ` | "${message.body.slice(0, 200)}"`;
         }
-        // The Report table has no chat columns, so the evidence rides in the description.
-        const reference =
-            `[chat conv=${conversationId} product=${conversation.productId}` +
-            `${input.messageId ? ` msg=${input.messageId}` : ""}]`;
-        const description = `${reference} ${input.description}${quoted}`
-            .trim()
-            .slice(0, 1000);
-        return this.moderation.createReport(userId, {
-            targetType: "user",
-            targetId: otherId,
-            reasonCode: input.reasonCode,
-            description,
-        });
+        // The evidence is linked by id (reports.conversation_id / message_id),
+        // so moderators read the actual thread rather than a copied quote.
+        return this.moderation.createReport(
+            userId,
+            {
+                targetType: "user",
+                targetId: otherId,
+                reasonCode: input.reasonCode,
+                description: input.description,
+            },
+            { conversationId, messageId: input.messageId ?? null },
+        );
     }
 }

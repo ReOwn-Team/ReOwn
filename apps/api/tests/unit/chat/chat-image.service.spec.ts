@@ -3,12 +3,13 @@ import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";
 import sharp from "sharp";
 import {
     CHAT_IMAGE_MAX_BYTES,
+    CHAT_IMAGE_PREFIX,
     ChatImageService,
     sniffImage,
 } from "../../../src/chat/chat-image.service";
 
 const storage: any = {
-    put: jest.fn(async (id: string) => `r2:products/${id}.webp`),
+    put: jest.fn(async (id: string, _bytes: Buffer, prefix = "products") => `r2:${prefix}/${id}.webp`),
     delete: jest.fn().mockResolvedValue(undefined),
     read: jest.fn(),
 };
@@ -70,11 +71,18 @@ describe("ChatImageService", () => {
         expect(meta.orientation).toBeUndefined();
     });
 
-    it("stores through the product storage service and can discard", async () => {
+    it("stores under the chat/ prefix (never products/) and can discard", async () => {
         const key = await service.store(await jpegWithExif());
-        expect(key).toMatch(/^r2:products\/[0-9a-f-]{36}\.webp$/);
+        expect(key).toMatch(/^r2:chat\/[0-9a-f-]{36}\.webp$/);
         expect(storage.put).toHaveBeenCalledTimes(1);
-        await service.discard([key]);
+        expect(storage.put.mock.calls[0][2]).toBe(CHAT_IMAGE_PREFIX);
+        await expect(service.discard([key])).resolves.toBe(1);
         expect(storage.delete).toHaveBeenCalledWith(key);
+    });
+
+    it("discard is best-effort and reports how many objects went away", async () => {
+        storage.delete.mockRejectedValueOnce(new Error("R2 down"));
+        await expect(service.discard(["r2:chat/a.webp", "r2:chat/b.webp"])).resolves.toBe(1);
+        expect(storage.delete).toHaveBeenCalledTimes(2);
     });
 });

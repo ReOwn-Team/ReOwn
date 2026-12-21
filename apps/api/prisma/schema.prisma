@@ -324,6 +324,9 @@ model Report {
   productId      String?   @map("product_id") @db.Uuid
   orderId        String?   @map("order_id") @db.Uuid
   reportedUserId String?   @map("reported_user_id") @db.Uuid
+  /// Chat evidence (module E): the reported thread and, optionally, message.
+  conversationId String?   @map("conversation_id") @db.Uuid
+  messageId      String?   @map("message_id") @db.Uuid
   reasonCode     String    @map("reason_code") @db.VarChar(255)
   description    String
   status         String    @db.VarChar(255)
@@ -333,11 +336,13 @@ model Report {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
   updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamp(0)
 
-  reporter     User     @relation("ReportReporter", fields: [reporterId], references: [id])
-  product      Product? @relation(fields: [productId], references: [id])
-  order        Order?   @relation(fields: [orderId], references: [id])
-  reportedUser User?    @relation("ReportReportedUser", fields: [reportedUserId], references: [id])
-  assignedTo   User?    @relation("ReportAssignedTo", fields: [assignedToId], references: [id])
+  reporter     User          @relation("ReportReporter", fields: [reporterId], references: [id])
+  product      Product?      @relation(fields: [productId], references: [id])
+  order        Order?        @relation(fields: [orderId], references: [id])
+  reportedUser User?         @relation("ReportReportedUser", fields: [reportedUserId], references: [id])
+  assignedTo   User?         @relation("ReportAssignedTo", fields: [assignedToId], references: [id])
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  message      Message?      @relation(fields: [messageId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt], map: "reports_status_created_at_index")
   @@index([reporterId], map: "reports_reporter_id_index")
@@ -345,6 +350,8 @@ model Report {
   @@index([orderId], map: "reports_order_id_index")
   @@index([reportedUserId], map: "reports_reported_user_id_index")
   @@index([assignedToId], map: "reports_assigned_to_index")
+  @@index([conversationId], map: "reports_conversation_id_index")
+  @@index([messageId], map: "reports_message_id_index")
   @@map("reports")
 }
 
@@ -517,6 +524,7 @@ model Conversation {
   buyer    User      @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
   seller   User      @relation("ConversationSeller", fields: [sellerId], references: [id], onDelete: Cascade)
   messages Message[]
+  reports  Report[]
 
   @@unique([productId, buyerId], map: "conversations_product_id_buyer_id_unique")
   @@index([buyerId, lastMessageAt], map: "conversations_buyer_id_last_message_at_index")
@@ -536,6 +544,7 @@ model Message {
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  reports      Report[]
 
   @@index([conversationId, createdAt], map: "messages_conversation_id_created_at_index")
   @@index([senderId], map: "messages_sender_id_index")

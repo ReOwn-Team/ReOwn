@@ -24,6 +24,9 @@ const U1 = "11111111-1111-4111-8111-111111111111";
 const U2 = "22222222-2222-4222-8222-222222222222";
 const P1 = "33333333-3333-4333-8333-333333333333";
 const R1 = "44444444-4444-4444-8444-444444444444";
+const C1 = "55555555-5555-4555-8555-555555555555";
+const M1 = "66666666-6666-4666-8666-666666666661";
+const M2 = "66666666-6666-4666-8666-666666666662";
 
 function setup() {
     const prisma: any = {
@@ -53,6 +56,11 @@ function setup() {
             deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         auditLog: { create: jest.fn() },
+        conversation: { findUnique: jest.fn().mockResolvedValue(null) },
+        message: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            findMany: jest.fn().mockResolvedValue([]),
+        },
     };
     prisma.$transaction = jest.fn((fn: any) => fn(prisma));
     const filter = new KeywordFilterService(prisma as unknown as PrismaService);
@@ -103,6 +111,24 @@ describe("reports", () => {
             ConflictException,
         );
         expect(prisma.report.create).not.toHaveBeenCalled();
+    });
+    it("stores chat evidence in its own columns, not in the description", async () => {
+        const { prisma, service } = setup();
+        prisma.user.findUnique.mockResolvedValue({ id: U2 });
+        await service.createReport(
+            U1,
+            { targetType: "user", targetId: U2, reasonCode: "scam", description: "coc truoc" },
+            { conversationId: C1, messageId: M2 },
+        );
+        expect(prisma.report.create.mock.calls[0][0].data).toEqual({
+            reporterId: U1,
+            reportedUserId: U2,
+            conversationId: C1,
+            messageId: M2,
+            reasonCode: "scam",
+            description: "coc truoc",
+            status: "open",
+        });
     });
     it("rate-limits per reporter", async () => {
         const { prisma, service } = setup();
@@ -170,6 +196,50 @@ describe("admin queue", () => {
             "admin.report.assign",
             "admin.report.resolve",
         ]);
+    });
+    it("shows the reported chat thread up to the reported message, without image keys", async () => {
+        const { prisma, service } = setup();
+        const at = new Date("2026-12-20T10:00:00Z");
+        prisma.report.findUnique.mockResolvedValue({
+            id: R1,
+            conversationId: C1,
+            messageId: M2,
+            product: null,
+        });
+        prisma.conversation.findUnique.mockResolvedValue({
+            id: C1,
+            status: "active",
+            product: { id: P1, title: "Xe dap" },
+            buyer: { id: U1, displayName: "A" },
+            seller: { id: U2, displayName: "B" },
+        });
+        prisma.message.findFirst.mockResolvedValue({ id: M2, createdAt: at });
+        prisma.message.findMany.mockResolvedValue([
+            { id: M2, senderId: U2, body: "chuyen khoan vao stk 0123456789", imageKeys: ["chat/k.jpg"], createdAt: at },
+            { id: M1, senderId: U1, body: "https://x.com", imageKeys: [], createdAt: new Date(at.getTime() - 1000) },
+        ]);
+        const detail: any = await service.adminGet(U1, R1);
+        expect(prisma.message.findMany.mock.calls[0][0]).toMatchObject({
+            where: { conversationId: C1, createdAt: { lte: at } },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        });
+        expect(detail.chat.messages.map((m: any) => [m.id, m.reported])).toEqual([
+            [M1, false],
+            [M2, true],
+        ]);
+        expect(detail.chat.messages[1].imageCount).toBe(1);
+        expect(JSON.stringify(detail)).not.toContain("chat/k.jpg");
+        expect(detail.chat.reportedMessageFound).toBe(true);
+        // Signals come from the reported message only, not the reporter's link.
+        expect(detail.scamSignals).toContain("bank_account");
+        expect(detail.scamSignals).not.toContain("external_link");
+    });
+    it("keeps the report readable when the chat was deleted (evidence set to null)", async () => {
+        const { prisma, service } = setup();
+        prisma.report.findUnique.mockResolvedValue({ id: R1, conversationId: null, messageId: null, product: null });
+        const detail: any = await service.adminGet(U1, R1);
+        expect(detail.chat).toBeNull();
+        expect(prisma.conversation.findUnique).not.toHaveBeenCalled();
     });
     it("returns 404 or 409 when the transition does not apply", async () => {
         const { prisma, service } = setup();

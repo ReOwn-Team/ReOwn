@@ -15,7 +15,19 @@ import { PrismaService } from "../prisma/prisma.service";
 import { KeywordFilterService } from "./keyword-filter.service";
 
 export const REPORT_HOURLY_LIMIT = 5;
+/** Messages shown to moderators around reported chat evidence. */
+export const REPORT_CHAT_CONTEXT = 15;
 const OPEN = ["open", "in_review"];
+
+/**
+ * Chat evidence attached by the chat module (never taken from the public
+ * report body). The caller has already checked the reporter takes part in
+ * the conversation and that the message belongs to it.
+ */
+export type ReportEvidence = {
+    conversationId: string;
+    messageId?: string | null;
+};
 
 const reportSelect = {
     id: true,
@@ -23,6 +35,8 @@ const reportSelect = {
     productId: true,
     orderId: true,
     reportedUserId: true,
+    conversationId: true,
+    messageId: true,
     reasonCode: true,
     description: true,
     status: true,
@@ -41,7 +55,11 @@ export class ModerationService {
 
     // ---- reports (any authenticated user) ----
 
-    async createReport(reporterId: string, input: CreateReportInput) {
+    async createReport(
+        reporterId: string,
+        input: CreateReportInput,
+        evidence?: ReportEvidence,
+    ) {
         const since = new Date(Date.now() - 60 * 60 * 1000);
         const recent = await this.prisma.report.count({
             where: { reporterId, createdAt: { gte: since } },
@@ -86,6 +104,12 @@ export class ModerationService {
             data: {
                 reporterId,
                 ...target,
+                ...(evidence
+                    ? {
+                          conversationId: evidence.conversationId,
+                          messageId: evidence.messageId ?? null,
+                      }
+                    : {}),
                 reasonCode: input.reasonCode,
                 description: input.description,
                 status: "open",
@@ -213,10 +237,75 @@ export class ModerationService {
                 entityId: id,
             },
         });
-        const text = report.product
-            ? `${report.product.title}\n${report.product.description}`
-            : "";
-        return { ...report, scamSignals: detectScamSignals(text) };
+        const chat = await this.chatEvidence(report);
+        const text = [
+            report.product
+                ? `${report.product.title}\n${report.product.description}`
+                : "",
+            ...(chat?.messages
+                .filter((m) => !report.messageId || m.id === report.messageId)
+                .map((m) => m.body) ?? []),
+        ].join("\n");
+        return { ...report, chat, scamSignals: detectScamSignals(text) };
+    }
+
+    /**
+     * Chat context for a report: who is in the thread, and the messages up to
+     * (and including) the reported one, or the latest ones when the whole
+     * thread was reported. Image object keys stay server-side.
+     */
+    private async chatEvidence(report: {
+        conversationId?: string | null;
+        messageId?: string | null;
+    }) {
+        if (!report.conversationId) return null;
+        const conversation = await this.prisma.conversation.findUnique({
+            where: { id: report.conversationId },
+            select: {
+                id: true,
+                status: true,
+                product: { select: { id: true, title: true } },
+                buyer: { select: { id: true, displayName: true } },
+                seller: { select: { id: true, displayName: true } },
+            },
+        });
+        if (!conversation) return null;
+        const anchor = report.messageId
+            ? await this.prisma.message.findFirst({
+                  where: {
+                      id: report.messageId,
+                      conversationId: conversation.id,
+                  },
+                  select: { id: true, createdAt: true },
+              })
+            : null;
+        const rows = await this.prisma.message.findMany({
+            where: {
+                conversationId: conversation.id,
+                ...(anchor ? { createdAt: { lte: anchor.createdAt } } : {}),
+            },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: REPORT_CHAT_CONTEXT,
+            select: {
+                id: true,
+                senderId: true,
+                body: true,
+                imageKeys: true,
+                createdAt: true,
+            },
+        });
+        return {
+            ...conversation,
+            reportedMessageFound: report.messageId ? !!anchor : null,
+            messages: rows.reverse().map((row) => ({
+                id: row.id,
+                senderId: row.senderId,
+                body: row.body,
+                imageCount: row.imageKeys.length,
+                createdAt: row.createdAt,
+                reported: row.id === report.messageId,
+            })),
+        };
     }
 
     async assign(actorId: string, id: string) {

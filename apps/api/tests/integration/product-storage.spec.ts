@@ -41,6 +41,21 @@ describe("R2 product photo storage", () => {
             NotFoundException,
         );
     });
+    it("stores another feature's photos under its own prefix and still reads/deletes them", async () => {
+        const bytes = Buffer.from("chat WebP bytes");
+        const key = await storage.put(id, bytes, "chat/");
+        expect(key).toBe(`r2:chat/${id}.webp`);
+        expect([...server.objects.keys()].join()).toContain(`chat/${id}.webp`);
+        expect([...server.objects.keys()].join()).not.toContain("products/");
+        expect(await storage.read(key)).toEqual(bytes);
+        await storage.delete(key);
+        expect(server.objects.size).toBe(0);
+        for (const bad of ["../x", "/chat", "", "chat/../products"]) {
+            await expect(storage.put(id, bytes, bad)).rejects.toThrow(
+                "Invalid key prefix",
+            );
+        }
+    });
     it("fails closed if R2 credentials are absent", async () => {
         delete process.env.R2_SECRET_ACCESS_KEY;
         await expect(

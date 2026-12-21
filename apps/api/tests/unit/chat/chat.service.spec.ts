@@ -61,6 +61,7 @@ function setup() {
             upsert: jest.fn().mockResolvedValue(conversationRow()),
             update: jest.fn().mockResolvedValue({}),
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         message: {
             create: jest.fn().mockResolvedValue(messageRow()),
@@ -87,8 +88,8 @@ function setup() {
     const published: any[] = [];
     events.subscribe((e) => published.push(e));
     const images: any = {
-        store: jest.fn().mockResolvedValue("r2:products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp"),
-        discard: jest.fn().mockResolvedValue(undefined),
+        store: jest.fn().mockResolvedValue("r2:chat/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp"),
+        discard: jest.fn(async (keys: string[]) => keys.length),
         read: jest.fn().mockResolvedValue(Buffer.from("img")),
     };
     const limiter = new ChatRateLimiter();
@@ -307,7 +308,7 @@ describe("ChatService.send", () => {
             service.sendWithImage(BUYER, CONV, "", Buffer.from("x")),
         ).rejects.toThrow("db down");
         expect(images.discard).toHaveBeenCalledWith([
-            "r2:products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp",
+            "r2:chat/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp",
         ]);
     });
 
@@ -415,12 +416,36 @@ describe("ChatService read, list, block, report", () => {
             messageId: MSG,
             description: "doi chuyen khoan",
         });
-        const [reporter, input] = moderation.createReport.mock.calls[0];
+        const [reporter, input, evidence] = moderation.createReport.mock.calls[0];
         expect(reporter).toBe(BUYER);
-        expect(input).toMatchObject({ targetType: "user", targetId: SELLER, reasonCode: "scam" });
-        expect(input.description).toContain(`conv=${CONV}`);
-        expect(input.description).toContain("gui coc truoc");
-        expect(input.description.length).toBeLessThanOrEqual(1000);
+        expect(input).toEqual({
+            targetType: "user",
+            targetId: SELLER,
+            reasonCode: "scam",
+            description: "doi chuyen khoan",
+        });
+        expect(evidence).toEqual({ conversationId: CONV, messageId: MSG });
+        expect(prisma.message.findFirst).toHaveBeenCalledWith({
+            where: { id: MSG, conversationId: CONV },
+            select: { senderId: true },
+        });
+    });
+
+    it("links the conversation even when no single message is reported", async () => {
+        const { service, prisma, moderation } = setup();
+        await service.report(BUYER, CONV, { reasonCode: "harassment", description: "" });
+        expect(prisma.message.findFirst).not.toHaveBeenCalled();
+        const [, , evidence] = moderation.createReport.mock.calls[0];
+        expect(evidence).toEqual({ conversationId: CONV, messageId: null });
+    });
+
+    it("404s a message id from another conversation", async () => {
+        const { service, prisma, moderation } = setup();
+        prisma.message.findFirst.mockResolvedValue(null);
+        await expect(
+            service.report(BUYER, CONV, { reasonCode: "scam", messageId: MSG, description: "" }),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(moderation.createReport).not.toHaveBeenCalled();
     });
 
     it("does not let you report your own message", async () => {
@@ -486,5 +511,52 @@ describe("ChatEventsService", () => {
         relay("not json");
         relay(JSON.stringify({ from: "other", event: { type: 1 } }));
         expect(seen).toHaveLength(2);
+    });
+});
+
+describe("ChatService.deleteConversation (photo cleanup)", () => {
+    const K1 = "r2:chat/11111111-1111-4111-8111-111111111111.webp";
+    const K2 = "r2:chat/22222222-2222-4222-8222-222222222222.webp";
+
+    it("deletes the rows first, then every distinct photo of the thread", async () => {
+        const { service, prisma, images } = setup();
+        prisma.message.findMany.mockResolvedValue([
+            { imageKeys: [K1] },
+            { imageKeys: [K2, K1] },
+        ]);
+        await expect(service.deleteConversation(CONV)).resolves.toEqual({
+            deleted: true,
+            imagesRemoved: 2,
+        });
+        expect(prisma.message.findMany).toHaveBeenCalledWith({
+            where: { conversationId: CONV, imageKeys: { isEmpty: false } },
+            select: { imageKeys: true },
+        });
+        expect(prisma.conversation.deleteMany).toHaveBeenCalledWith({ where: { id: CONV } });
+        expect(images.discard).toHaveBeenCalledWith([K1, K2]);
+        expect(prisma.conversation.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+            images.discard.mock.invocationCallOrder[0],
+        );
+    });
+
+    it("touches no storage when the conversation is already gone", async () => {
+        const { service, prisma, images } = setup();
+        prisma.message.findMany.mockResolvedValue([{ imageKeys: [K1] }]);
+        prisma.conversation.deleteMany.mockResolvedValue({ count: 0 });
+        await expect(service.deleteConversation(CONV)).resolves.toEqual({
+            deleted: false,
+            imagesRemoved: 0,
+        });
+        expect(images.discard).not.toHaveBeenCalled();
+    });
+
+    it("keeps the deletion when removing photos fails", async () => {
+        const { service, prisma, images } = setup();
+        prisma.message.findMany.mockResolvedValue([{ imageKeys: [K1] }]);
+        images.discard.mockResolvedValue(0);
+        await expect(service.deleteConversation(CONV)).resolves.toEqual({
+            deleted: true,
+            imagesRemoved: 0,
+        });
     });
 });

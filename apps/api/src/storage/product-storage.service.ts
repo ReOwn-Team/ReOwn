@@ -85,9 +85,20 @@ export class ProductStorageService implements OnModuleDestroy {
         this.configuration = { bucket, prefix };
         return { client: this.client, ...this.configuration };
     }
-    async put(id: string, bytes: Buffer): Promise<string> {
+    /**
+     * Stores a re-encoded WebP. `keyPrefix` overrides R2_KEY_PREFIX for other
+     * features sharing the bucket (chat photos live under `chat/`), so they
+     * can get their own lifecycle and access rules.
+     */
+    async put(id: string, bytes: Buffer, keyPrefix?: string): Promise<string> {
         if (!/^[a-f0-9-]{36}$/i.test(id))
             throw new Error("Invalid image identifier");
+        const override =
+            keyPrefix === undefined
+                ? undefined
+                : keyPrefix.replace(/\/+$/, "") + "/";
+        if (override !== undefined && !/^[a-zA-Z0-9_-][a-zA-Z0-9/_-]{0,159}\/$/.test(override))
+            throw new Error("Invalid key prefix");
         if (this.local()) {
             await mkdir(this.directory(), { recursive: true });
             await writeFile(resolve(this.directory(), `${id}.webp`), bytes, {
@@ -97,7 +108,7 @@ export class ProductStorageService implements OnModuleDestroy {
             return `local:${id}.webp`;
         }
         const { client, bucket, prefix } = this.r2();
-        const key = `${prefix}${id}.webp`;
+        const key = `${override ?? prefix}${id}.webp`;
         try {
             await client.send(
                 new PutObjectCommand({
