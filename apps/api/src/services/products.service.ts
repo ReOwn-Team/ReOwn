@@ -9,6 +9,7 @@ import {
     NotFoundException,
 } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
+import { makeProductSlug } from "./product-slug";
 import { ProductPhotoService } from "../inspection/product-photo.service";
 import {
     inspectionReportSchema,
@@ -415,6 +416,7 @@ export class ProductsService {
                               data: {
                                   ...submission,
                                   id: productId,
+                                  slug: makeProductSlug(data.title, productId),
                                   sellerId,
                                   requestHash,
                               },
