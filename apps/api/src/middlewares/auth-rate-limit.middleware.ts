@@ -1,5 +1,6 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Request } from "express";
-import { rateLimit, type Store } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit, type Store } from "express-rate-limit";
 
 const WINDOW_MS = 15 * 60 * 1000;
 const message = {
@@ -29,14 +30,44 @@ export function setAuthRateLimitStoreFactory(
     storeFactory = factory ?? (() => undefined);
 }
 
-/** Per-IP limiter. */
-export function createAuthRateLimit(limit = 10, name = `ip-${limit}`) {
+// Only a trusted web server can partition the API's auth bucket by its client.
+// Unsigned/expired headers always fall back to the existing IP-based limiter.
+export function authRateLimitKey(request: Request): string {
+    const secret = process.env.BFF_SHARED_SECRET;
+    const client = request.get("X-ReOwn-BFF-Client") ?? "";
+    const time = request.get("X-ReOwn-BFF-Time") ?? "";
+    const signature = request.get("X-ReOwn-BFF-Signature") ?? "";
+    if (
+        secret &&
+        secret.length >= 32 &&
+        /^[a-f0-9]{64}$/.test(client) &&
+        /^\d{10}$/.test(time) &&
+        /^[a-f0-9]{64}$/.test(signature) &&
+        Math.abs(Date.now() / 1000 - Number(time)) <= 60
+    ) {
+        const expected = createHmac("sha256", secret)
+            .update(`${client}:${time}`)
+            .digest();
+        if (timingSafeEqual(expected, Buffer.from(signature, "hex")))
+            return `bff:${client}`;
+    }
+    return ipKeyGenerator(request.ip ?? "127.0.0.1");
+}
+
+/** Per-IP (or trusted-BFF-client) limiter. An explicit store (e.g. Redis) wins over the factory. */
+export function createAuthRateLimit(
+    limit = 10,
+    store?: Store,
+    name = `ip-${limit}`,
+) {
     return rateLimit({
         windowMs: WINDOW_MS,
         limit,
+        keyGenerator: authRateLimitKey,
+        passOnStoreError: false,
         standardHeaders: "draft-8",
         legacyHeaders: false,
-        store: storeFactory(name),
+        store: store ?? storeFactory(name),
         message,
     });
 }
@@ -67,7 +98,11 @@ const extractors = {
         (keyOf(b.identifier) ?? keyOf(b.email)) ? keyOf(b.phone) : undefined,
 };
 
-function createIdentifierLimit(slot: keyof typeof extractors, limit: number) {
+function createIdentifierLimit(
+    slot: keyof typeof extractors,
+    limit: number,
+    store?: Store,
+) {
     const extract = extractors[slot];
     const bodyOf = (req: Request): Body =>
         req.body && typeof req.body === "object" ? (req.body as Body) : {};
@@ -76,7 +111,7 @@ function createIdentifierLimit(slot: keyof typeof extractors, limit: number) {
         limit,
         standardHeaders: "draft-8",
         legacyHeaders: false,
-        store: storeFactory(`identifier-${slot}`),
+        store: store ?? storeFactory(`identifier-${slot}`),
         // Requests without a usable identifier are left to the per-IP limiter.
         skip: (req) => extract(bodyOf(req)) === undefined,
         keyGenerator: (req) => extract(bodyOf(req)) ?? "none",
@@ -97,9 +132,13 @@ export function readIdentifierLimit(
  * JSON body being parsed already (Nest does this). Limit:
  * AUTH_IDENTIFIER_RATE_LIMIT per 15 minutes (default 10).
  */
-export function createAuthIdentifierRateLimit(limit = readIdentifierLimit()) {
+export function createAuthIdentifierRateLimit(
+    limit = readIdentifierLimit(),
+    storeFor: (slot: "primary" | "secondary") => Store | undefined = () =>
+        undefined,
+) {
     return [
-        createIdentifierLimit("primary", limit),
-        createIdentifierLimit("secondary", limit),
+        createIdentifierLimit("primary", limit, storeFor("primary")),
+        createIdentifierLimit("secondary", limit, storeFor("secondary")),
     ];
 }

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -30,19 +31,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  outputFileTracingRoot: path.resolve(__dirname, "../.."),
   cacheComponents: true,
   partialPrefetching: true,
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
   turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
+    root: path.resolve(__dirname, "../.."),
   },
 };
 
