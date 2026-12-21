@@ -14,7 +14,6 @@ import {
 } from "react";
 import {
     emptyDraft,
-    initialAddresses,
     initialListings,
     initialOrders,
     initialSales,
@@ -32,12 +31,14 @@ type AppUser = UserProfile & { name: string };
 const appUser = (user: UserProfile | null): AppUser | null =>
     user ? { ...user, name: user.displayName } : null;
 import { readDemo, writeDemo, type DemoState } from "./persistence";
+import { useFavorites } from "@/lib/favorites/store";
+import { useAddresses } from "@/lib/addresses/store";
+import { toDisplayAddress } from "@/lib/addresses/client";
+import { ApiRequestError } from "@/lib/api/json-request";
 
 function seed(): DemoState {
     return structuredClone({
-        saved: ["laptop", "headphones", "books"],
         viewed: [],
-        addresses: initialAddresses,
         orders: initialOrders,
         listings: initialListings,
         sales: initialSales,
@@ -48,11 +49,15 @@ function seed(): DemoState {
 type Setter<T> = Dispatch<SetStateAction<T>>;
 type SavedProductToast = { id: string; name: string; image: string };
 type MockStore = DemoState & {
+    /** Saved listing ids, synced with the server (empty when signed out). */
+    saved: string[];
+    savedLoaded: boolean;
+    /** Saved delivery addresses from the API, in checkout display form. */
+    addresses: Address[];
     ready: boolean;
     persistenceError: string;
     catalog: Product[];
     user: AppUser | null;
-    setAddresses: Setter<Address[]>;
     setOrders: Setter<MockOrder[]>;
     setListings: Setter<Listing[]>;
     setSales: Setter<MockOrder[]>;
@@ -76,6 +81,8 @@ const Context = createContext<MockStore | null>(null);
 export function MockProvider({ children }: { children: ReactNode }) {
     const auth = useAuth();
     const user = appUser(auth.user);
+    const favorites = useFavorites(user?.id ?? null);
+    const addressBook = useAddresses(user?.id ?? null);
     const [publicListings, setPublicListings] = useState<Listing[]>([]);
     useEffect(() => {
         let active = true;
@@ -203,38 +210,41 @@ export function MockProvider({ children }: { children: ReactNode }) {
         notify("Đã đăng nhập.");
     }
     function toggleSaved(id: string) {
-        const action = () => {
-            const isSaved = state.saved.includes(id);
-            setState((current) => ({
-                ...current,
-                saved: current.saved.includes(id)
-                    ? current.saved.filter((value) => value !== id)
-                    : [...current.saved, id],
-            }));
-            if (isSaved) {
-                setSavedToast(null);
-                return;
-            }
-            const product = catalog.find((item) => item.id === id);
-            if (product)
-                setSavedToast({
-                    id: product.id,
-                    name: product.name,
-                    image: product.image,
-                });
-            else notify("Đã lưu sản phẩm.");
-        };
-        requireAuth(action);
+        requireAuth(() => {
+            const isSaved = favorites.ids.includes(id);
+            favorites
+                .setSaved(id, !isSaved)
+                .then(() => {
+                    if (isSaved) {
+                        setSavedToast(null);
+                        return;
+                    }
+                    const product = catalog.find((item) => item.id === id);
+                    if (product)
+                        setSavedToast({
+                            id: product.id,
+                            name: product.name,
+                            image: product.image,
+                        });
+                    else notify("Đã lưu sản phẩm.");
+                })
+                .catch((error) =>
+                    notify(
+                        error instanceof ApiRequestError
+                            ? error.message
+                            : "Không thể cập nhật mục yêu thích.",
+                    ),
+                );
+        });
     }
     const dismissSavedToast = useCallback(() => setSavedToast(null), []);
     const undoSavedToast = useCallback(() => {
         if (!savedToast) return;
-        setState((current) => ({
-            ...current,
-            saved: current.saved.filter((value) => value !== savedToast.id),
-        }));
+        favorites
+            .setSaved(savedToast.id, false)
+            .catch(() => notify("Không thể bỏ lưu sản phẩm."));
         setSavedToast(null);
-    }, [savedToast]);
+    }, [savedToast, favorites, notify]);
     async function resetDemo() {
         pending.current = null;
         setAuthOpenState(false);
@@ -265,7 +275,9 @@ export function MockProvider({ children }: { children: ReactNode }) {
                 ready,
                 persistenceError,
                 user,
-                setAddresses: setter("addresses"),
+                saved: user ? [...favorites.ids] : [],
+                savedLoaded: favorites.loaded,
+                addresses: addressBook.addresses.map(toDisplayAddress),
                 setOrders: setter("orders"),
                 setListings: setter("listings"),
                 setSales: setter("sales"),

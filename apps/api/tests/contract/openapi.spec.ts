@@ -40,6 +40,51 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { AccessTokenProvider } from "../../src/providers/access-token.provider";
 
 const routes = [
+    ["get", "/api/v1/favorites", "favoritesList", [200, 400, 401, 404, 429, 500]],
+    ["get", "/api/v1/favorites/ids", "favoritesIds", [200, 401, 429, 500]],
+    [
+        "put",
+        "/api/v1/favorites/{productId}",
+        "favoritesSave",
+        [200, 400, 401, 404, 422, 429, 500],
+    ],
+    [
+        "delete",
+        "/api/v1/favorites/{productId}",
+        "favoritesRemove",
+        [204, 400, 401, 429, 500],
+    ],
+    ["get", "/api/v1/addresses", "addressesList", [200, 401, 429, 500]],
+    [
+        "post",
+        "/api/v1/addresses",
+        "addressesCreate",
+        [201, 400, 401, 409, 422, 429, 500],
+    ],
+    [
+        "get",
+        "/api/v1/addresses/{id}",
+        "addressesGet",
+        [200, 400, 401, 404, 429, 500],
+    ],
+    [
+        "patch",
+        "/api/v1/addresses/{id}",
+        "addressesUpdate",
+        [200, 400, 401, 404, 409, 429, 500],
+    ],
+    [
+        "post",
+        "/api/v1/addresses/{id}/default",
+        "addressesSetDefault",
+        [200, 400, 401, 404, 409, 429, 500],
+    ],
+    [
+        "delete",
+        "/api/v1/addresses/{id}",
+        "addressesDelete",
+        [204, 400, 401, 404, 429, 500],
+    ],
     [
         "get",
         "/api/v1/admin/statistics",
