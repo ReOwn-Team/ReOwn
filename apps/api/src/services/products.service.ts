@@ -10,6 +10,13 @@ import {
 } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { makeProductSlug } from "./product-slug";
+import {
+    PUBLIC_REVIEW_STATUSES,
+    buildListQuery,
+    nextCursor,
+    shortIdRange,
+} from "./product-catalog";
+import type { ProductListQuery } from "../dtos/product-query.dto";
 import { ProductPhotoService } from "../inspection/product-photo.service";
 import {
     inspectionReportSchema,
@@ -18,7 +25,7 @@ import {
 import { photoError } from "../inspection/photo-metadata";
 import { PrismaService } from "../prisma/prisma.service";
 import type { ProductInput } from "../dtos/product.dto";
-import type { Prisma } from "../generated/prisma/client";
+import { Prisma } from "../generated/prisma/client";
 
 const include = {
     category: { select: { name: true } },
@@ -42,6 +49,8 @@ export class ProductsService {
     private serialize(row: Row, owner = true) {
         return {
             id: row.id,
+            slug: row.slug,
+            viewCount: row.viewCount,
             title: row.title,
             category: row.category.name,
             description: row.description,
@@ -67,22 +76,170 @@ export class ProductsService {
             })),
         };
     }
-    async list(sellerId?: string) {
+    /** The current seller's own listings (every status except deleted). */
+    async list(sellerId: string) {
         const rows = await this.prisma.product.findMany({
-            where: {
-                deletedAt: null,
-                ...(sellerId
-                    ? { sellerId }
-                    : {
-                          status: "published",
-                          reviewStatus: { in: ["approved", "not_required"] },
-                      }),
-            },
+            where: { deletedAt: null, sellerId },
             include,
             orderBy: { createdAt: "desc" },
             take: 100,
         });
-        return rows.map((row) => this.serialize(row, !!sellerId));
+        return rows.map((row) => this.serialize(row, true));
+    }
+    private serializeCard(row: Row) {
+        return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            category: row.category.name,
+            price: row.price,
+            condition: row.condition,
+            location: row.location,
+            fulfillmentMethods: row.fulfillmentMethods,
+            publishedAt: row.publishedAt?.toISOString() ?? null,
+            seller: row.seller,
+            imageCount: row.images.length,
+            images: row.images.slice(0, 1).map((image) => ({
+                id: image.id,
+                url: `/api/product-images/${image.id}`,
+            })),
+        };
+    }
+    /** Public catalogue: cursor pagination, filters, accent-insensitive search. */
+    async catalog(query: ProductListQuery) {
+        const built = buildListQuery(query);
+        const found = await this.prisma.$queryRaw<
+            Array<{ id: string; k: unknown }>
+        >(built.sql);
+        const page = found.slice(0, built.limit);
+        const rows = page.length
+            ? await this.prisma.product.findMany({
+                  where: { id: { in: page.map((r) => r.id) } },
+                  include,
+              })
+            : [];
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        const items = page
+            .map((r) => byId.get(r.id))
+            .filter((row): row is Row => !!row)
+            .map((row) => this.serializeCard(row));
+        return {
+            items,
+            nextCursor:
+                found.length > built.limit
+                    ? nextCursor(
+                          built.sort,
+                          page[page.length - 1],
+                          built.offset,
+                          page.length,
+                      )
+                    : null,
+        };
+    }
+    private async sellerStats(sellerId: string) {
+        const [active, rating] = await Promise.all([
+            this.prisma.product.count({
+                where: {
+                    sellerId,
+                    deletedAt: null,
+                    status: "published",
+                    reviewStatus: { in: PUBLIC_REVIEW_STATUSES },
+                },
+            }),
+            this.prisma.review.aggregate({
+                where: { revieweeId: sellerId, status: { not: "hidden" } },
+                _avg: { rating: true },
+                _count: { _all: true },
+            }),
+        ]);
+        return {
+            activeListings: active,
+            ratingAverage:
+                rating._count._all > 0
+                    ? Math.round((rating._avg.rating ?? 0) * 10) / 10
+                    : null,
+            ratingCount: rating._count._all,
+        };
+    }
+    /**
+     * Public detail by slug. Returns `{ redirectTo }` when the slug is stale
+     * (the listing was renamed) so the controller can answer 301.
+     */
+    async bySlug(slug: string) {
+        const row = await this.prisma.product.findFirst({
+            where: {
+                slug,
+                deletedAt: null,
+                status: "published",
+                reviewStatus: { in: PUBLIC_REVIEW_STATUSES },
+            },
+            include,
+        });
+        if (row) {
+            await this.prisma
+                .$executeRaw`UPDATE products SET view_count = view_count + 1 WHERE id = ${row.id}::uuid`.catch(
+                    () => undefined,
+                );
+            const { id: sellerId } = row.seller;
+            return {
+                redirectTo: null,
+                product: {
+                    ...this.serialize({ ...row, viewCount: row.viewCount + 1 }, false),
+                    seller: {
+                        ...row.seller,
+                        ...(await this.sellerStats(sellerId)),
+                    },
+                },
+            };
+        }
+        const range = shortIdRange(slug);
+        if (range) {
+            const candidates = await this.prisma.$queryRaw<
+                Array<{ slug: string }>
+            >(Prisma.sql`SELECT p.slug FROM products p WHERE p.id >= ${range[0]}::uuid AND p.id <= ${range[1]}::uuid AND p.deleted_at IS NULL AND p.status = 'published' AND p.review_status IN (${Prisma.join(PUBLIC_REVIEW_STATUSES)}) LIMIT 2`);
+            if (candidates.length === 1 && candidates[0].slug !== slug)
+                return { redirectTo: candidates[0].slug, product: null };
+        }
+        throw new NotFoundException("Listing not found");
+    }
+    async sellerProfile(id: string) {
+        const user = await this.prisma.user.findFirst({
+            where: { id, status: "active" },
+            select: { id: true, displayName: true, kycStatus: true },
+        });
+        if (!user) throw new NotFoundException("Seller not found");
+        const [stats, sold, reviews] = await Promise.all([
+            this.sellerStats(id),
+            this.prisma.product.count({
+                where: { sellerId: id, deletedAt: null, status: "sold" },
+            }),
+            this.prisma.review.findMany({
+                where: { revieweeId: id, status: { not: "hidden" } },
+                orderBy: { createdAt: "desc" },
+                take: 20,
+                select: {
+                    id: true,
+                    rating: true,
+                    comment: true,
+                    createdAt: true,
+                    reviewer: { select: { displayName: true } },
+                },
+            }),
+        ]);
+        return {
+            id: user.id,
+            displayName: user.displayName,
+            verified: user.kycStatus === 2,
+            soldCount: sold,
+            ...stats,
+            reviews: reviews.map((r) => ({
+                id: r.id,
+                author: r.reviewer.displayName,
+                rating: r.rating,
+                comment: r.comment,
+                createdAt: r.createdAt.toISOString(),
+            })),
+        };
     }
     async get(id: string, sellerId?: string) {
         const row = await this.prisma.product.findFirst({
@@ -399,6 +556,9 @@ export class ProductsService {
                     };
                     const submission = {
                         ...data,
+                        ...(current && current.title !== dto.title
+                            ? { slug: makeProductSlug(dto.title, current.id) }
+                            : {}),
                         status: "hidden",
                         reviewStatus: "pending",
                         revision,

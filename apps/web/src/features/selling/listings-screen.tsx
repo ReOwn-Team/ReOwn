@@ -217,7 +217,7 @@ function ListingsContent() {
                             />
                             <div>
                                 {listing.status === "Đang hiển thị" ? (
-                                    <Link href={`/products/${listing.id}`}>
+                                    <Link href={`/products/${listing.slug ?? listing.id}`}>
                                         {listing.name}
                                     </Link>
                                 ) : (

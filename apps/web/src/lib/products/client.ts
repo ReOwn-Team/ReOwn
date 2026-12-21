@@ -1,12 +1,14 @@
 import { authSession } from "@/lib/auth/session";
 import type { components } from "@reown/api-contract";
 import type { Listing, ListingDraft } from "@/mocks/data";
+import { cardToProduct, type ProductPageData } from "./public";
 export type ApiProduct = components["schemas"]["ProductResponse"];
 export const realProductId = (id: string) =>
     /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);
 export function asListing(product: ApiProduct): Listing {
     return {
         id: product.id,
+        slug: product.slug,
         productId: product.id,
         name: product.title,
         price: product.price,
@@ -94,8 +96,22 @@ async function request(path: string, options: RequestInit = {}) {
     return body;
 }
 export async function listProducts(mine = false): Promise<Listing[]> {
-    const result: ApiProduct[] = await request(mine ? "/mine" : "");
-    return result.map(asListing);
+    if (mine) {
+        const result: ApiProduct[] = await request("/mine");
+        return result.map(asListing);
+    }
+    const page = await fetchProductsPage(new URLSearchParams({ limit: "48" }));
+    return page.items.map((card) => ({
+        ...cardToProduct(card),
+        productId: card.id,
+        status: "Đang hiển thị" as const,
+    }));
+}
+/** One page of the public catalogue (browser side; used by infinite scroll). */
+export async function fetchProductsPage(
+    params: URLSearchParams,
+): Promise<ProductPageData> {
+    return request(`?${params}`);
 }
 export async function getProduct(id: string, mine = false): Promise<Listing> {
     return asListing(await request(`${mine ? "/mine" : ""}/${id}`));

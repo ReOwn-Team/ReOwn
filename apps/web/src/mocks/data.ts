@@ -1,6 +1,8 @@
 export type Product = {
     live?: boolean;
     sellerId?: string;
+    slug?: string;
+    imageCount?: number;
     id: string;
     name: string;
     price: number;

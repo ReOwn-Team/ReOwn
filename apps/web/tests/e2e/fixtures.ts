@@ -324,6 +324,8 @@ async function install(
             const existing = products.get(segments[0]);
             const value: ApiProduct = {
                 id: existing?.id ?? data.requestId ?? crypto.randomUUID(),
+                slug: existing?.slug ?? `tin-${crypto.randomUUID().slice(0, 8)}`,
+                viewCount: existing?.viewCount ?? 0,
                 reviewStatus: "pending",
                 revision: (existing?.revision ?? 0) + 1,
                 rejectionReason: null,

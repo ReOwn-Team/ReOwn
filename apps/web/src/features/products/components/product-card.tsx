@@ -11,7 +11,9 @@ import Image from "next/image";
 import { MapPin, Star, Images } from "lucide-react";
 import "./product-card.css";
 
-import { type Product, money } from "@/mocks/data";
+import type { Product } from "@/mocks/data";
+import { money } from "@/lib/products/format";
+import { productHref } from "@/lib/products/public";
 
 export function ProductCard({
     product,
@@ -72,7 +74,7 @@ export function ProductCard({
                     ))
                 ) : (
                     <Link
-                        href={`/products/${product.id}`}
+                        href={productHref(product)}
                         tabIndex={-1}
                         aria-hidden="true"
                     >
@@ -86,12 +88,13 @@ export function ProductCard({
                     </Link>
                 )}
                 <span className="product-condition">{product.condition}</span>
-                {!preview && product.images && product.images.length > 1 && (
-                    <span className="product-photo-count">
-                        <Images aria-hidden="true" />
-                        {product.images.length}
-                    </span>
-                )}
+                {!preview &&
+                    (product.imageCount ?? product.images?.length ?? 0) > 1 && (
+                        <span className="product-photo-count">
+                            <Images aria-hidden="true" />
+                            {product.imageCount ?? product.images?.length}
+                        </span>
+                    )}
                 {product.sold && (
                     <span className="badge sold-badge">Đã bán</span>
                 )}
@@ -101,7 +104,7 @@ export function ProductCard({
                     {preview ? (
                         product.name
                     ) : (
-                        <Link href={`/products/${product.id}`}>
+                        <Link href={productHref(product)}>
                             {product.name}
                         </Link>
                     )}
@@ -109,10 +112,6 @@ export function ProductCard({
                 <strong className="product-price">
                     {money(product.price)}
                 </strong>
-                <p className="product-installment">
-                    ≈{money(Math.floor(product.price / 3))}/tháng{" "}
-                    <span>3 kỳ*</span>
-                </p>
                 <div className="product-card-seller">
                     <span className="product-card-avatar" aria-hidden="true">
                         {initials}

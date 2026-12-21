@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
     ArrowRight,
     ChevronRight,
@@ -14,9 +13,8 @@ import {
 import type { Product } from "@/mocks/data";
 import { useAuth } from "@/lib/auth/provider";
 import { useMock } from "@/mocks/store";
-import { getProduct, realProductId } from "@/lib/products/client";
+import { getProduct } from "@/lib/products/client";
 import { Button } from "@/components/primitives/button";
-import { PurchaseDock } from "./components/purchase-dock";
 import { PricePreview } from "./components/price-preview";
 import { ProductGallery } from "./components/product-gallery";
 import { ProductInformation } from "./components/product-information";
@@ -27,41 +25,26 @@ import { ProductGrid } from "@/features/products/components/product-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 
-function ProductScreen({ product }: { product: Product }) {
-    const router = useRouter();
-    const [months, setMonths] = useState(1);
-    const { markViewed, catalog, listings } = useMock();
-    const products = catalog.filter(
-        (item) => !item.sold && item.id !== product.id,
-    );
-    const listing = listings.find((item) => item.id === product.id);
-    const sold = listing?.status === "Đã bán" || Boolean(product.sold);
-    const hidden =
-        listing?.status === "Đã ẩn" ||
-        ("status" in product && product.status === "Đã ẩn");
+export function ProductScreen({
+    product,
+    related = [],
+    listingCount = null,
+}: {
+    product: Product;
+    related?: Product[];
+    listingCount?: number | null;
+}) {
+    const { markViewed } = useMock();
+    const sold = Boolean(product.sold) || ("status" in product && product.status === "Đã bán");
+    const hidden = "status" in product && product.status === "Đã ẩn";
     const pending =
         "reviewStatus" in product && product.reviewStatus === "pending";
     const awaitingSellerConfirmation =
         "reviewStatus" in product &&
         product.reviewStatus === "seller_confirmation";
-    const related = [
-        ...products.filter((item) => item.category === product.category),
-        ...products.filter((item) => item.category !== product.category),
-    ].slice(0, 4);
-    const canOrder =
-        !product.live &&
-        !sold &&
-        !hidden &&
-        !pending &&
-        !awaitingSellerConfirmation;
     useEffect(() => {
         markViewed(product.id);
     }, [product.id, markViewed]);
-    function order() {
-        const query = new URLSearchParams({ product: product.id });
-        if (months > 1) query.set("months", String(months));
-        router.push(`/checkout?${query.toString()}`);
-    }
     return (
         <div className="container page product-page">
             <nav className="product-breadcrumb" aria-label="Đường dẫn">
@@ -89,11 +72,7 @@ function ProductScreen({ product }: { product: Product }) {
                         </Link>
                     </div>
                     <h1 id="product-title">{product.name}</h1>
-                    <PricePreview
-                        price={product.price}
-                        months={months}
-                        onMonthsChange={setMonths}
-                    />
+                    <PricePreview price={product.price} />
                     {(sold ||
                         hidden ||
                         pending ||
@@ -157,8 +136,7 @@ function ProductScreen({ product }: { product: Product }) {
                             variant="outline"
                             size="lg"
                             type="button"
-                            disabled={!canOrder}
-                            onClick={order}
+                            disabled
                         >
                             <ShoppingBag
                                 aria-hidden="true"
@@ -170,28 +148,16 @@ function ProductScreen({ product }: { product: Product }) {
                                   ? "Tin đăng đang ẩn"
                                   : awaitingSellerConfirmation
                                     ? "Chờ người bán xác nhận"
-                                    : "Đặt hàng"}
+                                    : "Đặt hàng (đang phát triển)"}
                         </Button>
                         <SaveButton id={product.id} />
                     </div>
                     <p className="product-checkout-note">
-                        {product.live
-                            ? "Sản phẩm này hiện chưa hỗ trợ đặt hàng trực tuyến."
-                            : "Kiểm tra cách thanh toán và giao nhận ở bước tiếp theo."}
+                        Đặt hàng trực tuyến đang phát triển. Hiện chỉ hỗ trợ
+                        thanh toán tiền mặt khi nhận hàng.
                     </p>
                 </section>
-                <ProductSeller
-                    product={product}
-                    listingCount={
-                        product.live
-                            ? null
-                            : catalog.filter(
-                                  (item) =>
-                                      item.seller === product.seller &&
-                                      !item.sold,
-                              ).length
-                    }
-                />
+                <ProductSeller product={product} listingCount={listingCount} />
                 <ProductInformation product={product} />
             </div>
             {related.length > 0 && (
@@ -215,69 +181,46 @@ function ProductScreen({ product }: { product: Product }) {
                         </Link>
                     </div>
                     <ProductGrid items={related} />
-                    <p className="product-related-note">
-                        * Ước tính mỗi tháng từ giá sản phẩm, chưa gồm phí giao
-                        nhận.
-                    </p>
                 </section>
-            )}
-            {canOrder && (
-                <PurchaseDock price={product.price} onContinue={order} />
             )}
         </div>
     );
 }
 
+/** Owner preview for a listing that is not public yet (pending, hidden, rejected). */
 export function ProductRoute({ id }: { id: string }) {
-    const { catalog, listings, ready } = useMock();
+    const { ready } = useMock();
     const auth = useAuth();
     const viewerId = auth.user?.id;
+    const [state, setState] = useState<{
+        key: string;
+        product: Product | null;
+        error: string;
+    }>({ key: "", product: null, error: "" });
     const loadKey = `${id}:${viewerId ?? ""}`;
-    const [loadedKey, setLoadedKey] = useState("");
-    const [remote, setRemote] = useState<Product | null>(null);
-    const [loading, setLoading] = useState(realProductId(id));
-    const [error, setError] = useState("");
     useEffect(() => {
-        if (!realProductId(id)) return;
         let active = true;
-        getProduct(id)
-            .catch((error) => {
-                if (error.status === 404 && viewerId)
-                    return getProduct(id, true);
-                throw error;
+        (viewerId ? getProduct(id, true) : Promise.reject(new Error("")))
+            .then((product) => {
+                if (active) setState({ key: loadKey, product, error: "" });
             })
-            .then((value) => {
-                if (active) setRemote(value);
-            })
-            .catch((error) => {
-                if (active) {
-                    setRemote(null);
-                    setError(error.message);
-                }
-            })
-            .finally(() => {
-                if (active) {
-                    setLoading(false);
-                    setLoadedKey(loadKey);
-                }
+            .catch((error: Error) => {
+                if (active)
+                    setState({ key: loadKey, product: null, error: error.message });
             });
         return () => {
             active = false;
         };
     }, [id, viewerId, loadKey]);
-    if (!ready || loading || (realProductId(id) && loadedKey !== loadKey))
+    if (!ready || auth.status === "checking" || state.key !== loadKey)
         return <LoadingScreen variant="detail" />;
-    const product = realProductId(id)
-        ? remote
-        : (catalog.find((p) => p.id === id) ??
-          listings.find((p) => p.id === id));
-    if (!product)
+    if (!state.product)
         return (
             <div className="container page">
                 <EmptyState title="Không tìm thấy sản phẩm">
-                    {error || "Sản phẩm không còn hiển thị."}
+                    {state.error || "Sản phẩm không còn hiển thị."}
                 </EmptyState>
             </div>
         );
-    return <ProductScreen key={id} product={product} />;
+    return <ProductScreen key={id} product={state.product} />;
 }

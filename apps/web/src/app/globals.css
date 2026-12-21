@@ -835,24 +835,6 @@ button:disabled {
 .footer-legal a {
     text-decoration: none;
 }
-.demo-toolbar {
-    border-top: 1px solid var(--border);
-    padding-block: 12px;
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    color: var(--muted);
-    font-size: 11px;
-}
-.demo-toolbar button {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    border: 0;
-    background: transparent;
-    text-decoration: none;
-    min-height: 24px;
-}
 .product-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1436,8 +1418,7 @@ dialog.dialog::backdrop {
     .footer-brand {
         grid-column: 1/-1;
     }
-    .footer-legal,
-    .demo-toolbar {
+    .footer-legal {
         flex-direction: column;
     }
     .form-grid {

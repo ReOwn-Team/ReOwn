@@ -4,13 +4,16 @@ import {
     ToggleGroup,
     ToggleGroupItem,
 } from "@/components/primitives/toggle-group";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowRight, SlidersHorizontal } from "lucide-react";
-import { categories, money } from "@/mocks/data";
-import { useMock } from "@/mocks/store";
+import { money } from "@/lib/products/format";
+import { CATEGORIES } from "@/lib/products/taxonomy";
+import { fetchProductsPage } from "@/lib/products/client";
+import { cardToProduct, productHref } from "@/lib/products/public";
+import type { Product } from "@/mocks/data";
 import { FigmaIcon, type FigmaIconName } from "@/components/icons/figma-icon";
 import { ProductGrid } from "@/features/products/components/product-card";
 import { HackathonStrip } from "./components/hackathon-strip";
@@ -50,30 +53,87 @@ const collections = [
     },
 ];
 
-export function HomeScreen() {
+const categories = ["Tất cả", ...CATEGORIES];
+
+/** Fetches a short list for the interactive chips/budget widgets. */
+function useProducts(
+    initial: Product[],
+    params: string | null,
+): { items: Product[]; failed: boolean } {
+    const [loaded, setLoaded] = useState<{
+        params: string;
+        items: Product[] | null;
+    } | null>(null);
+    useEffect(() => {
+        if (params === null) return;
+        let active = true;
+        fetchProductsPage(new URLSearchParams(params))
+            .then((page) => {
+                if (active)
+                    setLoaded({
+                        params,
+                        items: page.items.map((card) => cardToProduct(card)),
+                    });
+            })
+            .catch(() => {
+                if (active) setLoaded({ params, items: null });
+            });
+        return () => {
+            active = false;
+        };
+    }, [params]);
+    if (params === null || loaded?.params !== params)
+        return { items: params === null ? initial : [], failed: false };
+    return { items: loaded.items ?? [], failed: loaded.items === null };
+}
+
+export function HomeScreen({
+    newest,
+    featured,
+    budgetPicks,
+    unavailable,
+}: {
+    newest: Product[];
+    featured: Product | null;
+    budgetPicks: Product[];
+    unavailable: boolean;
+}) {
     const router = useRouter();
-    const { catalog } = useMock();
-    const products = catalog.filter((item) => !item.sold);
-    const featured = products.find((item) => item.category === "Laptop");
-    const budgetPicks = products
-        .filter((item) => item.price <= 500000)
-        .sort((a, b) => a.price - b.price)
-        .slice(0, 6);
     const [category, setCategory] = useState("Tất cả");
     const [budget, setBudget] = useState("500000");
     const [need, setNeed] = useState("Tất cả");
     const [budgetError, setBudgetError] = useState("");
     const value = Number(budget.replace(/\D/g, ""));
-    const visible =
+    const visibleQuery =
         category === "Tất cả"
-            ? products
-            : products.filter((p) => p.category === category);
-    const suggestions = products
-        .filter(
-            (p) =>
-                p.price <= value && (need === "Tất cả" || p.category === need),
-        )
-        .slice(0, 3);
+            ? null
+            : new URLSearchParams({
+                  limit: "24",
+                  sort: "new",
+                  category,
+              }).toString();
+    const { items: visible, failed: visibleFailed } = useProducts(
+        newest,
+        visibleQuery,
+    );
+    const shownNew = category === "Tất cả" ? newest : visible;
+    const products = newest;
+    const suggestQuery =
+        value > 0
+            ? new URLSearchParams({
+                  limit: "3",
+                  sort: "new",
+                  maxPrice: String(value),
+                  ...(need === "Tất cả" ? {} : { category: need }),
+              }).toString()
+            : null;
+    const defaultSuggest = value === 500000 && need === "Tất cả";
+    const { items: fetchedSuggestions } = useProducts(
+        budgetPicks.slice(0, 3),
+        defaultSuggest ? null : suggestQuery,
+    );
+    const suggestions =
+        value > 0 ? (defaultSuggest ? budgetPicks.slice(0, 3) : fetchedSuggestions) : [];
 
     function submitBudget(event: FormEvent) {
         event.preventDefault();
@@ -146,14 +206,14 @@ export function HomeScreen() {
                         className="home-banner-image"
                         href={
                             featured
-                                ? `/products/${featured.id}`
+                                ? productHref(featured)
                                 : "/browse?category=Laptop"
                         }
                     >
                         <Image
                             src={featured?.image ?? "/figma/laptop.png"}
                             alt={featured ? "" : "Laptop học tập trên bàn"}
-                            unoptimized={featured?.live}
+                            unoptimized={featured?.image.startsWith("/api/")}
                             width={600}
                             height={400}
                             priority
@@ -240,7 +300,21 @@ export function HomeScreen() {
                         lọc
                     </Link>
                 </div>
-                <NewProductsTrack key={category} items={visible} />
+                {unavailable && category === "Tất cả" ? (
+                    <p className="small muted" role="alert">
+                        Chưa tải được sản phẩm mới. Vui lòng thử lại sau.
+                    </p>
+                ) : visibleFailed ? (
+                    <p className="small muted" role="alert">
+                        Chưa tải được danh mục này. Vui lòng thử lại.
+                    </p>
+                ) : shownNew.length ? (
+                    <NewProductsTrack key={category} items={shownNew} />
+                ) : (
+                    <p className="small muted">
+                        Chưa có sản phẩm trong danh mục này.
+                    </p>
+                )}
                 <p className="small muted home-footnote">
                     * Mức thanh toán mỗi tháng là ước tính từ giá sản phẩm, chưa
                     gồm phí (nếu có). Lịch thanh toán chi tiết được hiển thị khi
@@ -374,11 +448,11 @@ export function HomeScreen() {
                             <Link
                                 className="budget-result"
                                 key={product.id}
-                                href={`/products/${product.id}`}
+                                href={productHref(product)}
                             >
                                 <Image
                                     src={product.image}
-                                    unoptimized={product.live}
+                                    unoptimized={product.image.startsWith("/api/")}
                                     alt=""
                                     width={100}
                                     height={120}

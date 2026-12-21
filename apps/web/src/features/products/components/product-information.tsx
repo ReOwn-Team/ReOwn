@@ -2,8 +2,6 @@ import { Info } from "lucide-react";
 import type { Product } from "@/mocks/data";
 
 export function ProductInformation({ product }: { product: Product }) {
-  const isDemoLaptop = !product.live && product.id === "laptop";
-
   return (
     <section
       className="product-panel product-information"
@@ -16,7 +14,6 @@ export function ProductInformation({ product }: { product: Product }) {
         <dl className="product-facts">
           <div><dt>Danh mục</dt><dd>{product.category}</dd></div>
           <div><dt>Khu vực bán</dt><dd>{product.location}</dd></div>
-          {isDemoLaptop && <div><dt>Đi kèm</dt><dd>Máy và sạc</dd></div>}
         </dl>
         <div className="product-description-copy">
           <h3>Mô tả từ người bán</h3>
