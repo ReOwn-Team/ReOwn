@@ -27,6 +27,7 @@ import {
     BlockButton,
     ReportButton,
 } from "@/features/moderation/report-block-actions";
+import { StartChatButton } from "@/features/chat/start-chat-button";
 import { SaveButton } from "@/features/saved/components/save-button";
 import { ProductGrid } from "@/features/products/components/product-card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -186,6 +187,13 @@ export function ProductScreen({
                     </div>
                     {product.live && (
                         <div className="product-secondary-actions">
+                            {product.sellerId && !sold && !hidden && (
+                                <StartChatButton
+                                    productId={product.id}
+                                    counterpartId={product.sellerId}
+                                    label="Nhắn người bán"
+                                />
+                            )}
                             <ReportButton
                                 targetType="product"
                                 targetId={product.id}

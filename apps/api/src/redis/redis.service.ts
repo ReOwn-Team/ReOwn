@@ -126,6 +126,33 @@ export class RedisService implements OnModuleDestroy {
         if (this.enabled)
             await this.command(["DEL", `${this.prefix}cache:${key}`]);
     }
+    /** Best-effort pub/sub publish; a no-op when Redis is not configured. */
+    async publish(channel: string, message: string): Promise<void> {
+        if (!this.enabled) return;
+        await this.command(["PUBLISH", `${this.prefix}${channel}`, message]);
+    }
+    /**
+     * Subscribes on a dedicated connection (a subscribing connection cannot run
+     * other commands). Returns a disposer; without Redis it is a no-op.
+     */
+    async subscribe(
+        channel: string,
+        handler: (message: string) => void,
+    ): Promise<() => Promise<void>> {
+        if (!this.client?.isReady) return async () => {};
+        const subscriber = this.client.duplicate();
+        subscriber.on("error", () => {});
+        try {
+            await subscriber.connect();
+            await subscriber.subscribe(`${this.prefix}${channel}`, handler);
+        } catch {
+            if (subscriber.isOpen) subscriber.destroy();
+            throw new ServiceUnavailableException("Redis is unavailable");
+        }
+        return async () => {
+            if (subscriber.isOpen) subscriber.destroy();
+        };
+    }
     createRateLimitStore(
         bucket:
             | "credentials"

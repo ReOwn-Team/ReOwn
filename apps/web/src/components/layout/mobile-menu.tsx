@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Home, Package, ShoppingBag, UserRound, Plus } from "lucide-react";
+import { Home, MessageCircle, Package, ShoppingBag, UserRound, Plus } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/primitives/button";
 import { FigmaIcon, type FigmaIconName } from "@/components/icons/figma-icon";
@@ -65,6 +65,7 @@ export function MobileMenu({
             { href: "/browse", label: "Khám phá sản phẩm", Icon: Home },
             { href: "/account", label: "Tài khoản của tôi", Icon: UserRound },
             { href: "/orders", label: "Đơn mua", Icon: ShoppingBag },
+            { href: "/messages", label: "Tin nhắn", Icon: MessageCircle },
             { href: "/listings", label: "Tin đăng của tôi", Icon: Package },
           ].map(({ href, label, Icon }) => (
             <li key={href}>

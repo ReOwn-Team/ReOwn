@@ -5,6 +5,7 @@ import { ModerationModule } from "./modules/moderation.module";
 import { KycModule } from "./modules/kyc.module";
 import { FavoritesModule } from "./modules/favorites.module";
 import { OrdersModule } from "./modules/orders.module";
+import { ChatModule } from "./modules/chat.module";
 import { Module } from "@nestjs/common";
 import { HealthController } from "./health.controller";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -20,6 +21,7 @@ import { UsersModule } from "./modules/users.module";
         FavoritesModule,
         OrdersModule,
         ModerationModule,
+        ChatModule,
     ],
     controllers: [HealthController],
     exports: [PrismaModule],
