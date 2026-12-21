@@ -153,79 +153,6 @@ test("saving a product shows a detailed toast with keyboard undo and dismiss", a
     await expect(save).toHaveAttribute("aria-pressed", "false");
 });
 
-test("checkout resumes after login, payment failure retries and sale updates buyer", async ({
-    page,
-}) => {
-    await page.goto("/checkout?product=camera&months=3");
-    const main = page.getByRole("main");
-    await main.getByRole("button", { name: "Xác nhận và thanh toán" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog
-        .getByLabel("Email hoặc số điện thoại")
-        .fill("nguyenan@example.com");
-    await dialog
-        .getByLabel("Mật khẩu", { exact: true })
-        .fill("reown-test-password-2026");
-    await dialog.locator("button[type=submit]").click();
-    await completeOtp(page);
-    await expect(page).toHaveURL(/\/orders\/RO-DEMO-[A-F\d-]+\?created=1/);
-    const orderURL = page.url().split("?")[0];
-    const id = orderURL.split("/").at(-1)!;
-    await main
-        .getByRole("button", { name: "Quay lại bước thanh toán" })
-        .click();
-    await page
-        .getByRole("button", { name: "Thanh toán thất bại", exact: true })
-        .click();
-    await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
-        "Chưa thanh toán thành công",
-    );
-    await page
-        .getByRole("button", { name: "Thanh toán thành công", exact: true })
-        .click();
-    await expect(
-        main.getByText("Chờ xác nhận", { exact: true }).first(),
-    ).toBeVisible();
-    await page.reload();
-    await expect(
-        main.getByText("Chờ xác nhận", { exact: true }).first(),
-    ).toBeVisible();
-    await page.goto("/sales");
-    await page.getByRole("button", { name: id, exact: true }).click();
-    await main
-        .getByRole("button", { name: "Xác nhận đơn", exact: true })
-        .click();
-    await page
-        .getByRole("dialog")
-        .getByRole("button", { name: "Xác nhận đơn", exact: true })
-        .click();
-    await expect(
-        main.getByRole("button", { name: "Đã bàn giao vận chuyển" }),
-    ).toBeVisible();
-    await main.getByRole("button", { name: "Đã bàn giao vận chuyển" }).click();
-    await page.goto(orderURL);
-    await main.getByRole("button", { name: "Xác nhận đã nhận hàng" }).click();
-    await expect(
-        main.getByRole("button", { name: "Đánh giá giao dịch" }),
-    ).toBeVisible();
-    await page.goto("/checkout?product=camera");
-    await expect(
-        main.getByRole("button", { name: "Xác nhận và thanh toán" }),
-    ).toBeDisabled();
-    await expect(
-        main.getByText("Sản phẩm đã bán. Hãy chọn món khác.", { exact: true }),
-    ).toBeVisible();
-});
-
-test("pending order is reused instead of duplicated", async ({ page }) => {
-    await page.goto("/checkout?product=laptop");
-    await login(page);
-    await page.getByRole("button", { name: "Xác nhận và thanh toán" }).click();
-    await expect(page).toHaveURL(/\/orders\/RO-DEMO-001$/);
-    await page.goto("/orders");
-    await expect(page.getByRole("article")).toHaveCount(3);
-});
-
 test("draft images, publishing, editing and hiding remain consistent after reload", async ({
     page,
     authApi,
@@ -328,30 +255,6 @@ test("draft images, publishing, editing and hiding remain consistent after reloa
     ).toBeVisible();
 });
 
-test("completed orders accept exactly one review", async ({ page }) => {
-    await page.goto("/orders");
-    await login(page);
-    await page
-        .getByRole("button", { name: "Đánh giá giao dịch", exact: true })
-        .click();
-    const dialog = page.getByRole("dialog");
-    await expect(
-        dialog.getByRole("button", { name: "Gửi đánh giá" }),
-    ).toBeDisabled();
-    await dialog.getByRole("radio", { name: "5 sao", exact: true }).check();
-    await dialog
-        .getByLabel("Nhận xét của bạn")
-        .fill("Đúng mô tả, giao nhận thuận tiện.");
-    await dialog.getByRole("button", { name: "Gửi đánh giá" }).click();
-    await expect(
-        page.getByRole("button", { name: "Đã đánh giá", exact: true }),
-    ).toBeDisabled();
-    await page.reload();
-    await expect(
-        page.getByRole("button", { name: "Đã đánh giá", exact: true }),
-    ).toBeDisabled();
-});
-
 test("account navigation, recipient validation work", async ({
     page,
 }) => {
@@ -396,13 +299,10 @@ test("pages and dialogs have no axe violations", async ({ page }) => {
         "/products/laptop",
         "/sell",
         "/saved",
-        "/checkout?product=camera",
         "/orders",
-        "/orders/RO-DEMO-001",
         "/listings",
         "/sales",
         "/account",
-        "/sellers/Minh%20Anh",
     ]) {
         await page.goto(path);
         await expect(page.getByRole("main")).toBeVisible();

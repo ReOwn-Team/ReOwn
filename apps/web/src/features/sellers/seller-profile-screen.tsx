@@ -1,77 +1,81 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ShieldCheck, MapPin } from "lucide-react";
 import { useMock } from "@/mocks/store";
 import { ProductGrid } from "@/features/products/components/product-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingScreen } from "@/components/ui/loading-screen";
-const sampleReviews = [
-  {
-    author: "Ngọc Mai",
-    stars: 5,
-    text: "Mô tả đúng tình trạng, cho kiểm tra máy kỹ trước khi nhận.",
-  },
-  {
-    author: "Hoàng Nam",
-    stars: 5,
-    text: "Hẹn nhận thuận tiện, món đồ giống thông tin đã đăng.",
-  },
-];
+import { getUserReviews, type UserReviews } from "@/lib/orders/client";
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 export function SellerProfileScreen({ name }: { name: string }) {
   const [tab, setTab] = useState("listings");
-  const { catalog, orders, user, ready } = useMock();
+  const { catalog, ready } = useMock();
+  const [data, setData] = useState<UserReviews | null>(null);
+  const [failed, setFailed] = useState(false);
+  // The route segment is a seller id (real users) or, for legacy links, a display name.
+  const sellerId = uuid.test(name)
+    ? name
+    : catalog.find((p) => p.seller === name && p.sellerId)?.sellerId;
+  useEffect(() => {
+    if (!sellerId) return;
+    let active = true;
+    getUserReviews(sellerId)
+      .then((value) => active && setData(value))
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+  }, [sellerId]);
   if (!ready) return <LoadingScreen />;
-  const all = catalog.filter((p) => p.seller === name);
+  const displayName = data?.user.displayName ?? (uuid.test(name) ? "Người bán" : name);
+  const all = catalog.filter((p) =>
+    sellerId ? p.sellerId === sellerId : p.seller === name,
+  );
   const listings = all.filter((p) => !p.sold);
-  const rating = all[0]?.rating ?? "Chưa có đánh giá";
-  const reviews = orders
-    .filter(
-      (o) =>
-        o.review &&
-        (o.product ?? catalog.find((p) => p.id === o.productId))?.seller ===
-          name,
-    )
-    .map((o) => ({
-      author: user?.name ?? "Người mua",
-      stars: o.review!.stars,
-      text: o.review!.text,
-    }));
-  const visibleReviews =
-    name === "Minh Anh" ? [...reviews, ...sampleReviews] : reviews;
+  const reputation = data?.reputation;
+  const reviews = data?.reviews ?? [];
+  const rating = reputation?.averageRating
+    ? `${reputation.averageRating.toLocaleString("vi-VN")} / 5 (${reputation.reviewCount} đánh giá)`
+    : "Chưa có đánh giá";
   return (
     <div className="container page seller-page">
       <section className="panel seller-profile-header">
         <span className="seller-profile-avatar">
-          {name
+          {displayName
             .split(" ")
             .map((v) => v[0])
             .slice(-2)
             .join("")}
         </span>
         <div className="seller-profile-info">
-          <h1>{name}</h1>
-          <p className="small muted">Thành viên từ 03/2026</p>
+          <h1>{displayName}</h1>
           <div className="seller-profile-facts">
-            <strong>
-              {rating}
-            </strong>
-            {name === "Minh Anh" && (
+            <strong>{rating}</strong>
+            {reputation?.kycVerified && (
               <span className="verified-label">
                 <ShieldCheck size={16} />
                 Đã xác thực danh tính
               </span>
             )}
-            <span>
-              <MapPin size={16} />
-              TP. Hồ Chí Minh
-            </span>
+            {reputation?.badges.includes("top_rated") && (
+              <span className="verified-label">Được đánh giá cao</span>
+            )}
+            {all[0]?.location && (
+              <span>
+                <MapPin size={16} />
+                {all[0].location}
+              </span>
+            )}
           </div>
+          {reputation && !reputation.reliable && reputation.reviewCount > 0 && (
+            <p className="small muted">
+              Mới có ít đánh giá, điểm trung bình chưa phản ánh đầy đủ.
+            </p>
+          )}
         </div>
         <div className="seller-profile-count">
-          <b>{name === "Minh Anh" ? 12 : 0}</b>
-          <span>
-            Giao dịch hoàn tất
-          </span>
+          <b>{reputation?.reviewCount ?? 0}</b>
+          <span>Đánh giá</span>
         </div>
       </section>
       <div className="tabs" role="group" aria-label="Trang người bán">
@@ -98,20 +102,27 @@ export function SellerProfileScreen({ name }: { name: string }) {
         )
       ) : (
         <section className="stack" aria-label="Đánh giá người bán">
-          {visibleReviews.length ? (
-            visibleReviews.map((review, index) => (
-              <article key={index} className="panel">
+          {failed ? (
+            <EmptyState title="Chưa tải được đánh giá">
+              Vui lòng thử lại sau.
+            </EmptyState>
+          ) : reviews.length ? (
+            reviews.map((review) => (
+              <article key={review.id} className="panel">
                 <div className="section-heading">
-                  <strong>{review.author}</strong>
+                  <strong>{review.reviewerName}</strong>
+                  <time className="small muted" dateTime={review.createdAt}>
+                    {new Date(review.createdAt).toLocaleDateString("vi-VN")}
+                  </time>
                 </div>
                 <p
                   className="review-score"
-                  aria-label={`${review.stars} trên 5 sao`}
+                  aria-label={`${review.rating} trên 5 sao`}
                 >
-                  {"★".repeat(review.stars)}
-                  {"☆".repeat(5 - review.stars)}
+                  {"★".repeat(review.rating)}
+                  {"☆".repeat(5 - review.rating)}
                 </p>
-                <p>{review.text || "Người mua không để lại nhận xét."}</p>
+                <p>{review.comment || "Không để lại nhận xét."}</p>
               </article>
             ))
           ) : (

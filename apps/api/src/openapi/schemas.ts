@@ -25,6 +25,13 @@ import type { AuthResponse, UserProfile } from "../models/user.model";
 import { ACCESS_TOKEN_TTL_SECONDS } from "../providers/access-token.provider";
 
 import { productInputSchema, productStatusSchema } from "../dtos/product.dto";
+import {
+    cancelOrderSchema,
+    createOrderSchema,
+    disputeOrderSchema,
+    ORDER_STATUSES,
+} from "../dtos/order.dto";
+import { createReviewSchema } from "../dtos/review.dto";
 extendZodWithOpenApi(z);
 const registry = new OpenAPIRegistry();
 
@@ -155,6 +162,81 @@ registry.register(
     }),
 );
 
+registry.register("CreateOrderRequest", createOrderSchema);
+registry.register("CancelOrderRequest", cancelOrderSchema);
+registry.register("DisputeOrderRequest", disputeOrderSchema);
+registry.register("CreateReviewRequest", createReviewSchema);
+registry.register(
+    "OrderResponse",
+    z.object({
+        id: z.string().uuid(),
+        orderCode: z.string(),
+        status: z.enum(ORDER_STATUSES),
+        role: z.enum(["buyer", "seller"]).nullable(),
+        product: z.object({
+            id: z.string().uuid(),
+            title: z.string(),
+            price: z.number().int(),
+            category: z.string(),
+            condition: z.string(),
+            location: z.string(),
+            image: z.string().nullable(),
+            seller: z.object({ id: z.string().uuid(), displayName: z.string() }),
+        }),
+        productId: z.string().uuid(),
+        buyerId: z.string().uuid(),
+        sellerId: z.string().uuid(),
+        itemPrice: z.number().int(),
+        shippingFee: z.number().int(),
+        platformFee: z.number().int(),
+        amount: z.number().int(),
+        totalPrice: z.number().int(),
+        paymentMethod: z.literal("cash"),
+        paymentStatus: z.string().nullable(),
+        fulfillmentMethod: z.enum(["meetup", "shipping"]),
+        recipientName: z.string(),
+        recipientPhone: z.string().nullable(),
+        meetupLocation: z.string().nullable(),
+        buyerNote: z.array(z.string()),
+        reservationExpiresAt: z.string().nullable(),
+        confirmedAt: z.string().nullable(),
+        cancellationReason: z.string().nullable(),
+        cancelledByRole: z.enum(["buyer", "seller"]).nullable(),
+        createdAt: z.string().nullable(),
+        reviewed: z.boolean(),
+        actions: z.array(
+            z.enum(["confirm", "handover", "receive", "cancel", "dispute"]),
+        ),
+    }),
+);
+const reviewResponse = registry.register(
+    "ReviewResponse",
+    z.object({
+        id: z.string().uuid(),
+        orderId: z.string().uuid(),
+        reviewerId: z.string().uuid(),
+        revieweeId: z.string().uuid(),
+        reviewerName: z.string(),
+        rating: z.number().int().min(1).max(5),
+        comment: z.string(),
+        createdAt: z.string(),
+    }),
+);
+registry.register(
+    "UserReviewsResponse",
+    z.object({
+        user: z.object({ id: z.string().uuid(), displayName: z.string() }),
+        reputation: z.object({
+            reviewCount: z.number().int(),
+            averageRating: z.number().nullable(),
+            reliable: z.boolean(),
+            kycVerified: z.boolean(),
+            badges: z.array(z.enum(["kyc_verified", "top_rated"])),
+        }),
+        reviews: z.array(reviewResponse),
+    }),
+);
+
 registry.register("OtpVerifyRequest", otpVerifySchema);
 registry.register("OtpResendRequest", otpResendSchema);
 registry.register(
@@ -179,7 +261,14 @@ export type ContractSchemaName =
     | "AuthResponse"
     | "ValidationError"
     | "HttpError"
-    | "HealthResponse";
+    | "HealthResponse"
+    | "OrderResponse"
+    | "CreateOrderRequest"
+    | "CancelOrderRequest"
+    | "DisputeOrderRequest"
+    | "CreateReviewRequest"
+    | "ReviewResponse"
+    | "UserReviewsResponse";
 
 export function createContractSchemas() {
     const schemas =

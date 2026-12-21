@@ -121,6 +121,17 @@ const routes = [
     ],
     ["post", "/api/v1/push/subscriptions", "pushSubscribe", [204, 400, 401, 409, 500]],
     ["delete", "/api/v1/push/subscriptions", "pushUnsubscribe", [204, 400, 401, 500]],
+    ["post", "/api/v1/orders", "ordersCreate", [201, 400, 401, 403, 404, 409, 422, 500]],
+    ["get", "/api/v1/orders", "ordersList", [200, 400, 401, 500]],
+    ["get", "/api/v1/orders/{id}", "ordersGet", [200, 400, 401, 404, 500]],
+    ["post", "/api/v1/orders/{id}/confirm", "ordersConfirm", [200, 400, 401, 403, 404, 409, 500]],
+    ["post", "/api/v1/orders/{id}/handover", "ordersHandover", [200, 400, 401, 403, 404, 409, 500]],
+    ["post", "/api/v1/orders/{id}/receive", "ordersReceive", [200, 400, 401, 403, 404, 409, 500]],
+    ["post", "/api/v1/orders/{id}/cancel", "ordersCancel", [200, 400, 401, 403, 404, 409, 500]],
+    ["post", "/api/v1/orders/{id}/dispute", "ordersDispute", [200, 400, 401, 403, 404, 409, 500]],
+    ["post", "/api/v1/orders/{id}/reviews", "reviewsCreate", [201, 400, 401, 404, 409, 500]],
+    ["get", "/api/v1/orders/{id}/reviews", "reviewsForOrder", [200, 400, 401, 404, 500]],
+    ["get", "/api/v1/reviews/users/{userId}", "reviewsForUser", [200, 400, 404, 500]],
     ["get", "/api/v1/health", "healthCheck", [200]],
     [
         "post",
@@ -370,9 +381,14 @@ describe("OpenAPI contract", () => {
         );
         expect(Object.keys(document.components?.schemas ?? {}).sort()).toEqual([
             "AuthResponse",
+            "CancelOrderRequest",
+            "CreateOrderRequest",
+            "CreateReviewRequest",
+            "DisputeOrderRequest",
             "HealthResponse",
             "HttpError",
             "LoginUserRequest",
+            "OrderResponse",
             "OtpChallenge",
             "OtpResendRequest",
             "OtpVerifyRequest",
@@ -388,8 +404,10 @@ describe("OpenAPI contract", () => {
             "ProductReviewSummary",
             "ProductStatusRequest",
             "RegisterUserRequest",
+            "ReviewResponse",
             "UpdateUserRequest",
             "UserProfile",
+            "UserReviewsResponse",
             "ValidationError",
         ]);
     });

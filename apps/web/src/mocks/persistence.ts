@@ -1,12 +1,10 @@
-import type { Address, Listing, ListingDraft, MockOrder } from "./data";
+import type { Address, Listing, ListingDraft } from "./data";
 
 export type DemoState = {
   saved: string[];
   viewed: string[];
   addresses: Address[];
-  orders: MockOrder[];
   listings: Listing[];
-  sales: MockOrder[];
   draft: ListingDraft;
   editDrafts: Record<string, ListingDraft>;
 };

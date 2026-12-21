@@ -5,21 +5,28 @@ import Link from "next/link";
 
 import { useSearchParams } from "next/navigation";
 import { Check, Clock3 } from "lucide-react";
-import { money, type OrderStatus } from "@/mocks/data";
+import { money } from "@/mocks/data";
 import { useMock } from "@/mocks/store";
 import { AuthGate } from "@/features/auth/components/auth-gate";
 import { Dialog } from "@/components/ui/dialog";
 import { DemoNote } from "@/components/ui/demo-note";
 import { EmptyState } from "@/components/ui/empty-state";
-
-import { PaymentPlan } from "@/features/purchase/components/payment-plan";
-import { deliveryName } from "@/features/purchase/order-format";
-import { paymentName } from "@/features/purchase/order-format";
-import { ProductLine } from "@/features/purchase/components/order-summary";
-import { PriceLines } from "@/features/purchase/components/order-summary";
-import { StatusBadge } from "@/features/purchase/components/order-summary";
-import { AddressLines } from "@/features/addresses/components/address-lines";
+import { LoadingScreen } from "@/components/ui/loading-screen";
+import { useOrder } from "@/lib/orders/hooks";
+import {
+  orderAction,
+  statusLabel,
+  type OrderAction,
+  type OrderStatus,
+} from "@/lib/orders/client";
+import { deliveryName, paymentName } from "@/features/purchase/order-format";
+import {
+  PriceLines,
+  ProductLine,
+  StatusBadge,
+} from "@/features/purchase/components/order-summary";
 import { ReviewDialog } from "@/features/purchase/components/review-dialog";
+
 export function OrderDetailScreen({ id }: { id: string }) {
   return (
     <AuthGate title="Đăng nhập để xem đơn hàng">
@@ -27,75 +34,61 @@ export function OrderDetailScreen({ id }: { id: string }) {
     </AuthGate>
   );
 }
+const steps: OrderStatus[] = ["pending", "confirmed", "handed_over", "completed"];
+
 function OrderDetail({ id }: { id: string }) {
   const params = useSearchParams();
   const store = useMock();
-  const order = store.orders.find((o) => o.id === id);
-  const [payment, setPayment] = useState(false);
+  const { data: order, loading, error, set } = useOrder(id);
+  const [dialog, setDialog] = useState<"cancel" | "dispute" | null>(null);
+  const [reason, setReason] = useState("");
   const [failure, setFailure] = useState("");
-  const [cancel, setCancel] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [review, setReview] = useState(false);
+  const [reviewed, setReviewed] = useState(false);
+  if (loading && !order) return <LoadingScreen />;
   if (!order)
     return (
       <div className="container page">
         <EmptyState title="Không tìm thấy đơn hàng">
-          Đơn có thể đã bị xóa.
+          {error || "Đơn có thể không tồn tại hoặc không thuộc về bạn."}
         </EmptyState>
       </div>
     );
-  const product =
-    order.product ?? store.catalog.find((p) => p.id === order.productId);
-  if (!product) return null;
-  function transition(status: OrderStatus) {
-    store.setOrders((current) =>
-      current.map((o) =>
-        o.id === id
-          ? { ...o, status, paid: o.paid || status === "Chờ xác nhận" }
-          : o,
-      ),
-    );
-    store.setSales((current) => {
-      const exists = current.some((s) => s.id === id);
-      if (status === "Chờ xác nhận" && !exists)
-        return [{ ...order!, product, status, paid: true }, ...current];
-      return current.map((s) => (s.id === id ? { ...s, status } : s));
-    });
-    if (status === "Hoàn tất")
-      store.setListings((current) =>
-        current.map((l) =>
-          l.id === order!.productId ? { ...l, status: "Đã bán" } : l,
-        ),
-      );
-    setPayment(false);
-    setCancel(false);
-    store.notify(`Đơn hàng: ${status.toLocaleLowerCase("vi")}.`);
+  const current = order;
+  async function run(action: OrderAction, body?: { reason: string }) {
+    if (busy) return;
+    setBusy(true);
+    setFailure("");
+    try {
+      set(await orderAction(id, action, body));
+      setDialog(null);
+      setReason("");
+      store.notify(`Đơn hàng: ${action === "cancel" ? "đã hủy" : action === "receive" ? "hoàn tất" : "đã cập nhật"}.`);
+    } catch (cause) {
+      setFailure(cause instanceof Error ? cause.message : "Chưa xử lý được.");
+    } finally {
+      setBusy(false);
+    }
   }
-  const created =
-    params.get("created") === "1" && order.status === "Chờ thanh toán";
-  const steps: OrderStatus[] = [
-    "Chờ thanh toán",
-    "Chờ xác nhận",
-    "Chuẩn bị hàng",
-    "Đang giao",
-    "Hoàn tất",
-  ];
-  const active = steps.indexOf(order.status);
+  const created = params.get("created") === "1" && current.status === "pending";
+  const active = steps.indexOf(current.status);
+  const isBuyer = current.role === "buyer";
+  const can = (action: OrderAction) => current.actions.includes(action);
+  const alreadyReviewed = current.reviewed || reviewed;
   return (
     <div className="container page purchase-page">
       {created ? (
         <section className="purchase-card order-created">
           <Clock3 size={32} aria-hidden="true" />
-          <span className="small muted">MÃ ĐƠN · {id}</span>
-          <h1>Đơn đã được tạo. Chỉ còn bước thanh toán.</h1>
+          <span className="small muted">MÃ ĐƠN · {current.orderCode}</span>
+          <h1>Đơn đã được gửi cho người bán.</h1>
           <p className="muted">
-            Thông tin nhận hàng đã được ghi nhận. Hoàn tất thanh toán để người
-            bán tiếp tục xử lý đơn.
+            Người bán sẽ xác nhận đơn. Sau đó hai bên gặp trực tiếp, bạn kiểm tra
+            món đồ và trả tiền mặt.
           </p>
-          <p>Chờ thanh toán · Bạn chưa bị trừ tiền</p>
+          <p>Chờ người bán xác nhận · Chưa có khoản thanh toán nào</p>
           <div className="action-row">
-            <button className="button primary" onClick={() => setPayment(true)}>
-              Quay lại bước thanh toán
-            </button>
             <Link className="button secondary" href="/browse">
               Tiếp tục khám phá
             </Link>
@@ -106,23 +99,36 @@ function OrderDetail({ id }: { id: string }) {
         </section>
       ) : (
         <>
-          <Link className="purchase-back" href="/orders">
-            ‹ Đơn hàng của tôi
+          <Link className="purchase-back" href={isBuyer ? "/orders" : "/sales"}>
+            ‹ {isBuyer ? "Đơn hàng của tôi" : "Đơn bán"}
           </Link>
           <div className="section-heading">
             <div>
-              <h1>Đơn hàng {id}</h1>
+              <h1>Đơn hàng {current.orderCode}</h1>
               <p className="small muted">
-                1 sản phẩm · {paymentName(order.months)} ·{" "}
-                {deliveryName(order.delivery)}
+                1 sản phẩm · {paymentName()} ·{" "}
+                {deliveryName(current.fulfillmentMethod)}
               </p>
             </div>
-            <StatusBadge status={order.status} />
+            <StatusBadge status={current.status} />
           </div>
           <section className="purchase-card">
             <h2>Tiến trình đơn hàng</h2>
-            {order.status === "Đã hủy" ? (
-              <p>Đơn đã hủy. Không tiếp tục thanh toán hoặc giao nhận.</p>
+            {current.status === "cancelled" ? (
+              <p>
+                Đơn đã hủy
+                {current.cancelledByRole
+                  ? ` bởi ${current.cancelledByRole === "buyer" ? "người mua" : "người bán"}`
+                  : ""}
+                {current.cancellationReason
+                  ? `: ${current.cancellationReason === "reservation_expired" ? "người bán không phản hồi kịp thời hạn" : current.cancellationReason}`
+                  : ""}
+                .
+              </p>
+            ) : current.status === "disputed" ? (
+              <p>
+                Đơn đang tranh chấp. Quản trị viên sẽ xem xét và liên hệ hai bên.
+              </p>
             ) : (
               <ol className="tracking-steps">
                 {steps.map((step, index) => (
@@ -138,7 +144,7 @@ function OrderDetail({ id }: { id: string }) {
                         String(index + 1).padStart(2, "0")
                       )}
                     </span>
-                    <strong>{step}</strong>
+                    <strong>{statusLabel[step]}</strong>
                   </li>
                 ))}
               </ol>
@@ -150,32 +156,37 @@ function OrderDetail({ id }: { id: string }) {
         <div className="stack">
           <section className="purchase-card">
             <h2>Sản phẩm trong đơn</h2>
-            <ProductLine product={product} />
-            <Link className="button secondary" href={`/products/${product.id}`}>
+            <ProductLine product={current.product} />
+            <Link className="button secondary" href={`/products/${current.productId}`}>
               Xem sản phẩm
             </Link>
           </section>
           <section className="purchase-card">
-            <h2>Thông tin nhận hàng</h2>
-            <AddressLines address={order.address} />
-            <p className="purchase-help">{deliveryName(order.delivery)}</p>
-            <p className="small">Ghi chú: {order.note || "Không có"}</p>
+            <h2>Thông tin gặp mặt</h2>
+            <p>
+              <strong>{current.recipientName}</strong>
+              {current.recipientPhone ? ` · ${current.recipientPhone}` : ""}
+            </p>
+            {!current.recipientPhone && (
+              <p className="small muted">
+                Số điện thoại người mua hiển thị sau khi bạn xác nhận đơn.
+              </p>
+            )}
+            <p className="purchase-help">
+              {deliveryName(current.fulfillmentMethod)}
+              {current.meetupLocation ? ` · ${current.meetupLocation}` : ""}
+            </p>
+            <p className="small">
+              Ghi chú: {current.buyerNote.join(" ") || "Không có"}
+            </p>
           </section>
           <section className="purchase-card">
             <h2>Cập nhật đơn hàng</h2>
-            <strong>
-              {order.status === "Chờ thanh toán"
-                ? "Đơn đang chờ thanh toán"
-                : `Đơn hàng ${order.status.toLocaleLowerCase("vi")}`}
-            </strong>
-            <p className="purchase-help">
-              {order.status === "Chờ thanh toán"
-                ? "Thông tin đơn đã được tạo. Chưa ghi nhận giao dịch thanh toán thành công."
-                : "Trạng thái được cập nhật xuyên suốt luồng mua và bán."}
-            </p>
-            {order.createdAt && (
-              <time className="small muted" dateTime={order.createdAt}>
-                {new Date(order.createdAt).toLocaleString("vi-VN", {
+            <strong>{statusLabel[current.status]}</strong>
+            {current.createdAt && (
+              <time className="small muted" dateTime={current.createdAt}>
+                Tạo lúc{" "}
+                {new Date(current.createdAt).toLocaleString("vi-VN", {
                   timeZone: "Asia/Ho_Chi_Minh",
                 })}
               </time>
@@ -184,138 +195,139 @@ function OrderDetail({ id }: { id: string }) {
         </div>
         <div className="stack">
           <section className="purchase-card">
-            <h2>Thông tin thanh toán</h2>
-            <PriceLines price={product.price} total={order.total} />
+            <h2>Thanh toán</h2>
+            <PriceLines
+              price={current.itemPrice}
+              shippingFee={current.shippingFee}
+              platformFee={current.platformFee}
+            />
             <div className="purchase-total">
               <strong>
-                {order.paid ? "Tổng thanh toán" : "Cần thanh toán"}
+                {current.paymentStatus === "paid" ? "Đã thanh toán" : "Cần thanh toán"}
               </strong>
-              <b>{money(order.total)}</b>
+              <b>{money(current.totalPrice)}</b>
             </div>
-            {order.status === "Chờ thanh toán" && (
-              <button
-                className="button primary full"
-                onClick={() => setPayment(true)}
-              >
-                Quay lại thanh toán
+            <p className="purchase-help">
+              Tiền mặt, trả trực tiếp cho người bán khi gặp. ReOwn không giữ hay
+              chuyển tiền.
+            </p>
+            {failure && (
+              <p className="error" role="alert">
+                {failure}
+              </p>
+            )}
+            {can("confirm") && (
+              <button className="button primary full" disabled={busy} onClick={() => run("confirm")}>
+                Xác nhận đơn
               </button>
             )}
-            {order.status === "Đang giao" && (
-              <button
-                className="button primary full"
-                onClick={() => transition("Hoàn tất")}
-              >
-                Xác nhận đã nhận hàng
+            {can("handover") && (
+              <button className="button primary full" disabled={busy} onClick={() => run("handover")}>
+                Đã giao / gặp người mua
               </button>
             )}
-            {order.status === "Hoàn tất" && (
+            {can("receive") && (
+              <button className="button primary full" disabled={busy} onClick={() => run("receive")}>
+                Đã nhận hàng và trả tiền
+              </button>
+            )}
+            {current.status === "completed" && (
               <button
                 className="button primary full"
-                disabled={!!order.review}
+                disabled={alreadyReviewed}
                 onClick={() => setReview(true)}
               >
-                {order.review ? "Đã đánh giá" : "Đánh giá giao dịch"}
+                {alreadyReviewed ? "Đã đánh giá" : "Đánh giá giao dịch"}
               </button>
             )}
-            {["Chờ thanh toán", "Chờ xác nhận"].includes(order.status) && (
-              <button className="plain-button" onClick={() => setCancel(true)}>
+            {can("dispute") && (
+              <button className="plain-button" onClick={() => setDialog("dispute")}>
+                Báo cáo tranh chấp
+              </button>
+            )}
+            {can("cancel") && (
+              <button className="plain-button" onClick={() => setDialog("cancel")}>
                 Hủy đơn hàng
               </button>
             )}
-            <p className="purchase-help">
-              {order.paid
-                ? "Thanh toán đã được ghi nhận. Không có khoản tiền nào bị trừ."
-                : "Bạn chưa bị trừ tiền. Trạng thái sẽ cập nhật khi thanh toán thành công."}
-            </p>
+            <DemoNote>
+              Các cách thanh toán khác (ví điện tử, chuyển khoản, trả góp) đang
+              phát triển.
+            </DemoNote>
           </section>
-          {order.months > 1 && (
-            <section className="purchase-card">
-              <PaymentPlan
-                total={order.total}
-                months={order.months}
-                start={order.createdAt}
-              />
-            </section>
-          )}
           <section className="purchase-card">
-            <h2>Người bán</h2>
+            <h2>{isBuyer ? "Người bán" : "Người mua"}</h2>
             <div className="seller-identity">
-              <span className="seller-avatar">{product.seller.charAt(0)}</span>
+              <span className="seller-avatar">
+                {(isBuyer ? current.product.seller.displayName : current.recipientName).charAt(0)}
+              </span>
               <div>
-                <strong>{product.seller}</strong>
-                <p className="small muted">{product.rating}</p>
+                <strong>
+                  {isBuyer ? current.product.seller.displayName : current.recipientName}
+                </strong>
               </div>
             </div>
             <Link
               className="text-link"
-              href={`/sellers/${encodeURIComponent(product.seller)}`}
+              href={`/sellers/${isBuyer ? current.sellerId : current.buyerId}`}
             >
               Xem hồ sơ &amp; đánh giá →
             </Link>
           </section>
         </div>
       </div>
-      {payment && (
-        <Dialog title="Thanh toán" onClose={() => setPayment(false)}>
-          <div className="stack">
-            <h2>Thanh toán đơn hàng</h2>
-            <p>
-              Tổng thanh toán: <strong>{money(order.total)}</strong>
-            </p>
-            <DemoNote>
-              Thanh toán chưa được kích hoạt. Không chuyển tiền hoặc nhập thông tin
-              thanh toán.
-            </DemoNote>
+      {dialog && (
+        <Dialog
+          title={dialog === "cancel" ? "Hủy đơn hàng" : "Báo cáo tranh chấp"}
+          onClose={() => setDialog(null)}
+        >
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (dialog === "dispute" && reason.trim().length < 10) {
+                setFailure("Hãy mô tả vấn đề (ít nhất 10 ký tự).");
+                return;
+              }
+              void run(dialog, reason.trim() ? { reason: reason.trim() } : undefined);
+            }}
+          >
+            <h2>
+              {dialog === "cancel"
+                ? `Hủy đơn ${current.orderCode}?`
+                : "Mô tả vấn đề với giao dịch"}
+            </h2>
+            <div className="field">
+              <label htmlFor="order-reason">
+                {dialog === "cancel" ? "Lý do (không bắt buộc)" : "Nội dung tranh chấp"}
+              </label>
+              <textarea
+                id="order-reason"
+                maxLength={dialog === "cancel" ? 500 : 2000}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </div>
             {failure && (
               <p className="error" role="alert">
                 {failure}
               </p>
             )}
-            <button
-              className="button primary"
-              onClick={() => transition("Chờ xác nhận")}
-            >
-              Thanh toán thành công
+            <button className="button danger" disabled={busy}>
+              {dialog === "cancel" ? "Xác nhận hủy đơn" : "Gửi báo cáo"}
             </button>
-            <button
-              className="button secondary"
-              onClick={() =>
-                setFailure(
-                  "Chưa thanh toán thành công. Đơn được giữ nguyên; bạn có thể thử lại.",
-                )
-              }
-            >
-              Thanh toán thất bại
+            <button className="button secondary" type="button" onClick={() => setDialog(null)}>
+              Quay lại
             </button>
-          </div>
-        </Dialog>
-      )}
-      {cancel && (
-        <Dialog title="Hủy đơn hàng" onClose={() => setCancel(false)}>
-          <div className="stack">
-            <h2>Hủy đơn {id}?</h2>
-            <p>
-              {order.paid
-                ? "Đơn sẽ chuyển sang đã hủy. Chưa có giao dịch hoàn tiền."
-                : "Đơn sẽ ngừng xử lý và không phát sinh thanh toán."}
-            </p>
-            <button
-              className="button danger"
-              onClick={() => transition("Đã hủy")}
-            >
-              Xác nhận hủy đơn
-            </button>
-            <button
-              className="button secondary"
-              onClick={() => setCancel(false)}
-            >
-              Giữ đơn hàng
-            </button>
-          </div>
+          </form>
         </Dialog>
       )}
       {review && (
-        <ReviewDialog order={order} onClose={() => setReview(false)} />
+        <ReviewDialog
+          order={current}
+          onClose={() => setReview(false)}
+          onDone={() => setReviewed(true)}
+        />
       )}
     </div>
   );

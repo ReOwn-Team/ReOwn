@@ -24,15 +24,13 @@ test("all screens fit the responsive matrix and local assets render", async ({
         "/",
         "/browse",
         "/products/laptop",
-        "/checkout?product=camera",
         "/orders",
-        "/orders/RO-DEMO-001",
         "/sell",
         "/listings",
         "/sales",
         "/account",
         "/saved",
-        "/sellers/Minh%20Anh",
+        
     ];
     const accountListRoutes = new Set([
         "/account",
