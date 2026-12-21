@@ -281,6 +281,24 @@ const routes = [
         "authOtpResend",
         [202, 400, 401, 403, 429, 500, 503],
     ],
+    [
+        "post",
+        "/api/v1/auth/password/forgot",
+        "authPasswordForgot",
+        [202, 400, 403, 429, 500, 503],
+    ],
+    [
+        "post",
+        "/api/v1/auth/password/reset",
+        "authPasswordReset",
+        [204, 400, 401, 403, 429, 500, 503],
+    ],
+    [
+        "post",
+        "/api/v1/users/me/password",
+        "usersChangePassword",
+        [204, 400, 401, 422, 429, 500, 503],
+    ],
 ] as const;
 const methods = [
     "get",
@@ -452,9 +470,11 @@ describe("OpenAPI contract", () => {
         expect(Object.keys(document.components?.schemas ?? {}).sort()).toEqual([
             "AuthResponse",
             "CancelOrderRequest",
+            "ChangePasswordRequest",
             "CreateOrderRequest",
             "CreateReviewRequest",
             "DisputeOrderRequest",
+            "ForgotPasswordRequest",
             "HealthResponse",
             "HttpError",
             "LoginUserRequest",
@@ -477,6 +497,7 @@ describe("OpenAPI contract", () => {
             "ProductReviewSummary",
             "ProductStatusRequest",
             "RegisterUserRequest",
+            "ResetPasswordRequest",
             "ResolveDisputeRequest",
             "ResolveDisputeResponse",
             "ReviewResponse",
@@ -723,6 +744,8 @@ describe("OpenAPI contract", () => {
                     "authLogout",
                     "authOtpVerify",
                     "authOtpResend",
+                    "authPasswordForgot",
+                    "authPasswordReset",
                 ].includes(id)
             ) {
                 expect(headers).toEqual(
@@ -742,7 +765,9 @@ describe("OpenAPI contract", () => {
                     ]),
                 );
                 expect(headers).toHaveLength(
-                    ["usersLogin", "usersRegister"].includes(id) ? 3 : 2,
+                    ["usersLogin", "usersRegister", "authPasswordForgot"].includes(id)
+                        ? 3
+                        : 2,
                 );
             } else {
                 expect(headers).toEqual([]);

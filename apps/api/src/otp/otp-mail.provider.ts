@@ -1,4 +1,4 @@
-import { otpEmail } from "./otp-email.renderer";
+import { otpEmail, passwordChangedEmail } from "./otp-email.renderer";
 import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 @Injectable()
 export class OtpMailProvider {
@@ -15,8 +15,25 @@ export class OtpMailProvider {
     async send(
         email: string,
         code: string,
-        purpose: "register" | "login",
+        purpose: "register" | "login" | "password_reset",
         deliveryId: string,
+    ) {
+        await this.post(email, otpEmail(code, purpose), `reown-otp/${deliveryId}`);
+    }
+
+    /** Security notice after a password change/reset (same Resend transport). */
+    async sendPasswordChanged(email: string, noticeId: string) {
+        await this.post(
+            email,
+            passwordChangedEmail(),
+            `reown-pwchanged/${noticeId}`,
+        );
+    }
+
+    private async post(
+        email: string,
+        message: ReturnType<typeof otpEmail>,
+        idempotencyKey: string,
     ) {
         this.assertConfigured();
         let endpoint = "https://api.resend.com/emails";
@@ -35,13 +52,12 @@ export class OtpMailProvider {
             endpoint = url.href;
         }
         try {
-            const message = otpEmail(code, purpose);
             const response = await fetch(endpoint, {
                 method: "POST",
                 headers: {
                     Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
                     "Content-Type": "application/json",
-                    "Idempotency-Key": `reown-otp/${deliveryId}`,
+                    "Idempotency-Key": idempotencyKey,
                 },
                 body: JSON.stringify({
                     from: process.env.RESEND_FROM,

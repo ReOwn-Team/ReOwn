@@ -8,6 +8,7 @@ import {
 } from "react";
 import Image from "next/image";
 import { Hcaptcha } from "@/features/auth/components/hcaptcha";
+import { ForgotPasswordPanel } from "@/features/auth/forgot-password";
 
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { useMock } from "@/mocks/store";
@@ -299,7 +300,7 @@ function AuthForm({
                             </button>
                         </div>
                     ) : null}
-                    {!challenge && (
+                    {!challenge && view !== "forgot" && (
                         <header className="auth-heading">
                             <h2>
                                 {view === "login"
@@ -454,12 +455,9 @@ function AuthForm({
                             </p>
                         </form>
                     ) : view === "forgot" ? (
-                        <button
-                            className="button secondary"
-                            onClick={() => changeView("login")}
-                        >
-                            Quay lại đăng nhập
-                        </button>
+                        <ForgotPasswordPanel
+                            onBack={() => changeView("login")}
+                        />
                     ) : (
                         <form
                             className="stack"

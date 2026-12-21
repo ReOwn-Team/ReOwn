@@ -9,7 +9,7 @@ export type OtpRecord = {
     digest: string;
     sealed: string;
     recipientKey: string;
-    purpose: "register" | "login";
+    purpose: "register" | "login" | "password_reset";
     emailHint: string;
     expiresAt: number;
     ready: boolean;
@@ -91,11 +91,20 @@ export class OtpStore {
             [version],
         );
     }
-    async consume(id: string, digest: string): Promise<OtpRecord> {
+    /**
+     * Single-use, attempt-limited consume. `kind` keeps the two families of
+     * challenge apart: a password-reset code can never complete a login (or
+     * vice versa). A challenge of the wrong kind is left untouched.
+     */
+    async consume(
+        id: string,
+        digest: string,
+        kind: "auth" | "reset" = "auth",
+    ): Promise<OtpRecord> {
         const result = await this.redis.atomic(
-            `local raw=redis.call('GET',KEYS[1]); if not raw then return false end; local value=cjson.decode(raw); if not value.ready then return false end; value.attempts=value.attempts+1; if value.digest~=ARGV[1] then if value.attempts>=5 then redis.call('DEL',KEYS[1]); else redis.call('SET',KEYS[1],cjson.encode(value),'KEEPTTL'); end; return false end; redis.call('DEL',KEYS[1]); return raw`,
+            `local raw=redis.call('GET',KEYS[1]); if not raw then return false end; local value=cjson.decode(raw); if not value.ready then return false end; if (value.purpose=='password_reset')~=(ARGV[2]=='reset') then return false end; value.attempts=value.attempts+1; if value.digest~=ARGV[1] then if value.attempts>=5 then redis.call('DEL',KEYS[1]); else redis.call('SET',KEYS[1],cjson.encode(value),'KEEPTTL'); end; return false end; redis.call('DEL',KEYS[1]); return raw`,
             [this.key(id)],
-            [digest],
+            [digest, kind],
         );
         if (typeof result !== "string")
             throw new UnauthorizedException(

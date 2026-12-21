@@ -10,6 +10,11 @@ import {
 } from "../inspection/inspection.schemas";
 import { otpVerifySchema, otpResendSchema } from "../dtos/otp.dto";
 import {
+    changePasswordSchema,
+    forgotPasswordSchema,
+    resetPasswordSchema,
+} from "../dtos/password.dto";
+import {
     extendZodWithOpenApi,
     OpenAPIRegistry,
     OpenApiGeneratorV3,
@@ -317,6 +322,9 @@ registry.register(
 
 registry.register("OtpVerifyRequest", otpVerifySchema);
 registry.register("OtpResendRequest", otpResendSchema);
+registry.register("ForgotPasswordRequest", forgotPasswordSchema);
+registry.register("ResetPasswordRequest", resetPasswordSchema);
+registry.register("ChangePasswordRequest", changePasswordSchema);
 registry.register(
     "OtpChallenge",
     z
@@ -332,6 +340,9 @@ registry.register(
 export type ContractSchemaName =
     | "OtpVerifyRequest"
     | "OtpResendRequest"
+    | "ForgotPasswordRequest"
+    | "ResetPasswordRequest"
+    | "ChangePasswordRequest"
     | "RegisterUserRequest"
     | "LoginUserRequest"
     | "UpdateUserRequest"

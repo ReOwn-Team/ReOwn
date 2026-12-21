@@ -28,6 +28,8 @@ export function authError(
       phone: "Dùng số điện thoại quốc tế, ví dụ +84901234567.",
       password: "Mật khẩu đăng ký cần từ 12 đến 128 ký tự.",
       identifier: "Nhập email hoặc số điện thoại quốc tế hợp lệ.",
+      newPassword: "Mật khẩu mới cần từ 12 đến 128 ký tự và khác mật khẩu hiện tại.",
+      currentPassword: "Nhập mật khẩu hiện tại.",
     };
     for (const item of body.errors)
       if (item && typeof item.field === "string" && labels[item.field])
@@ -45,9 +47,18 @@ export function authError(
         : "Chưa thể xác minh hCaptcha. Kiểm tra kết nối và thử lại.",
       status,
     );
+  if (
+    body &&
+    typeof body === "object" &&
+    "error" in body &&
+    body.error === "CURRENT_PASSWORD_INVALID"
+  )
+    return new AuthError("Mật khẩu hiện tại không đúng.", status, {
+      currentPassword: "Mật khẩu hiện tại không đúng.",
+    });
   const messages: Record<number, string> = {
     400: "Thông tin chưa hợp lệ. Kiểm tra lại các trường đã nhập.",
-    401: operation?.startsWith("otp-")
+    401: operation?.startsWith("otp-") || operation === "password-reset"
       ? "Mã không đúng, đã hết hạn hoặc đã được dùng. Kiểm tra lại hoặc yêu cầu mã mới."
       : operation === "login"
         ? "Email, số điện thoại hoặc mật khẩu không đúng."
