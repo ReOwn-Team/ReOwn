@@ -60,7 +60,9 @@ export function AccountWorkspace({ children }: { children: ReactNode }) {
             )}
         </div>
     );
-    const active = pathname.startsWith("/orders")
+    const active = pathname.startsWith("/messages")
+      ? "Tin nhắn"
+      : pathname.startsWith("/orders")
         ? "Đơn mua"
         : pathname === "/sales"
           ? "Đơn bán"

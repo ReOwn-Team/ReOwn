@@ -15,6 +15,7 @@ import {
     Tag,
     Package,
     LogOut,
+    MessageCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -237,6 +238,11 @@ export function Header() {
                                             label: "Đơn mua",
                                             href: "/orders",
                                             Icon: ShoppingBag,
+                                        },
+                                        {
+                                            label: "Tin nhắn",
+                                            href: "/messages",
+                                            Icon: MessageCircle,
                                         },
                                         {
                                             label: "Tin đăng của tôi",

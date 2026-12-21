@@ -25,6 +25,7 @@ import {
   ProductLine,
   StatusBadge,
 } from "@/features/purchase/components/order-summary";
+import { StartChatButton } from "@/features/chat/start-chat-button";
 import { ReviewDialog } from "@/features/purchase/components/review-dialog";
 import { productHref } from "@/lib/products/public";
 
@@ -293,6 +294,12 @@ function OrderDetail({ id }: { id: string }) {
             >
               Xem hồ sơ &amp; đánh giá →
             </Link>
+            <StartChatButton
+              productId={current.productId}
+              counterpartId={isBuyer ? current.sellerId : current.buyerId}
+              buyerId={isBuyer ? undefined : current.buyerId}
+              label={isBuyer ? "Nhắn người bán" : "Nhắn người mua"}
+            />
           </section>
         </div>
       </div>
