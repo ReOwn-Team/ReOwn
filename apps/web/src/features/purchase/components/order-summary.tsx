@@ -2,22 +2,44 @@
 
 import Image from "next/image";
 
-import { money, type OrderStatus, type Product } from "@/mocks/data";
+import { money } from "@/mocks/data";
+import { statusLabel, type ApiOrder } from "@/lib/orders/client";
 
-export function ProductLine({ product }: { product: Product }) {
+type Snapshot = ApiOrder["product"];
+
+export function ProductLine({
+  product,
+  condition = product.condition,
+}: {
+  product: Snapshot;
+  condition?: string;
+}) {
   return (
     <div className="purchase-product">
-      <Image src={product.image} alt="" width={112} height={100} />
+      {product.image ? (
+        <Image src={product.image} alt="" width={112} height={100} unoptimized />
+      ) : (
+        <span aria-hidden="true" style={{ width: 112, height: 100 }} />
+      )}
       <div>
-        <strong>{product.name}</strong>
-        <span>Người bán: {product.seller}</span>
-        <span>{product.condition} · Số lượng: 1</span>
+        <strong>{product.title}</strong>
+        <span>Người bán: {product.seller.displayName}</span>
+        <span>{condition} · Số lượng: 1</span>
         <b>{money(product.price)}</b>
       </div>
     </div>
   );
 }
-export function PriceLines({ price, total }: { price: number; total: number }) {
+
+export function PriceLines({
+  price,
+  shippingFee,
+  platformFee,
+}: {
+  price: number;
+  shippingFee: number;
+  platformFee: number;
+}) {
   return (
     <dl className="purchase-prices">
       <div>
@@ -26,21 +48,22 @@ export function PriceLines({ price, total }: { price: number; total: number }) {
       </div>
       <div>
         <dt>Phí giao nhận</dt>
-        <dd>{money(total - price)}</dd>
+        <dd>{money(shippingFee)}</dd>
       </div>
       <div>
         <dt>Phí nền tảng</dt>
-        <dd>0₫</dd>
+        <dd>{money(platformFee)}</dd>
       </div>
     </dl>
   );
 }
-export function StatusBadge({ status }: { status: OrderStatus }) {
+
+export function StatusBadge({ status }: { status: ApiOrder["status"] }) {
   return (
     <span
-      className={`badge ${status === "Hoàn tất" ? "success" : status === "Đã hủy" ? "danger" : status === "Chờ thanh toán" ? "neutral" : ""}`}
+      className={`badge ${status === "completed" ? "success" : status === "cancelled" || status === "disputed" ? "danger" : status === "pending" ? "neutral" : ""}`}
     >
-      {status}
+      {statusLabel[status]}
     </span>
   );
 }

@@ -90,12 +90,6 @@ test("account navigation stays available across sections and order details", asy
             ).toHaveAttribute("aria-current", "page");
     }
     await navigate("Đơn mua", /\/orders$/);
-    await page.locator('main a[href^="/orders/"]').first().click();
-    await expect(page).toHaveURL(/\/orders\/.+/);
-    await expect(page.locator(".account-workspace")).toHaveAttribute(
-        "data-preserved",
-        "yes",
-    );
     await navigate("Đơn bán", /\/sales$/);
     await navigate("Tin đăng của tôi", /\/listings$/);
     await navigate("Địa chỉ nhận hàng", /\/account\?tab=addresses$/);

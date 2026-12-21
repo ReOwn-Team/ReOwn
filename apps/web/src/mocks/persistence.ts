@@ -1,10 +1,8 @@
-import type { Listing, ListingDraft, MockOrder } from "./data";
+import type { Listing, ListingDraft } from "./data";
 
 export type DemoState = {
   viewed: string[];
-  orders: MockOrder[];
   listings: Listing[];
-  sales: MockOrder[];
   draft: ListingDraft;
   editDrafts: Record<string, ListingDraft>;
 };

@@ -15,13 +15,10 @@ import {
 import {
     emptyDraft,
     initialListings,
-    initialOrders,
-    initialSales,
     products,
     type Address,
     type Listing,
     type ListingDraft,
-    type MockOrder,
     type Product,
 } from "./data";
 import { useAuth } from "@/lib/auth/provider";
@@ -39,9 +36,7 @@ import { ApiRequestError } from "@/lib/api/json-request";
 function seed(): DemoState {
     return structuredClone({
         viewed: [],
-        orders: initialOrders,
         listings: initialListings,
-        sales: initialSales,
         draft: emptyDraft,
         editDrafts: {},
     });
@@ -58,9 +53,7 @@ type MockStore = DemoState & {
     persistenceError: string;
     catalog: Product[];
     user: AppUser | null;
-    setOrders: Setter<MockOrder[]>;
     setListings: Setter<Listing[]>;
-    setSales: Setter<MockOrder[]>;
     setDraft: Setter<ListingDraft>;
     setEditDrafts: Setter<Record<string, ListingDraft>>;
     toggleSaved: (id: string) => void;
@@ -74,7 +67,6 @@ type MockStore = DemoState & {
     setAuthOpen: (open: boolean) => void;
     requireAuth: (action: (user: AppUser) => void) => void;
     finishAuth: () => void;
-    resetDemo: () => Promise<void>;
     flush: () => Promise<void>;
 };
 const Context = createContext<MockStore | null>(null);
@@ -245,28 +237,13 @@ export function MockProvider({ children }: { children: ReactNode }) {
             .catch(() => notify("Không thể bỏ lưu sản phẩm."));
         setSavedToast(null);
     }, [savedToast, favorites, notify]);
-    async function resetDemo() {
-        pending.current = null;
-        setAuthOpenState(false);
-        const initial = seed();
-        setState(initial);
-        await queue.current;
-        await writeDemo(initial);
-        setPersistenceError("");
-        notify("Đã đặt lại dữ liệu.");
-    }
-    const completed = new Set(
-        state.orders
-            .filter((order) => order.status === "Hoàn tất" && order.product)
-            .map((order) => order.productId),
-    );
     const catalog = [
         ...publicListings,
         ...products,
         ...state.listings
             .filter((item) => item.status !== "Đã ẩn")
             .map((item) => ({ ...item, sold: item.status === "Đã bán" })),
-    ].map((item) => (completed.has(item.id) ? { ...item, sold: true } : item));
+    ];
     return (
         <Context.Provider
             value={{
@@ -278,9 +255,7 @@ export function MockProvider({ children }: { children: ReactNode }) {
                 saved: user ? [...favorites.ids] : [],
                 savedLoaded: favorites.loaded,
                 addresses: addressBook.addresses.map(toDisplayAddress),
-                setOrders: setter("orders"),
                 setListings: setter("listings"),
-                setSales: setter("sales"),
                 setDraft: setter("draft"),
                 setEditDrafts: setter("editDrafts"),
                 toggleSaved,
@@ -294,7 +269,6 @@ export function MockProvider({ children }: { children: ReactNode }) {
                 setAuthOpen,
                 requireAuth,
                 finishAuth,
-                resetDemo,
                 flush: async () => {
                     await queue.current;
                     await writeDemo(latest.current);
