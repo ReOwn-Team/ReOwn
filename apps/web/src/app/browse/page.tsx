@@ -36,8 +36,6 @@ export default async function BrowsePage({
     const first = await fetchProductPage(new URLSearchParams(params));
     return (
         <BrowseScreen
-            // A new filter set remounts the list and its scroll state.
-            key={params.toString()}
             filters={filters}
             query={params.toString()}
             viewedOnly={

@@ -183,20 +183,20 @@ export function ProductScreen({
                             id={product.id}
                             preview={{ name: product.name, image: product.image }}
                         />
-                        {product.live && (
-                            <>
-                                <ReportButton
-                                    targetType="product"
-                                    targetId={product.id}
-                                    ownerId={product.sellerId}
-                                    label="Báo cáo tin"
-                                />
-                                {product.sellerId && (
-                                    <BlockButton userId={product.sellerId} />
-                                )}
-                            </>
-                        )}
                     </div>
+                    {product.live && (
+                        <div className="product-secondary-actions">
+                            <ReportButton
+                                targetType="product"
+                                targetId={product.id}
+                                ownerId={product.sellerId}
+                                label="Báo cáo tin"
+                            />
+                            {product.sellerId && (
+                                <BlockButton userId={product.sellerId} />
+                            )}
+                        </div>
+                    )}
                     <p className="product-checkout-note">
                         Hiện chỉ hỗ trợ thanh toán tiền mặt khi gặp trực tiếp.
                         Ví điện tử, chuyển khoản, trả góp và giao hàng vận

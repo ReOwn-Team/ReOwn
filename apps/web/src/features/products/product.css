@@ -284,6 +284,11 @@
   border-radius: 10px;
   background: var(--surface);
 }
+.product-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .product-checkout-note {
   margin: 0;
   font-size: 11px;

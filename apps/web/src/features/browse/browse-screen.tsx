@@ -46,15 +46,27 @@ export function BrowseScreen({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [count, setCount] = useState({
-    total: initialItems.length,
-    done: initialCursor === null,
-  });
+  // The screen stays mounted across filter changes (so the mobile filter
+  // drawer stays open); per-query state is keyed by the query instead.
+  const [reported, setReported] = useState<{
+    query: string;
+    total: number;
+    done: boolean;
+  } | null>(null);
+  const count =
+    reported?.query === query
+      ? reported
+      : { total: initialItems.length, done: initialCursor === null };
   const [location, setLocation] = useState(filters.location);
+  const [locationFilter, setLocationFilter] = useState(filters.location);
+  if (locationFilter !== filters.location) {
+    setLocationFilter(filters.location);
+    setLocation(filters.location);
+  }
   const { q: search, category, budget, condition, sort } = filters;
   const onCount = useCallback(
-    (total: number, done: boolean) => setCount({ total, done }),
-    [],
+    (total: number, done: boolean) => setReported({ query, total, done }),
+    [query],
   );
 
   function update(key: string, value: string) {
@@ -320,6 +332,8 @@ export function BrowseScreen({
                 </div>
               ) : initialItems.length ? (
                 <InfiniteProductGrid
+                  // A new filter set remounts the list and its scroll state.
+                  key={query}
                   initialItems={initialItems}
                   initialCursor={initialCursor}
                   query={query}
