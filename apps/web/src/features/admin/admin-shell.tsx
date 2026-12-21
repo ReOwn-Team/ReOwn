@@ -7,6 +7,7 @@ import {
     ArrowLeft,
     ChartNoAxesCombined,
     ClipboardCheck,
+    Flag,
     LayoutDashboard,
     Menu,
     ShieldCheck,
@@ -20,6 +21,7 @@ const links = [
     { href: "/admin", label: "Tổng quan", icon: LayoutDashboard },
     { href: "/admin/products", label: "Duyệt sản phẩm", icon: ClipboardCheck },
     { href: "/admin/kyc", label: "Xác thực sinh viên", icon: ShieldCheck },
+    { href: "/admin/moderation", label: "Kiểm duyệt báo cáo", icon: Flag },
     { href: "/admin/users", label: "Người dùng", icon: UsersRound },
 ];
 

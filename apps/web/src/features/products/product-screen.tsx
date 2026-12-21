@@ -20,6 +20,10 @@ import { ProductGallery } from "./components/product-gallery";
 import { ProductInformation } from "./components/product-information";
 import { ProductSeller } from "./components/product-seller";
 import { ProductFulfillment } from "./components/product-fulfillment";
+import {
+    BlockButton,
+    ReportButton,
+} from "@/features/moderation/report-block-actions";
 import { SaveButton } from "@/features/saved/components/save-button";
 import { ProductGrid } from "@/features/products/components/product-card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -151,6 +155,19 @@ export function ProductScreen({
                                     : "Đặt hàng (đang phát triển)"}
                         </Button>
                         <SaveButton id={product.id} />
+                        {product.live && (
+                            <>
+                                <ReportButton
+                                    targetType="product"
+                                    targetId={product.id}
+                                    ownerId={product.sellerId}
+                                    label="Báo cáo tin"
+                                />
+                                {product.sellerId && (
+                                    <BlockButton userId={product.sellerId} />
+                                )}
+                            </>
+                        )}
                     </div>
                     <p className="product-checkout-note">
                         Đặt hàng trực tuyến đang phát triển. Hiện chỉ hỗ trợ

@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { ProductsModule } from "./modules/products.module";
 import { AdminModule } from "./modules/admin.module";
+import { ModerationModule } from "./modules/moderation.module";
 import { KycModule } from "./modules/kyc.module";
 import { FavoritesModule } from "./modules/favorites.module";
 import { OrdersModule } from "./modules/orders.module";
@@ -18,6 +19,7 @@ import { UsersModule } from "./modules/users.module";
         AdminModule,
         FavoritesModule,
         OrdersModule,
+        ModerationModule,
     ],
     controllers: [HealthController],
     exports: [PrismaModule],
