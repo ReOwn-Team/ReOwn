@@ -46,6 +46,18 @@ const routes = [
         "adminStatistics",
         [200, 401, 403, 500],
     ],
+    // moderation module
+    ["post", "/api/v1/reports", "reportCreate", [201, 400, 401, 404, 409, 429, 500]],
+    ["get", "/api/v1/blocks", "blocksList", [200, 401, 500]],
+    ["post", "/api/v1/blocks/{userId}", "blockUser", [200, 400, 401, 404, 500]],
+    ["delete", "/api/v1/blocks/{userId}", "unblockUser", [200, 400, 401, 500]],
+    ["get", "/api/v1/admin/reports", "adminReportsList", [200, 400, 401, 403, 500]],
+    ["get", "/api/v1/admin/reports/{id}", "adminReportGet", [200, 400, 401, 403, 404, 500]],
+    ["post", "/api/v1/admin/reports/{id}/assign", "adminReportAssign", [200, 400, 401, 403, 404, 409, 500]],
+    ["post", "/api/v1/admin/reports/{id}/resolve", "adminReportResolve", [200, 400, 401, 403, 404, 409, 500]],
+    ["get", "/api/v1/admin/banned-keywords", "adminKeywordsList", [200, 401, 403, 500]],
+    ["post", "/api/v1/admin/banned-keywords", "adminKeywordAdd", [201, 400, 401, 403, 409, 500]],
+    ["delete", "/api/v1/admin/banned-keywords/{id}", "adminKeywordRemove", [200, 400, 401, 403, 404, 500]],
     ["get", "/api/v1/admin/users", "adminUsersList", [200, 400, 401, 403, 500]],
     [
         "get",

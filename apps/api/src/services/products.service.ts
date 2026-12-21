@@ -5,6 +5,7 @@ import {
     ConflictException,
     Injectable,
     Logger,
+    Optional,
     HttpException,
     NotFoundException,
 } from "@nestjs/common";
@@ -17,6 +18,7 @@ import {
 } from "../inspection/inspection-report";
 import { photoError } from "../inspection/photo-metadata";
 import { PrismaService } from "../prisma/prisma.service";
+import { KeywordFilterService } from "./keyword-filter.service";
 import type { ProductInput } from "../dtos/product.dto";
 import type { Prisma } from "../generated/prisma/client";
 
@@ -38,6 +40,7 @@ export class ProductsService {
         private readonly prisma: PrismaService,
         private readonly storage: ProductStorageService,
         private readonly photos: ProductPhotoService,
+        @Optional() private readonly keywordFilter?: KeywordFilterService,
     ) {}
     private serialize(row: Row, owner = true) {
         return {
@@ -107,6 +110,11 @@ export class ProductsService {
         files: Express.Multer.File[],
         editingId?: string,
     ) {
+        await this.keywordFilter?.assertAllowed(
+            dto.title,
+            dto.description,
+            dto.knownDefects,
+        );
         const digest = createHash("sha256").update(JSON.stringify(dto));
         for (const file of files) digest.update(file.buffer);
         const requestHash = digest.digest("hex");

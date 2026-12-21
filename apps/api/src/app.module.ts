@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { ProductsModule } from "./modules/products.module";
 import { AdminModule } from "./modules/admin.module";
+import { ModerationModule } from "./modules/moderation.module";
 import { KycModule } from "./modules/kyc.module";
 import { Module } from "@nestjs/common";
 import { HealthController } from "./health.controller";
@@ -14,6 +15,7 @@ import { UsersModule } from "./modules/users.module";
         ProductsModule,
         KycModule,
         AdminModule,
+        ModerationModule,
     ],
     controllers: [HealthController],
     exports: [PrismaModule],
