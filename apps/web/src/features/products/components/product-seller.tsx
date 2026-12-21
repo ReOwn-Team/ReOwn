@@ -41,8 +41,8 @@ export function ProductSeller({
           <h2 id="product-seller-title">{product.seller}</h2>
           <p>Người bán trên ReOwn</p>
         </div>
-        {!product.live && (
-          <Link className="product-seller-shop" href={`/sellers/${encodeURIComponent(product.seller)}`}>
+        {product.sellerId && (
+          <Link className="product-seller-shop" href={`/sellers/${product.sellerId}`}>
             <Store aria-hidden="true" /> Xem shop
           </Link>
         )}

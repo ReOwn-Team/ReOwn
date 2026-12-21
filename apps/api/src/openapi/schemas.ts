@@ -119,10 +119,10 @@ registry.register("ProductReviewEditRequest", editRequestSchema);
 registry.register("ProductReviewEdit", editResponseSchema);
 registry.register("ProductInput", productInputSchema);
 registry.register("ProductStatusRequest", productStatusSchema);
-registry.register(
-    "ProductResponse",
-    z.object({
+const productResponseSchema = z.object({
         id: z.string().uuid(),
+        slug: z.string(),
+        viewCount: z.number().int(),
         title: z.string(),
         category: z.string(),
         description: z.string(),
@@ -150,6 +150,63 @@ registry.register(
                 url: z.string(),
                 mimeType: z.string(),
                 sizeBytes: z.number().int(),
+            }),
+        ),
+    });
+registry.register("ProductResponse", productResponseSchema);
+registry.register(
+    "ProductDetail",
+    productResponseSchema.extend({
+        seller: z.object({
+            id: z.string().uuid(),
+            displayName: z.string(),
+            activeListings: z.number().int(),
+            ratingAverage: z.number().nullable(),
+            ratingCount: z.number().int(),
+        }),
+    }),
+);
+const productCardSchema = registry.register(
+    "ProductCard",
+    z.object({
+        id: z.string().uuid(),
+        slug: z.string(),
+        title: z.string(),
+        category: z.string(),
+        price: z.number().int(),
+        condition: z.string(),
+        location: z.string(),
+        fulfillmentMethods: z.array(z.enum(["shipping", "meetup"])),
+        publishedAt: z.string().nullable(),
+        seller: z.object({ id: z.string().uuid(), displayName: z.string() }),
+        imageCount: z.number().int(),
+        images: z.array(z.object({ id: z.string().uuid(), url: z.string() })),
+    }),
+);
+registry.register(
+    "ProductPage",
+    z.object({
+        items: z.array(productCardSchema),
+        nextCursor: z.string().nullable(),
+    }),
+);
+registry.register(
+    "SellerProfile",
+    z.object({
+        id: z.string().uuid(),
+        displayName: z.string(),
+        verified: z.boolean(),
+        soldCount: z.number().int(),
+        activeListings: z.number().int(),
+        ratingAverage: z.number().nullable(),
+        ratingCount: z.number().int(),
+        reviews: z.array(
+            z.object({
+                id: z.string().uuid(),
+                author: z.string(),
+                rating: z.number().int(),
+                comment: z.string(),
+                createdAt: z.string(),
             }),
         ),
     }),

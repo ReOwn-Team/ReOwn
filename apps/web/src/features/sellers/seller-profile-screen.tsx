@@ -1,77 +1,61 @@
 "use client";
 import { useState } from "react";
-import { ShieldCheck, MapPin } from "lucide-react";
-import { useMock } from "@/mocks/store";
-import { ProductGrid } from "@/features/products/components/product-card";
+import { ShieldCheck } from "lucide-react";
+import type { Product } from "@/mocks/data";
+import type { SellerProfileData } from "@/lib/products/public";
+import { InfiniteProductGrid } from "@/features/products/components/infinite-product-grid";
 import { EmptyState } from "@/components/ui/empty-state";
-import { LoadingScreen } from "@/components/ui/loading-screen";
-const sampleReviews = [
-  {
-    author: "Ngọc Mai",
-    stars: 5,
-    text: "Mô tả đúng tình trạng, cho kiểm tra máy kỹ trước khi nhận.",
-  },
-  {
-    author: "Hoàng Nam",
-    stars: 5,
-    text: "Hẹn nhận thuận tiện, món đồ giống thông tin đã đăng.",
-  },
-];
-export function SellerProfileScreen({ name }: { name: string }) {
+
+export function SellerProfileScreen({
+  profile,
+  query,
+  initialItems,
+  initialCursor,
+}: {
+  profile: SellerProfileData | null;
+  query: string;
+  initialItems: Product[];
+  initialCursor: string | null;
+}) {
   const [tab, setTab] = useState("listings");
-  const { catalog, orders, user, ready } = useMock();
-  if (!ready) return <LoadingScreen />;
-  const all = catalog.filter((p) => p.seller === name);
-  const listings = all.filter((p) => !p.sold);
-  const rating = all[0]?.rating ?? "Chưa có đánh giá";
-  const reviews = orders
-    .filter(
-      (o) =>
-        o.review &&
-        (o.product ?? catalog.find((p) => p.id === o.productId))?.seller ===
-          name,
-    )
-    .map((o) => ({
-      author: user?.name ?? "Người mua",
-      stars: o.review!.stars,
-      text: o.review!.text,
-    }));
-  const visibleReviews =
-    name === "Minh Anh" ? [...reviews, ...sampleReviews] : reviews;
+  if (!profile)
+    return (
+      <div className="container page seller-page">
+        <EmptyState title="Chưa tải được trang người bán">
+          Máy chủ đang bận. Vui lòng thử lại sau ít phút.
+        </EmptyState>
+      </div>
+    );
+  const name = profile.displayName;
+  const rating =
+    profile.ratingCount > 0 && profile.ratingAverage
+      ? `${String(profile.ratingAverage).replace(".", ",")} (${profile.ratingCount})`
+      : "Chưa có đánh giá";
   return (
     <div className="container page seller-page">
       <section className="panel seller-profile-header">
         <span className="seller-profile-avatar">
           {name
-            .split(" ")
+            .split(/\s+/)
             .map((v) => v[0])
             .slice(-2)
             .join("")}
         </span>
         <div className="seller-profile-info">
           <h1>{name}</h1>
-          <p className="small muted">Thành viên từ 03/2026</p>
           <div className="seller-profile-facts">
-            <strong>
-              {rating}
-            </strong>
-            {name === "Minh Anh" && (
+            <strong>{rating}</strong>
+            {profile.verified && (
               <span className="verified-label">
                 <ShieldCheck size={16} />
                 Đã xác thực danh tính
               </span>
             )}
-            <span>
-              <MapPin size={16} />
-              TP. Hồ Chí Minh
-            </span>
           </div>
         </div>
         <div className="seller-profile-count">
-          <b>{name === "Minh Anh" ? 12 : 0}</b>
-          <span>
-            Giao dịch hoàn tất
-          </span>
+          <b>{profile.soldCount}</b>
+          <span>Món đã bán</span>
         </div>
       </section>
       <div className="tabs" role="group" aria-label="Trang người bán">
@@ -79,18 +63,23 @@ export function SellerProfileScreen({ name }: { name: string }) {
           aria-pressed={tab === "listings"}
           onClick={() => setTab("listings")}
         >
-          Tin đang bán ({listings.length})
+          Tin đang bán ({profile.activeListings})
         </button>
         <button
           aria-pressed={tab === "reviews"}
           onClick={() => setTab("reviews")}
         >
-          Đánh giá
+          Đánh giá ({profile.ratingCount})
         </button>
       </div>
       {tab === "listings" ? (
-        listings.length ? (
-          <ProductGrid items={listings} headingLevel={2} />
+        initialItems.length ? (
+          <InfiniteProductGrid
+            initialItems={initialItems}
+            initialCursor={initialCursor}
+            query={query}
+            headingLevel={2}
+          />
         ) : (
           <EmptyState title="Người bán chưa có tin nào">
             Quay lại sau để xem tin mới.
@@ -98,20 +87,20 @@ export function SellerProfileScreen({ name }: { name: string }) {
         )
       ) : (
         <section className="stack" aria-label="Đánh giá người bán">
-          {visibleReviews.length ? (
-            visibleReviews.map((review, index) => (
-              <article key={index} className="panel">
+          {profile.reviews.length ? (
+            profile.reviews.map((review) => (
+              <article key={review.id} className="panel">
                 <div className="section-heading">
                   <strong>{review.author}</strong>
                 </div>
                 <p
                   className="review-score"
-                  aria-label={`${review.stars} trên 5 sao`}
+                  aria-label={`${review.rating} trên 5 sao`}
                 >
-                  {"★".repeat(review.stars)}
-                  {"☆".repeat(5 - review.stars)}
+                  {"★".repeat(review.rating)}
+                  {"☆".repeat(5 - review.rating)}
                 </p>
-                <p>{review.text || "Người mua không để lại nhận xét."}</p>
+                <p>{review.comment || "Người mua không để lại nhận xét."}</p>
               </article>
             ))
           ) : (

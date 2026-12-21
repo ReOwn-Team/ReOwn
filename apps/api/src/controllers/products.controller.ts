@@ -11,6 +11,7 @@ import {
     Patch,
     Post,
     Put,
+    Query,
     Res,
     UploadedFiles,
     UseGuards,
@@ -23,12 +24,17 @@ import {
     ApiBody,
     ApiConsumes,
     ApiOperation,
+    ApiQuery,
     ApiResponse,
     ApiTags,
 } from "@nestjs/swagger";
 import type { Response } from "express";
 import { CurrentUser } from "../decorators/current-user.decorator";
 import { productInputSchema, productStatusSchema } from "../dtos/product.dto";
+import {
+    productListQuerySchema,
+    type ProductListQuery,
+} from "../dtos/product-query.dto";
 import { AccessTokenGuard } from "../guards/access-token.guard";
 import type { UserProfile } from "../models/user.model";
 import { ZodValidationPipe } from "../pipes/zod-validation.pipe";
@@ -80,18 +86,80 @@ export class ProductsController {
     @Get()
     @ApiOperation({
         operationId: "productsList",
-        summary: "List up to 100 published listings",
+        summary:
+            "Browse published listings with filters, search and cursor pagination",
+    })
+    @ApiQuery({ name: "cursor", required: false, type: String })
+    @ApiQuery({ name: "limit", required: false, type: Number })
+    @ApiQuery({ name: "q", required: false, type: String })
+    @ApiQuery({ name: "category", required: false, type: String })
+    @ApiQuery({ name: "condition", required: false, type: String })
+    @ApiQuery({ name: "minPrice", required: false, type: Number })
+    @ApiQuery({ name: "maxPrice", required: false, type: Number })
+    @ApiQuery({ name: "location", required: false, type: String })
+    @ApiQuery({ name: "sellerId", required: false, type: String })
+    @ApiQuery({
+        name: "sort",
+        required: false,
+        enum: ["new", "price_asc", "price_desc", "relevance"],
     })
     @ApiResponse({
         status: 200,
-        schema: {
-            type: "array",
-            items: { $ref: "#/components/schemas/ProductResponse" },
-        },
+        schema: { $ref: "#/components/schemas/ProductPage" },
     })
-    @ApiErrors(500)
-    list() {
-        return this.products.list();
+    @ApiErrors(400, 500)
+    list(
+        @Query(new ZodValidationPipe(productListQuerySchema))
+        query: ProductListQuery,
+    ) {
+        return this.products.catalog(query);
+    }
+
+    @Get("slug/:slug")
+    @ApiOperation({
+        operationId: "productsGetBySlug",
+        summary:
+            "Read a published listing by slug (counts a view); 301 to the current slug when renamed",
+    })
+    @ApiResponse({
+        status: 200,
+        schema: { $ref: "#/components/schemas/ProductDetail" },
+    })
+    @ApiResponse({
+        status: 301,
+        description: "Stale slug; Location and body.slug carry the current one",
+    })
+    @ApiErrors(400, 404, 500)
+    async getBySlug(
+        @Param("slug") slug: string,
+        @Res({ passthrough: true }) response: Response,
+    ) {
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 260)
+            throw new BadRequestException("Invalid slug");
+        const result = await this.products.bySlug(slug);
+        if (result.redirectTo) {
+            response.status(301);
+            response.setHeader(
+                "Location",
+                `/api/v1/products/slug/${result.redirectTo}`,
+            );
+            return { slug: result.redirectTo };
+        }
+        return result.product;
+    }
+
+    @Get("sellers/:id")
+    @ApiOperation({
+        operationId: "productsSellerProfile",
+        summary: "Public seller profile with rating and recent reviews",
+    })
+    @ApiResponse({
+        status: 200,
+        schema: { $ref: "#/components/schemas/SellerProfile" },
+    })
+    @ApiErrors(400, 404, 500)
+    sellerProfile(@Param("id", ParseUUIDPipe) id: string) {
+        return this.products.sellerProfile(id);
     }
 
     @Get("mine")

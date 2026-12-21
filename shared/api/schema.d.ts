@@ -404,7 +404,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List up to 100 published listings */
+        /** Browse published listings with filters, search and cursor pagination */
         get: operations["productsList"];
         put?: never;
         /** Publish a listing with 1–6 real photos */
@@ -475,6 +475,40 @@ export interface paths {
         };
         /** Read observations for your current listing revision */
         get: operations["productOwnerInspection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/sellers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public seller profile with rating and recent reviews */
+        get: operations["productsSellerProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/slug/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a published listing by slug (counts a view); 301 to the current slug when renamed */
+        get: operations["productsGetBySlug"];
         put?: never;
         post?: never;
         delete?: never;
@@ -649,6 +683,66 @@ export interface components {
             challengeId: string;
             code: string;
         };
+        ProductCard: {
+            category: string;
+            condition: string;
+            fulfillmentMethods: ("shipping" | "meetup")[];
+            /** Format: uuid */
+            id: string;
+            imageCount: number;
+            images: {
+                /** Format: uuid */
+                id: string;
+                url: string;
+            }[];
+            location: string;
+            price: number;
+            publishedAt: string | null;
+            seller: {
+                displayName: string;
+                /** Format: uuid */
+                id: string;
+            };
+            slug: string;
+            title: string;
+        };
+        ProductDetail: {
+            category: string;
+            condition: string;
+            description: string;
+            fulfillmentMethods: ("shipping" | "meetup")[];
+            /** Format: uuid */
+            id: string;
+            images: {
+                /** Format: uuid */
+                id: string;
+                mimeType: string;
+                sizeBytes: number;
+                url: string;
+            }[];
+            knownDefects: string;
+            location: string;
+            price: number;
+            publishedAt: string | null;
+            rejectionReason: string | null;
+            /** @enum {string} */
+            reviewStatus: "not_required" | "pending" | "seller_confirmation" | "approved" | "rejected";
+            revision: number;
+            seller: {
+                activeListings: number;
+                displayName: string;
+                /** Format: uuid */
+                id: string;
+                ratingAverage: number | null;
+                ratingCount: number;
+            };
+            slug: string;
+            /** @enum {string} */
+            status: "published" | "hidden" | "sold";
+            title: string;
+            updatedAt: string;
+            viewCount: number;
+        };
         ProductInput: {
             /** @enum {string} */
             category: "Laptop" | "Điện thoại" | "Phụ kiện" | "Sách" | "Đồ dùng" | "Sở thích";
@@ -798,6 +892,10 @@ export interface components {
             reviewStatus: "not_required" | "pending" | "seller_confirmation" | "approved" | "rejected";
             revision: number;
         };
+        ProductPage: {
+            items: components["schemas"]["ProductCard"][];
+            nextCursor: string | null;
+        };
         ProductResponse: {
             category: string;
             condition: string;
@@ -825,10 +923,12 @@ export interface components {
                 /** Format: uuid */
                 id: string;
             };
+            slug: string;
             /** @enum {string} */
             status: "published" | "hidden" | "sold";
             title: string;
             updatedAt: string;
+            viewCount: number;
         };
         ProductReviewDecision: {
             /** Format: uuid */
@@ -1004,6 +1104,24 @@ export interface components {
             email: string;
             password: string;
             phone: string;
+        };
+        SellerProfile: {
+            activeListings: number;
+            displayName: string;
+            /** Format: uuid */
+            id: string;
+            ratingAverage: number | null;
+            ratingCount: number;
+            reviews: {
+                author: string;
+                comment: string;
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                rating: number;
+            }[];
+            soldCount: number;
+            verified: boolean;
         };
         /** @description Only displayName can be updated; it is trimmed before validation. */
         UpdateUserRequest: {
@@ -2257,7 +2375,18 @@ export interface operations {
     };
     productsList: {
         parameters: {
-            query?: never;
+            query?: {
+                sort?: "new" | "price_asc" | "price_desc" | "relevance";
+                sellerId?: string;
+                location?: string;
+                maxPrice?: number;
+                minPrice?: number;
+                condition?: string;
+                category?: string;
+                q?: string;
+                limit?: number;
+                cursor?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2269,7 +2398,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProductResponse"][];
+                    "application/json": components["schemas"]["ProductPage"];
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
                 };
             };
             /** @description Unexpected server or database error. */
@@ -2513,6 +2651,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    productsSellerProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerProfile"];
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    productsGetBySlug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            /** @description Stale slug; Location and body.slug carry the current one */
+            301: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
                 };
             };
             /** @description Resource not found or not owned by the current user. */

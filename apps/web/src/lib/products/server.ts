@@ -1,0 +1,92 @@
+import "server-only";
+import { cache } from "react";
+import {
+    type ProductDetailData,
+    type ProductPageData,
+    type SellerProfileData,
+} from "./public";
+
+const base = () =>
+    `${process.env.API_INTERNAL_URL ?? "http://localhost:3000"}/api/v1/products`;
+
+async function get(path: string, init: RequestInit & { next?: unknown } = {}) {
+    return fetch(`${base()}${path}`, {
+        signal: AbortSignal.timeout(8000),
+        ...init,
+    } as RequestInit);
+}
+
+/** First page (or any page) of the public catalogue; null when the API is down. */
+export async function fetchProductPage(
+    params: URLSearchParams,
+    revalidate = 30,
+): Promise<ProductPageData | null> {
+    try {
+        const response = await get(`?${params}`, {
+            next: { revalidate },
+        });
+        return response.ok ? ((await response.json()) as ProductPageData) : null;
+    } catch {
+        return null;
+    }
+}
+
+export type SlugResult =
+    | { kind: "found"; product: ProductDetailData }
+    | { kind: "redirect"; slug: string }
+    | { kind: "missing" }
+    | { kind: "error" };
+
+/** Deduplicated per request so generateMetadata and the page count one view. */
+export const fetchProductBySlug = cache(
+    async (slug: string): Promise<SlugResult> => {
+        try {
+            const response = await get(`/slug/${encodeURIComponent(slug)}`, {
+                cache: "no-store",
+                redirect: "manual",
+            });
+            if (response.status === 301) {
+                const body = (await response.json()) as { slug?: string };
+                return body.slug
+                    ? { kind: "redirect", slug: body.slug }
+                    : { kind: "error" };
+            }
+            if (response.status === 404 || response.status === 400)
+                return { kind: "missing" };
+            if (!response.ok) return { kind: "error" };
+            return {
+                kind: "found",
+                product: (await response.json()) as ProductDetailData,
+            };
+        } catch {
+            return { kind: "error" };
+        }
+    },
+);
+
+/** Old UUID links: resolve the public slug (null when not public). */
+export const fetchSlugForId = cache(async (id: string) => {
+    try {
+        const response = await get(`/${id}`, { next: { revalidate: 60 } });
+        if (!response.ok) return null;
+        return ((await response.json()) as { slug?: string }).slug ?? null;
+    } catch {
+        return null;
+    }
+});
+
+export const fetchSellerProfile = cache(
+    async (id: string): Promise<SellerProfileData | "missing" | null> => {
+        try {
+            const response = await get(`/sellers/${id}`, {
+                next: { revalidate: 60 },
+            });
+            if (response.status === 404) return "missing";
+            return response.ok
+                ? ((await response.json()) as SellerProfileData)
+                : null;
+        } catch {
+            return null;
+        }
+    },
+);

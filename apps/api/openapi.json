@@ -199,6 +199,254 @@
         ],
         "type": "object"
       },
+      "ProductCard": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "fulfillmentMethods": {
+            "items": {
+              "enum": [
+                "shipping",
+                "meetup"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "imageCount": {
+            "type": "integer"
+          },
+          "images": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "url"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "location": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer"
+          },
+          "publishedAt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "seller": {
+            "properties": {
+              "displayName": {
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "displayName"
+            ],
+            "type": "object"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "category",
+          "price",
+          "condition",
+          "location",
+          "fulfillmentMethods",
+          "publishedAt",
+          "seller",
+          "imageCount",
+          "images"
+        ],
+        "type": "object"
+      },
+      "ProductDetail": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "fulfillmentMethods": {
+            "items": {
+              "enum": [
+                "shipping",
+                "meetup"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "images": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "mimeType": {
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "type": "integer"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "url",
+                "mimeType",
+                "sizeBytes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "knownDefects": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer"
+          },
+          "publishedAt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rejectionReason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reviewStatus": {
+            "enum": [
+              "not_required",
+              "pending",
+              "seller_confirmation",
+              "approved",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "seller": {
+            "properties": {
+              "activeListings": {
+                "type": "integer"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "ratingAverage": {
+                "nullable": true,
+                "type": "number"
+              },
+              "ratingCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "displayName",
+              "activeListings",
+              "ratingAverage",
+              "ratingCount"
+            ],
+            "type": "object"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "published",
+              "hidden",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "viewCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "viewCount",
+          "title",
+          "category",
+          "description",
+          "price",
+          "condition",
+          "knownDefects",
+          "location",
+          "fulfillmentMethods",
+          "status",
+          "reviewStatus",
+          "revision",
+          "rejectionReason",
+          "seller",
+          "publishedAt",
+          "updatedAt",
+          "images"
+        ],
+        "type": "object"
+      },
       "ProductInput": {
         "additionalProperties": false,
         "properties": {
@@ -1051,6 +1299,25 @@
         ],
         "type": "object"
       },
+      "ProductPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCard"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "ProductResponse": {
         "properties": {
           "category": {
@@ -1149,6 +1416,9 @@
             ],
             "type": "object"
           },
+          "slug": {
+            "type": "string"
+          },
           "status": {
             "enum": [
               "published",
@@ -1162,10 +1432,15 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "viewCount": {
+            "type": "integer"
           }
         },
         "required": [
           "id",
+          "slug",
+          "viewCount",
           "title",
           "category",
           "description",
@@ -1959,6 +2234,75 @@
           "email",
           "phone",
           "password"
+        ],
+        "type": "object"
+      },
+      "SellerProfile": {
+        "properties": {
+          "activeListings": {
+            "type": "integer"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ratingAverage": {
+            "nullable": true,
+            "type": "number"
+          },
+          "ratingCount": {
+            "type": "integer"
+          },
+          "reviews": {
+            "items": {
+              "properties": {
+                "author": {
+                  "type": "string"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "author",
+                "rating",
+                "comment",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "soldCount": {
+            "type": "integer"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "verified",
+          "soldCount",
+          "activeListings",
+          "ratingAverage",
+          "ratingCount",
+          "reviews"
         ],
         "type": "object"
       },
@@ -4041,20 +4385,121 @@
     "/api/v1/products": {
       "get": {
         "operationId": "productsList",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "new",
+                "price_asc",
+                "price_desc",
+                "relevance"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sellerId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "location",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxPrice",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minPrice",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ProductResponse"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/ProductPage"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid JSON or request validation failed; unknown fields are rejected."
           },
           "500": {
             "content": {
@@ -4067,7 +4512,7 @@
             "description": "Unexpected server or database error."
           }
         },
-        "summary": "List up to 100 published listings",
+        "summary": "Browse published listings with filters, search and cursor pagination",
         "tags": [
           "products"
         ]
@@ -4440,6 +4885,145 @@
           }
         ],
         "summary": "Read observations for your current listing revision",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/products/sellers/{id}": {
+      "get": {
+        "operationId": "productsSellerProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerProfile"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid JSON or request validation failed; unknown fields are rejected."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Resource not found or not owned by the current user."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Unexpected server or database error."
+          }
+        },
+        "summary": "Public seller profile with rating and recent reviews",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/products/slug/{slug}": {
+      "get": {
+        "operationId": "productsGetBySlug",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "301": {
+            "description": "Stale slug; Location and body.slug carry the current one"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid JSON or request validation failed; unknown fields are rejected."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Resource not found or not owned by the current user."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Unexpected server or database error."
+          }
+        },
+        "summary": "Read a published listing by slug (counts a view); 301 to the current slug when renamed",
         "tags": [
           "products"
         ]

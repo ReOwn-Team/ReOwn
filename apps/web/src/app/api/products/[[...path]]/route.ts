@@ -31,7 +31,9 @@ async function route(request: NextRequest, context: Context) {
               uuid.test(path[0]) &&
               path[1] === "status";
   if (!allowed) return NextResponse.json({}, { status: 404 });
-  const url = `${process.env.API_INTERNAL_URL ?? "http://localhost:3000"}/api/v1/products${path.length ? "/" + path.join("/") : ""}`;
+  const search =
+    method === "GET" && path.length === 0 ? request.nextUrl.search : "";
+  const url = `${process.env.API_INTERNAL_URL ?? "http://localhost:3000"}/api/v1/products${path.length ? "/" + path.join("/") : ""}${search}`;
   if (method === "GET" && path[0] !== "mine") {
     try {
       const response = await fetch(url, {

@@ -4,6 +4,8 @@ import type { ApiProduct } from "@/lib/products/client";
 
 const product: ApiProduct = {
   id: "da6887b3-470d-447a-ac2b-12ba9b688675",
+  slug: "laptop-co-anh-that-da6887b3",
+  viewCount: 0,
   title: "Laptop có ảnh thật để kiểm tra",
   price: 1250000,
   category: "Laptop",
