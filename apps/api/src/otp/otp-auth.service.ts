@@ -1,5 +1,6 @@
 import {
     Injectable,
+    Logger,
     ServiceUnavailableException,
     UnauthorizedException,
 } from "@nestjs/common";
@@ -16,6 +17,7 @@ import { OtpMailProvider } from "./otp-mail.provider";
 import { UsersService } from "../services/users.service";
 import type { LoginUserDto, RegisterUserDto } from "../dtos/user.dto";
 import type { OtpChallenge, OtpVerifyDto } from "../dtos/otp.dto";
+import type { ForgotPasswordDto, ResetPasswordDto } from "../dtos/password.dto";
 type Pending =
     | {
           purpose: "register";
@@ -24,9 +26,20 @@ type Pending =
           phone: string;
           passwordHash: string;
       }
-    | { purpose: "login"; email: string; userId: string; fingerprint: string };
+    | { purpose: "login"; email: string; userId: string; fingerprint: string }
+    | {
+          purpose: "password_reset";
+          email: string;
+          // null = decoy challenge for an unknown/inactive email: it behaves
+          // exactly like a real one (store, cooldown, attempts) but no email
+          // is sent and no code can ever match.
+          userId: string | null;
+          fingerprint: string;
+      };
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 @Injectable()
 export class OtpAuthService {
+    private readonly logger = new Logger(OtpAuthService.name);
     constructor(
         private readonly store: OtpStore,
         private readonly mail: OtpMailProvider,
@@ -93,12 +106,15 @@ export class OtpAuthService {
         previous?: OtpRecord,
     ) {
         this.mail.assertConfigured();
+        const decoy =
+            payload.purpose === "password_reset" && payload.userId === null;
         let code = String(randomInt(1000000)).padStart(6, "0");
         while(previous && this.digest(id,code)===previous.digest) code=String(randomInt(1000000)).padStart(6,"0");
         const [local, domain] = payload.email.split("@");
         const record: OtpRecord = {
             version: randomBytes(16).toString("hex"),
-            digest: this.digest(id, code),
+            // A decoy can never be satisfied: its digest is bound to a code nobody sees.
+            digest: this.digest(id, decoy ? randomBytes(16).toString("hex") : code),
             sealed: this.seal(payload, id),
             recipientKey: createHmac("sha256", this.secret("recipient"))
                 .update(payload.email)
@@ -111,16 +127,20 @@ export class OtpAuthService {
         };
         await this.store.reserve(id, record, previous?.version);
         try {
-            await this.mail.send(
-                payload.email,
-                code,
-                payload.purpose,
-                record.version,
-            );
+            if (!decoy)
+                await this.mail.send(
+                    payload.email,
+                    code,
+                    payload.purpose,
+                    record.version,
+                );
             await this.store.activate(id, record.version);
         } catch (error) {
             await this.store.discard(id, record.version);
-            throw error;
+            // Password reset must not reveal (via a delivery error that only
+            // real accounts can hit) whether the account exists.
+            if (payload.purpose !== "password_reset") throw error;
+            this.logger.warn("Password reset email could not be delivered");
         }
         return this.challenge(id, record);
     }
@@ -141,6 +161,50 @@ export class OtpAuthService {
                 .digest("hex"),
         });
     }
+    /**
+     * Starts a password reset. The response (shape, status, ~duration) is the
+     * same whether or not the email belongs to an active account.
+     */
+    async forgotPassword(dto: ForgotPasswordDto) {
+        this.mail.assertConfigured();
+        const started = Date.now();
+        const target = await this.users.findResetTarget(dto.email);
+        const challenge = await this.deliver({
+            purpose: "password_reset",
+            email: dto.email,
+            userId: target?.id ?? null,
+            fingerprint: target?.fingerprint ?? randomBytes(32).toString("hex"),
+        });
+        const minimum = Number(process.env.PASSWORD_RESET_MIN_MS ?? 900);
+        await sleep(Math.max(0, minimum - (Date.now() - started)));
+        return challenge;
+    }
+
+    /** Consumes the one-time code, sets the password, revokes every session. */
+    async resetPassword(dto: ResetPasswordDto) {
+        const record = await this.store.consume(
+            dto.challengeId,
+            this.digest(dto.challengeId, dto.code),
+            "reset",
+        );
+        const payload = this.open(record.sealed, dto.challengeId);
+        if (payload.purpose !== "password_reset" || !payload.userId)
+            throw new UnauthorizedException(
+                "OTP is invalid, expired or already used",
+            );
+        const email = await this.users.resetPassword(
+            payload.userId,
+            payload.email,
+            payload.fingerprint,
+            dto.newPassword,
+        );
+        this.mail
+            .sendPasswordChanged(email, randomBytes(16).toString("hex"))
+            .catch(() =>
+                this.logger.warn("Password change notice was not delivered"),
+            );
+    }
+
     async resend(id: string) {
         const previous = await this.store.read(id);
         if (!previous || !previous.ready || previous.expiresAt <= Date.now())
@@ -153,8 +217,13 @@ export class OtpAuthService {
         const record = await this.store.consume(
             dto.challengeId,
             this.digest(dto.challengeId, dto.code),
+            "auth",
         );
         const payload = this.open(record.sealed, dto.challengeId);
+        if (payload.purpose === "password_reset")
+            throw new UnauthorizedException(
+                "OTP is invalid, expired or already used",
+            );
         if (payload.purpose === "register")
             return this.users.completeRegistration(payload);
         return this.users.completeOtpLogin(

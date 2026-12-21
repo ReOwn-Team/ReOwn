@@ -107,6 +107,13 @@ dialog.auth-dialog {
 .auth-body .button.primary:hover:not(:disabled) {
     background: color-mix(in srgb, var(--header-brand), black 8%);
 }
+/* Dark theme: #fff on --header-brand (#c4601a) is 4.17:1, below WCAG AA for 14px text. */
+:root[data-theme="dark"] .auth-body .button.primary {
+    background: #b05218;
+}
+:root[data-theme="dark"] .auth-body .button.primary:hover:not(:disabled) {
+    background: #a14b16;
+}
 .auth-body form.stack {
     gap: 16px;
 }

@@ -157,6 +157,38 @@ export const authSession = {
       throw new AuthError("Phản hồi OTP không hợp lệ.");
     return body;
   },
+  async forgotPassword(email: string, captchaToken: string) {
+    const body = await read(
+      await request("/api/auth/password-forgot", "POST", { email }, captchaToken),
+      "password-forgot",
+    );
+    if (!validOtpChallenge(body))
+      throw new AuthError("Phản hồi OTP không hợp lệ.");
+    return body;
+  },
+  async resetPassword(input: {
+    challengeId: string;
+    code: string;
+    newPassword: string;
+  }) {
+    await read(
+      await request("/api/auth/password-reset", "POST", input),
+      "password-reset",
+    );
+  },
+  async changePassword(input: {
+    currentPassword: string;
+    newPassword: string;
+  }) {
+    const response = await request("/api/v1/users/me/password", "POST", input);
+    if (response.status === 401) {
+      // The session itself is gone, not just a wrong password.
+      version++;
+      accept(null);
+      changed();
+    }
+    if (response.status !== 204) await read(response, "password-change");
+  },
   async logout() {
     const response = await request("/api/auth/logout", "POST");
     if (response.status !== 204) await read(response, "logout");

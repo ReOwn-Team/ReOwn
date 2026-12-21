@@ -47,6 +47,8 @@ export type AuthApi = {
     refreshDelay: number;
     loginFailure: number | null;
     otpResendAfter: number;
+    forgotFailure: number | null;
+    resetExpiresIn: number;
     approveProduct: (title: string) => void;
     photoFailure?: { imageIndex: number };
     uploadedPhotoHashes?: string[];
@@ -75,6 +77,11 @@ async function install(
         string,
         { user: UserProfile; password?: string; code: string }
     >();
+    // Password-reset challenges; userId null = decoy for an unknown email.
+    const resets = new Map<
+        string,
+        { userId: string | null; code: string; email: string }
+    >();
     const products = new Map<string, ApiProduct>();
     const market = createMarketState(products, users);
     activateMarket(market);
@@ -91,6 +98,8 @@ async function install(
         refreshDelay: 0,
         loginFailure: null,
         otpResendAfter: 60,
+        forgotFailure: null,
+        resetExpiresIn: 300,
         kycStatus: "none",
         kycAvailable: true,
         approveProduct(title) {
@@ -409,7 +418,79 @@ async function install(
             await authenticated(value.user);
             return;
         }
+        if (path === "/api/auth/password-forgot") {
+            if (api.forgotFailure) {
+                await reply(api.forgotFailure, {}, { "Retry-After": "2" });
+                return;
+            }
+            const email = String(body.email);
+            const user = Array.from(users.values()).find(
+                (item) => item.email === email,
+            );
+            const challengeId = randomBytes(32).toString("base64url");
+            resets.set(challengeId, {
+                userId: user?.id ?? null,
+                code: "123456",
+                email,
+            });
+            // Identical answer for known and unknown emails.
+            await reply(202, {
+                requiresOtp: true,
+                challengeId,
+                emailHint: `${email[0]}***@${email.split("@")[1]}`,
+                expiresIn: api.resetExpiresIn,
+                resendAfter: api.otpResendAfter,
+            });
+            return;
+        }
+        if (path === "/api/auth/password-reset") {
+            const value = resets.get(body.challengeId);
+            if (
+                !value?.userId ||
+                value.code !== body.code ||
+                String(body.newPassword).length < 12
+            ) {
+                await reply(401);
+                return;
+            }
+            resets.delete(body.challengeId);
+            passwords.set(value.userId, String(body.newPassword));
+            cookie = null;
+            cookieUser = null;
+            await reply(200, { ok: true });
+            return;
+        }
+        if (path === "/api/v1/users/me/password") {
+            const user = currentUser();
+            if (!user) {
+                await reply(401);
+                return;
+            }
+            if (body.currentPassword !== passwords.get(user.id)) {
+                await reply(422, { error: "CURRENT_PASSWORD_INVALID" });
+                return;
+            }
+            if (String(body.newPassword).length < 12) {
+                await reply(400, { errors: [{ field: "newPassword" }] });
+                return;
+            }
+            passwords.set(user.id, String(body.newPassword));
+            await reply(204);
+            return;
+        }
         if (path === "/api/auth/otp-resend") {
+            const reset = resets.get(body.challengeId);
+            if (reset) {
+                reset.code = "654321";
+                await reply(202, {
+                    requiresOtp: true,
+                    challengeId: body.challengeId,
+                    emailHint: `${reset.email[0]}***@${reset.email.split("@")[1]}`,
+                    expiresIn: api.resetExpiresIn,
+                    resendAfter: api.otpResendAfter,
+                });
+                return;
+            }
             const value = challenges.get(body.challengeId);
             if (!value) {
                 await reply(401);

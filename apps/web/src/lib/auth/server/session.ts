@@ -97,7 +97,8 @@ async function upstream(
                 "X-ReOwn-Client": "web",
                 ...clientIdentityHeaders(request),
                 ...((path === "/api/v1/users/login" ||
-                    path === "/api/v1/users/register") &&
+                    path === "/api/v1/users/register" ||
+                    path === "/api/v1/auth/password/forgot") &&
                 request?.headers.get("x-hcaptcha-response")
                     ? {
                           "X-HCaptcha-Response": request.headers.get(
@@ -118,6 +119,7 @@ async function upstream(
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
             signal: AbortSignal.timeout(
                 path.startsWith("/api/v1/auth/otp/") ||
+                    path.startsWith("/api/v1/auth/password/") ||
                     (path.startsWith("/api/v1/users/") && method === "POST")
                     ? 15000
                     : 8000,
@@ -227,7 +229,7 @@ async function sanitizedError(response: Response) {
                           : [],
                   }
                 : {}),
-            ...(["HCAPTCHA_INVALID", "HCAPTCHA_UNAVAILABLE"].includes(
+            ...(["HCAPTCHA_INVALID", "HCAPTCHA_UNAVAILABLE", "CURRENT_PASSWORD_INVALID"].includes(
                 body?.error,
             )
                 ? { error: body.error }
@@ -316,9 +318,14 @@ export async function handleAuth(request: NextRequest, operation: string) {
         if (request.method !== "GET") checkMutation(request);
         const id = request.cookies.get(cookieName())?.value;
         if (
-            ["login", "register", "otp-verify", "otp-resend"].includes(
-                operation,
-            ) &&
+            [
+                "login",
+                "register",
+                "otp-verify",
+                "otp-resend",
+                "password-forgot",
+                "password-reset",
+            ].includes(operation) &&
             request.method === "POST"
         ) {
             // Require Redis before creating an upstream session.
@@ -327,13 +334,21 @@ export async function handleAuth(request: NextRequest, operation: string) {
             const response = await upstream(
                 operation.startsWith("otp-")
                     ? `/api/v1/auth/otp/${operation.slice(4)}`
-                    : `/api/v1/users/${operation}`,
+                    : operation.startsWith("password-")
+                      ? `/api/v1/auth/password/${operation.slice(9)}`
+                      : `/api/v1/users/${operation}`,
                 "POST",
                 undefined,
                 body,
                 request,
             );
             if (!response.ok) return sanitizedError(response);
+            if (operation === "password-reset") {
+                // Every session of the account was revoked upstream; this
+                // browser's session (if any) dies on its next refresh.
+                if (response.status !== 204) throw new SessionFailure();
+                return json({ ok: true });
+            }
             if (operation !== "otp-verify") {
                 const challenge: unknown = await response.json();
                 if (response.status !== 202 || !validOtpChallenge(challenge))

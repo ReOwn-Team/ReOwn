@@ -158,6 +158,10 @@ export class RedisService implements OnModuleDestroy {
             | "credentials"
             | "sessions"
             | "otp"
+            | "password"
+            | "password-change"
+            | "password-identifier-primary"
+            | "password-identifier-secondary"
             | "identifier-primary"
             | "identifier-secondary",
     ): RedisStore | undefined {

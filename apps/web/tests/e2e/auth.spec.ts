@@ -226,7 +226,7 @@ test("session service failures show an error and recover on reload", async ({
     await page.reload();
     await expect(page.getByLabel("Tên hiển thị")).toHaveValue("Nguyễn An");
 });
-test("403 does not refresh and unsupported password operations send no fake requests", async ({
+test("403 does not refresh and opening the password form sends no requests", async ({
     page,
     authApi,
 }, info) => {
@@ -258,11 +258,11 @@ test("403 does not refresh and unsupported password operations send no fake requ
     await page.goto("/account?tab=security");
     await expect(
         page.getByRole("button", { name: "Đổi mật khẩu", exact: true }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     expect(authApi.requests.some((r) => /password/.test(r.path))).toBe(false);
 });
 
-test("legacy IndexedDB identities cannot restore auth and password reset remains unavailable", async ({
+test("legacy IndexedDB identities cannot restore auth and the forgot-password form is offered", async ({
     page,
 }) => {
     await page.goto("/account");
@@ -313,11 +313,12 @@ test("legacy IndexedDB identities cannot restore auth and password reset remains
     await expect(
         page
             .locator("dialog.auth-dialog")
-            .getByText(/Khôi phục mật khẩu chưa khả dụng/),
+            .getByRole("heading", { name: "Quên mật khẩu?" })
+            .first(),
     ).toBeVisible();
     await expect(
         page.locator("dialog.auth-dialog").getByRole("textbox"),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
 });
 
 test("login remains usable when marketplace storage never finishes initializing", async ({

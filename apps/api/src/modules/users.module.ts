@@ -2,6 +2,12 @@ import { HcaptchaGuard } from "../captcha/hcaptcha.guard";
 import { HcaptchaProvider } from "../captcha/hcaptcha.provider";
 import { OtpController } from "../controllers/otp.controller";
 import { OtpAuthService } from "../otp/otp-auth.service";
+import {
+    ChangePasswordController,
+    PasswordResetController,
+} from "../controllers/password.controller";
+import { PasswordService } from "../services/password.service";
+import { PasswordAttemptStore } from "../otp/password-attempt.store";
 import { OtpStore } from "../otp/otp.store";
 import { OtpMailProvider } from "../otp/otp-mail.provider";
 import {
@@ -29,12 +35,20 @@ import { RedisService } from "../redis/redis.service";
 
 @Module({
     imports: [PrismaModule, RedisModule],
-    controllers: [UsersController, AuthController, OtpController],
+    controllers: [
+        UsersController,
+        AuthController,
+        OtpController,
+        PasswordResetController,
+        ChangePasswordController,
+    ],
     providers: [
         HcaptchaGuard, HcaptchaProvider,
         OtpAuthService,
         OtpStore,
         OtpMailProvider,
+        PasswordService,
+        PasswordAttemptStore,
         UsersService,
         SessionsService,
         PasswordProvider,
@@ -88,6 +102,45 @@ export class UsersModule implements NestModule {
                 },
                 {
                     path: "auth/otp/resend",
+                    method: RequestMethod.POST,
+                    version: "1",
+                },
+            );
+        // Password reset/change: per-IP limiter plus a per-email limiter on forgot
+        // (the body carries `email`), so rotating IPs cannot mail-bomb one inbox.
+        consumer
+            .apply(
+                createAuthRateLimit(
+                    10,
+                    this.redis.createRateLimitStore("password"),
+                ),
+                ...createAuthIdentifierRateLimit(5, (slot) =>
+                    this.redis.createRateLimitStore(
+                        `password-identifier-${slot}`,
+                    ),
+                ),
+            )
+            .forRoutes({
+                path: "auth/password/forgot",
+                method: RequestMethod.POST,
+                version: "1",
+            });
+        consumer
+            .apply(
+                createAuthRateLimit(
+                    20,
+                    this.redis.createRateLimitStore("password-change"),
+                    "password-ip-20",
+                ),
+            )
+            .forRoutes(
+                {
+                    path: "auth/password/reset",
+                    method: RequestMethod.POST,
+                    version: "1",
+                },
+                {
+                    path: "users/me/password",
                     method: RequestMethod.POST,
                     version: "1",
                 },

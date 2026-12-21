@@ -204,6 +204,28 @@ export class SessionsService
         );
     }
 
+    /**
+     * Revokes every live session family of a user, optionally keeping one
+     * (the caller's own). Used after password change/reset. Pass the
+     * transaction client so the revocation commits atomically with the
+     * password update. Rows already revoked keep their original timestamp.
+     */
+    async revokeAllForUser(
+        userId: string,
+        keepFamilyId?: string,
+        database: Pick<Prisma.TransactionClient, "session"> = this.prisma,
+    ): Promise<number> {
+        const result = await database.session.updateMany({
+            where: {
+                userId,
+                revokedAt: null,
+                ...(keepFamilyId ? { familyId: { not: keepFamilyId } } : {}),
+            },
+            data: { revokedAt: new Date() },
+        });
+        return result.count;
+    }
+
     async assertActive(userId: string, familyId: string): Promise<void> {
         const session = await this.prisma.session.findFirst({
             where: {
