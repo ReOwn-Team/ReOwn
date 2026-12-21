@@ -2413,3 +2413,38 @@ main ul:not([class]) {
         padding-bottom: calc(96px + env(safe-area-inset-bottom));
     }
 }
+
+/* Unread chat badge (header, account menu, mobile menu, account nav). */
+.unread-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--danger);
+    /* White on the light-mode red, near-black on the dark-mode pink. */
+    color: var(--surface);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.unread-badge--dot {
+    position: absolute;
+    top: -6px;
+    right: -8px;
+    margin: 0;
+    box-shadow: 0 0 0 2px var(--header-brand, var(--surface));
+    pointer-events: none;
+}
+.account-icon,
+.header-menu-button {
+    position: relative;
+}
+@media (forced-colors: active) {
+    .unread-badge {
+        border: 1px solid CanvasText;
+    }
+}

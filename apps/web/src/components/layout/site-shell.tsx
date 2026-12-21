@@ -29,6 +29,11 @@ import { DropdownMenu } from "radix-ui";
 import { MobileMenu } from "./mobile-menu";
 import { ThemeToggle } from "./theme-toggle";
 import { FigmaIcon, type FigmaIconName } from "@/components/icons/figma-icon";
+import {
+    unreadDescription,
+    unreadLabel,
+    useUnreadChatCount,
+} from "@/lib/chat/unread";
 
 export { MobileNav } from "./mobile-navigation";
 
@@ -50,6 +55,7 @@ export function Header() {
     const auth = useAuth();
     const visibleUser = user;
     const checkingSession = auth.status === "checking";
+    const unread = useUnreadChatCount(Boolean(visibleUser));
     const [query, setQuery] = useState<string | null>(null);
     const [menuTrigger, setMenuTrigger] = useState<HTMLElement | null>(null);
     const [accountOpen, setAccountOpen] = useState(false);
@@ -103,12 +109,21 @@ export function Header() {
                 <button
                     className="header-menu-button"
                     type="button"
-                    aria-label="Mở menu điều hướng"
+                    aria-label={
+                        unread
+                            ? `Mở menu điều hướng, ${unreadDescription(unread)}`
+                            : "Mở menu điều hướng"
+                    }
                     aria-haspopup="dialog"
                     aria-expanded={Boolean(menuTrigger)}
                     onClick={(event) => setMenuTrigger(event.currentTarget)}
                 >
                     <Menu aria-hidden="true" />
+                    {unread > 0 && (
+                        <span className="unread-badge unread-badge--dot" aria-hidden="true">
+                            {unreadLabel(unread)}
+                        </span>
+                    )}
                 </button>
                 <Link
                     href="/"
@@ -173,7 +188,11 @@ export function Header() {
                                 <button
                                     className="header-account"
                                     type="button"
-                                    aria-label={`Tài khoản ${visibleUser.name}`}
+                                    aria-label={
+                                        unread
+                                            ? `Tài khoản ${visibleUser.name}, ${unreadDescription(unread)}`
+                                            : `Tài khoản ${visibleUser.name}`
+                                    }
                                     onPointerEnter={(event) => {
                                         if (event.pointerType !== "mouse")
                                             return;
@@ -200,6 +219,14 @@ export function Header() {
                                 >
                                     <span className="account-icon">
                                         <FigmaIcon name="user" />
+                                        {unread > 0 && (
+                                            <span
+                                                className="unread-badge unread-badge--dot"
+                                                aria-hidden="true"
+                                            >
+                                                {unreadLabel(unread)}
+                                            </span>
+                                        )}
                                     </span>
                                     <span>{visibleUser.name}</span>
                                 </button>
@@ -262,6 +289,17 @@ export function Header() {
                                                     aria-hidden="true"
                                                 />
                                                 {label}
+                                                {href === "/messages" &&
+                                                    unread > 0 && (
+                                                        <span className="unread-badge">
+                                                            <span aria-hidden="true">
+                                                                {unreadLabel(unread)}
+                                                            </span>
+                                                            <span className="sr-only">
+                                                                {`, ${unreadDescription(unread)}`}
+                                                            </span>
+                                                        </span>
+                                                    )}
                                             </Link>
                                         </DropdownMenu.Item>
                                     ))}
@@ -407,6 +445,7 @@ export function Header() {
             {menuTrigger && (
                 <MobileMenu
                     links={navLinks}
+                    unread={unread}
                     returnFocus={menuTrigger}
                     onClose={() => setMenuTrigger(null)}
                 />

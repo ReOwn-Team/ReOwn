@@ -29,6 +29,7 @@ import {
   type ChatMessage,
 } from "@/lib/chat/client";
 import type { ChatEvent, RealtimeState } from "@/lib/chat/realtime";
+import { requestUnreadRefresh } from "@/lib/chat/unread";
 
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
@@ -85,7 +86,10 @@ export function ChatPanel({
         list.some((m) => m.senderId !== viewerId && !m.readAt)
       )
         markRead(conversationId)
-          .then(() => read.current())
+          .then(() => {
+            requestUnreadRefresh();
+            read.current();
+          })
           .catch(() => {});
     },
     [conversationId, viewerId],

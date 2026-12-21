@@ -784,3 +784,60 @@
         transition: none;
     }
 }
+
+/* Chat evidence attached to a report (moderation detail). */
+.moderation-chat {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--admin-line);
+    border-radius: 10px;
+    background: var(--admin-ground);
+}
+.moderation-chat h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+.moderation-chat-log {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 360px;
+    overflow-y: auto;
+}
+.moderation-chat-log li {
+    padding: 8px 10px;
+    border: 1px solid var(--admin-row-line);
+    border-radius: 8px;
+    background: var(--admin-panel);
+    color: var(--admin-ink);
+}
+.moderation-chat-log li p {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+.moderation-chat-log li.is-reported {
+    border-color: var(--admin-sel-line);
+    background: var(--admin-sel-bg);
+}
+.moderation-chat-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--admin-muted);
+}
+.moderation-chat-meta strong {
+    color: var(--admin-ink);
+}
+.moderation-chat-flag {
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--admin-sel-line);
+    color: var(--admin-ink);
+    font-weight: 600;
+}

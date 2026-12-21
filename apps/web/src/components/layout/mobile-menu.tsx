@@ -9,14 +9,18 @@ import { Button } from "@/components/primitives/button";
 import { FigmaIcon, type FigmaIconName } from "@/components/icons/figma-icon";
 import { useAuth } from "@/lib/auth/provider";
 import { useMock } from "@/mocks/store";
+import { unreadDescription, unreadLabel } from "@/lib/chat/unread";
 import "./mobile-menu.css";
 
 export function MobileMenu({
   links,
+  unread = 0,
   returnFocus,
   onClose,
 }: {
   links: { href: string; label: string; icon: FigmaIconName }[];
+  /** Unread chat messages, shown on the "Tin nhắn" link. */
+  unread?: number;
   returnFocus: HTMLElement;
   onClose: () => void;
 }) {
@@ -72,6 +76,12 @@ export function MobileMenu({
               <Link href={href} onClick={onClose}>
                 <Icon aria-hidden="true" />
                 {label}
+                {href === "/messages" && unread > 0 && (
+                  <span className="unread-badge">
+                    <span aria-hidden="true">{unreadLabel(unread)}</span>
+                    <span className="sr-only">{`, ${unreadDescription(unread)}`}</span>
+                  </span>
+                )}
               </Link>
             </li>
           ))}

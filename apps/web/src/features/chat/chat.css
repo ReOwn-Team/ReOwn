@@ -64,7 +64,9 @@
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--brand-strong);
-  color: #fff;
+  /* --surface is white in light mode and near-black in dark mode, where
+     --brand-strong turns light: keeps contrast in both themes. */
+  color: var(--surface);
   font-size: 12px;
   text-align: center;
 }

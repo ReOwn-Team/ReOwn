@@ -10,6 +10,7 @@ import {
     removeKeyword,
     resolveOrderDispute,
     resolveReport,
+    type AdminChatEvidence,
     type AdminReport,
     type AdminReportDetail,
     type BannedKeyword,
@@ -108,7 +109,7 @@ export function AdminModerationScreen() {
                 {items.map((r) => (
                     <li key={r.id} className="panel">
                         <strong>{reason(r.reasonCode)}</strong> ·{" "}
-                        {r.orderId ? "Đơn hàng" : r.productId ? "Tin đăng" : "Người dùng"} · {statusLabel[r.status]} ·{" "}
+                        {r.orderId ? "Đơn hàng" : r.productId ? "Tin đăng" : r.conversationId ? "Tin nhắn" : "Người dùng"} · {statusLabel[r.status]} ·{" "}
                         <time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleString("vi-VN")}</time>{" "}
                         <button type="button" className="button" onClick={() => open(r.id)}>Xem</button>
                     </li>
@@ -130,6 +131,10 @@ export function AdminModerationScreen() {
                     {detail.reportedUser && (
                         <p>Người bị báo cáo: <strong>{detail.reportedUser.displayName}</strong> ({detail.reportedUser.status})</p>
                     )}
+                    {detail.conversationId && !detail.chat && (
+                        <p className="small muted">Hội thoại được báo cáo đã bị xóa.</p>
+                    )}
+                    {detail.chat && <ChatEvidence chat={detail.chat} />}
                     {detail.scamSignals.length > 0 && (
                         <p role="note">
                             Dấu hiệu nghi ngờ (tự động, chỉ tham khảo):{" "}
@@ -188,6 +193,41 @@ export function AdminModerationScreen() {
             )}
             <KeywordsPanel />
         </div>
+    );
+}
+
+function ChatEvidence({ chat }: { chat: AdminChatEvidence }) {
+    const names: Record<string, string> = {
+        [chat.buyer.id]: `${chat.buyer.displayName} (người mua)`,
+        [chat.seller.id]: `${chat.seller.displayName} (người bán)`,
+    };
+    return (
+        <section className="moderation-chat" aria-labelledby="moderation-chat-heading">
+            <h3 id="moderation-chat-heading">Bằng chứng hội thoại</h3>
+            <p className="small muted">
+                Tin: <strong>{chat.product.title}</strong> · {chat.status === "blocked" ? "Đã chặn" : "Đang hoạt động"}
+            </p>
+            {chat.reportedMessageFound === false && (
+                <p className="small muted">Tin nhắn bị báo cáo không còn tồn tại.</p>
+            )}
+            {chat.messages.length === 0 ? (
+                <p className="small muted">Hội thoại chưa có tin nhắn.</p>
+            ) : (
+                <ol className="moderation-chat-log">
+                    {chat.messages.map((m) => (
+                        <li key={m.id} className={m.reported ? "is-reported" : undefined} aria-current={m.reported ? "true" : undefined}>
+                            <div className="moderation-chat-meta">
+                                <strong>{names[m.senderId] ?? "Người dùng"}</strong>{" "}
+                                <time dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleString("vi-VN")}</time>
+                                {m.reported && <span className="moderation-chat-flag">Tin bị báo cáo</span>}
+                            </div>
+                            {m.body && <p>{m.body}</p>}
+                            {m.imageCount > 0 && <p className="small muted">[{m.imageCount} hình ảnh]</p>}
+                        </li>
+                    ))}
+                </ol>
+            )}
+        </section>
     );
 }
 

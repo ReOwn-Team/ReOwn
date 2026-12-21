@@ -22,6 +22,8 @@ export type AdminReport = {
     productId: string | null;
     orderId: string | null;
     reportedUserId: string | null;
+    conversationId: string | null;
+    messageId: string | null;
     reasonCode: string;
     description: string;
     status: ReportStatus;
@@ -30,10 +32,29 @@ export type AdminReport = {
     resolvedAt: string | null;
     createdAt: string;
 };
+export type AdminChatEvidence = {
+    id: string;
+    status: string;
+    product: { id: string; title: string };
+    buyer: { id: string; displayName: string };
+    seller: { id: string; displayName: string };
+    /** null when the whole thread was reported; false when the message is gone. */
+    reportedMessageFound: boolean | null;
+    messages: {
+        id: string;
+        senderId: string;
+        body: string;
+        imageCount: number;
+        createdAt: string;
+        reported: boolean;
+    }[];
+};
 export type AdminReportDetail = AdminReport & {
     product: { id: string; title: string; description: string; status: string } | null;
     reportedUser: { id: string; displayName: string; status: string } | null;
     reporter: { id: string; displayName: string };
+    /** Chat thread the report was filed from, if it still exists. */
+    chat?: AdminChatEvidence | null;
     scamSignals: string[];
 };
 export type BannedKeyword = { id: string; keyword: string; createdAt: string };

@@ -8,6 +8,12 @@ import Link from "next/link";
 import { MessageCircle, Wallet } from "lucide-react";
 
 import { FigmaIcon, type FigmaIconName } from "@/components/icons/figma-icon";
+import { useAuth } from "@/lib/auth/provider";
+import {
+    unreadDescription,
+    unreadLabel,
+    useUnreadChatCount,
+} from "@/lib/chat/unread";
 
 export function AccountNav({
     active,
@@ -16,6 +22,7 @@ export function AccountNav({
     active: string;
     onNavigate?: () => void;
 }) {
+    const unread = useUnreadChatCount(Boolean(useAuth().user));
     const links = [
         { href: "/account", text: "Tài khoản", icon: "account" },
         { href: "/orders", text: "Đơn mua", icon: "orders" },
@@ -71,6 +78,16 @@ export function AccountNav({
                                 <FigmaIcon name={icon as FigmaIconName} />
                             )}
                             <span>{text}</span>
+                            {icon === "messages" && unread > 0 && (
+                                <span className="unread-badge">
+                                    <span aria-hidden="true">
+                                        {unreadLabel(unread)}
+                                    </span>
+                                    <span className="sr-only">
+                                        {`, ${unreadDescription(unread)}`}
+                                    </span>
+                                </span>
+                            )}
                         </Link>
                     </HighlightItem>
                 ))}
