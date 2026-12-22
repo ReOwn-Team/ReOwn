@@ -222,9 +222,9 @@ export function ProductScreen({
                     <div className="section-heading">
                         <div>
                             <h2 id="product-related-title">
-                                Có thể bạn cũng thích
+                                Tin tương tự
                             </h2>
-                            <p>Thêm vài món đồ để bạn lựa chọn.</p>
+                            <p>Cùng danh mục, mức giá gần với tin này.</p>
                         </div>
                         <Link
                             className="product-inline-link"

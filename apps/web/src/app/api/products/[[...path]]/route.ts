@@ -10,6 +10,11 @@ async function route(request: NextRequest, context: Context) {
     method === "GET"
       ? path.length === 0 ||
         (path.length === 1 && (path[0] === "mine" || uuid.test(path[0]))) ||
+        (path.length === 2 && uuid.test(path[0]) && path[1] === "similar") ||
+        (path.length === 3 &&
+          path[0] === "mine" &&
+          uuid.test(path[1]) &&
+          (path[2] === "stats" || path[2] === "price-history")) ||
         (path.length === 2 && path[0] === "mine" && uuid.test(path[1])) ||
         (path.length === 3 &&
           path[0] === "mine" &&
@@ -21,7 +26,11 @@ async function route(request: NextRequest, context: Context) {
           path[2] === "images" &&
           uuid.test(path[3]))
       : method === "POST"
-        ? path.length === 0
+        ? path.length === 0 ||
+          (path.length === 3 &&
+            path[0] === "mine" &&
+            uuid.test(path[1]) &&
+            ["bump", "renew", "sold", "price"].includes(path[2]))
         : method === "PUT"
           ? path.length === 1 && uuid.test(path[0])
           : method === "DELETE"
@@ -62,7 +71,7 @@ async function route(request: NextRequest, context: Context) {
         const { done, value } = await reader.read();
         if (done) break;
         length += value.length;
-        if (length > (method === "PATCH" ? 16384 : 32 * 1024 * 1024)) {
+        if (length > (method === "PATCH" || path[0] === "mine" ? 16384 : 32 * 1024 * 1024)) {
           await reader.cancel();
           throw new SessionFailure(413);
         }

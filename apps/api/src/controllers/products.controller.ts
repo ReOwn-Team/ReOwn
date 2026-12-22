@@ -12,6 +12,7 @@ import {
     Post,
     Put,
     Query,
+    Req,
     Res,
     UploadedFiles,
     UseGuards,
@@ -28,7 +29,8 @@ import {
     ApiResponse,
     ApiTags,
 } from "@nestjs/swagger";
-import type { Response } from "express";
+import { createHash } from "node:crypto";
+import type { Request, Response } from "express";
 import { CurrentUser } from "../decorators/current-user.decorator";
 import { productInputSchema, productStatusSchema } from "../dtos/product.dto";
 import {
@@ -37,6 +39,7 @@ import {
 } from "../dtos/product-query.dto";
 import { AccessTokenGuard } from "../guards/access-token.guard";
 import type { UserProfile } from "../models/user.model";
+import { similarQuerySchema } from "../dtos/listing-management.dto";
 import { ZodValidationPipe } from "../pipes/zod-validation.pipe";
 import { ProductsService } from "../services/products.service";
 import { ApiErrors } from "../openapi/decorators";
@@ -70,6 +73,15 @@ const productResponse = {
     status: 200,
     schema: { $ref: "#/components/schemas/ProductResponse" },
 };
+/** Opaque per-day viewer hash: the raw IP and user agent are never stored. */
+export function viewerKey(request: Request, now = new Date()) {
+    const day = now.toISOString().slice(0, 10);
+    const salt = process.env.VIEW_HASH_SECRET ?? "reown-view";
+    return createHash("sha256")
+        .update(`${salt}|${day}|${request.ip ?? ""}|${request.get("user-agent") ?? ""}`)
+        .digest("hex");
+}
+
 function parseData(value: unknown) {
     let body: unknown;
     try {
@@ -133,10 +145,11 @@ export class ProductsController {
     async getBySlug(
         @Param("slug") slug: string,
         @Res({ passthrough: true }) response: Response,
+        @Req() request: Request,
     ) {
         if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 260)
             throw new BadRequestException("Invalid slug");
-        const result = await this.products.bySlug(slug);
+        const result = await this.products.bySlug(slug, viewerKey(request));
         if (result.redirectTo) {
             response.status(301);
             response.setHeader(
@@ -146,6 +159,34 @@ export class ProductsController {
             return { slug: result.redirectTo };
         }
         return result.product;
+    }
+
+    @Get(":id/similar")
+    @ApiOperation({
+        operationId: "productsSimilar",
+        summary: "Published listings similar to this one (same category, comparable price)",
+    })
+    @ApiQuery({ name: "limit", required: false, type: Number })
+    @ApiResponse({
+        status: 200,
+        schema: {
+            type: "object",
+            required: ["items"],
+            properties: {
+                items: {
+                    type: "array",
+                    items: { $ref: "#/components/schemas/ProductCard" },
+                },
+            },
+        },
+    })
+    @ApiErrors(400, 404, 500)
+    similar(
+        @Param("id", ParseUUIDPipe) id: string,
+        @Query(new ZodValidationPipe(similarQuerySchema))
+        query: { limit: number },
+    ) {
+        return this.products.similar(id, query.limit);
     }
 
     @Get("sellers/:id")

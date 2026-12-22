@@ -174,7 +174,7 @@ export class ProductsService {
      * Public detail by slug. Returns `{ redirectTo }` when the slug is stale
      * (the listing was renamed) so the controller can answer 301.
      */
-    async bySlug(slug: string) {
+    async bySlug(slug: string, viewerKey?: string) {
         const row = await this.prisma.product.findFirst({
             where: {
                 slug,
@@ -185,15 +185,13 @@ export class ProductsService {
             include,
         });
         if (row) {
-            await this.prisma
-                .$executeRaw`UPDATE products SET view_count = view_count + 1 WHERE id = ${row.id}::uuid`.catch(
-                    () => undefined,
-                );
+            const counted = await this.countView(row.id, viewerKey);
+            if (counted) row.viewCount += 1;
             const { id: sellerId } = row.seller;
             return {
                 redirectTo: null,
                 product: {
-                    ...this.serialize({ ...row, viewCount: row.viewCount + 1 }, false),
+                    ...this.serialize(row, false),
                     seller: {
                         ...row.seller,
                         ...(await this.sellerStats(sellerId)),
@@ -210,6 +208,61 @@ export class ProductsService {
                 return { redirectTo: candidates[0].slug, product: null };
         }
         throw new NotFoundException("Listing not found");
+    }
+    /**
+     * Counts a view at most once per viewer per day. `viewerKey` is an opaque
+     * hash built by the controller (no raw IP / user agent reaches the DB).
+     * Without a key (internal callers) every call counts, as before.
+     */
+    private async countView(productId: string, viewerKey?: string) {
+        try {
+            if (viewerKey) {
+                const inserted = await this.prisma.$executeRaw`INSERT INTO product_views (id, product_id, viewer_hash, day) VALUES (${randomUUID()}::uuid, ${productId}::uuid, ${viewerKey}, CURRENT_DATE) ON CONFLICT (product_id, viewer_hash, day) DO NOTHING`;
+                if (!inserted) return false;
+            }
+            await this.prisma
+                .$executeRaw`UPDATE products SET view_count = view_count + 1 WHERE id = ${productId}::uuid`;
+            return true;
+        } catch {
+            return false;
+        }
+    }
+    /** Published listings in the same category with a comparable price. */
+    async similar(id: string, limit = 8) {
+        const base = await this.prisma.product.findFirst({
+            where: {
+                id,
+                deletedAt: null,
+                status: "published",
+                reviewStatus: { in: PUBLIC_REVIEW_STATUSES },
+            },
+            select: { id: true, categoryId: true, price: true },
+        });
+        if (!base) throw new NotFoundException("Listing not found");
+        const rows = await this.prisma.product.findMany({
+            where: {
+                id: { not: id },
+                categoryId: base.categoryId,
+                deletedAt: null,
+                status: "published",
+                reviewStatus: { in: PUBLIC_REVIEW_STATUSES },
+                price: {
+                    gte: Math.floor(base.price * 0.5),
+                    lte: Math.ceil(base.price * 2),
+                },
+            },
+            include,
+            orderBy: { publishedAt: "desc" },
+            take: 40,
+        });
+        const items = rows
+            .sort(
+                (a, b) =>
+                    Math.abs(a.price - base.price) - Math.abs(b.price - base.price),
+            )
+            .slice(0, limit)
+            .map((row) => this.serializeCard(row));
+        return { items };
     }
     async sellerProfile(id: string) {
         const user = await this.prisma.user.findFirst({
@@ -688,6 +741,9 @@ export class ProductsService {
                     where: { id },
                     data: {
                         status,
+                        ...(status === "sold" && !row.soldAt
+                            ? { soldAt: new Date() }
+                            : {}),
                         ...(status === "published" && !row.publishedAt
                             ? { publishedAt: new Date() }
                             : {}),
