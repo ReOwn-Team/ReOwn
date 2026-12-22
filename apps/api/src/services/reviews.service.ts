@@ -2,15 +2,20 @@ import {
     ConflictException,
     Injectable,
     NotFoundException,
+    Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import type { UserProfile } from "../models/user.model";
 import type { CreateReviewInput } from "../dtos/review.dto";
+import { NotificationsService } from "../notifications/notifications.service";
 import { computeReputation, REVIEW_VISIBLE as VISIBLE } from "./reputation";
 
 @Injectable()
 export class ReviewsService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        @Optional() private readonly notifications?: NotificationsService,
+    ) {}
 
     /** Two-way review of a completed order. One review per participant per order. */
     async create(user: UserProfile, orderId: string, input: CreateReviewInput) {
@@ -40,6 +45,13 @@ export class ReviewsService {
                     comment: input.comment,
                     status: VISIBLE,
                 },
+            });
+            await this.notifications?.notify(revieweeId, "review_received", {
+                title: "Bạn nhận được một đánh giá mới",
+                body: `${user.displayName} đã đánh giá bạn ${input.rating}/5 sao.`,
+                href: `/sellers/${revieweeId}`,
+                orderId,
+                rating: input.rating,
             });
             return this.serialize(row, user.displayName);
         } catch (error) {

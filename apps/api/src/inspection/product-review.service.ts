@@ -3,10 +3,12 @@ import {
     ConflictException,
     Injectable,
     NotFoundException,
+    Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { ProductStorageService } from "../storage/product-storage.service";
 import { PushService } from "../push/push.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import {
     INSPECTION_PROMPT_VERSION,
     type InspectionSnapshot,
@@ -18,6 +20,7 @@ export class ProductReviewService {
         private readonly prisma: PrismaService,
         private readonly storage: ProductStorageService,
         private readonly push: PushService,
+        @Optional() private readonly notifications?: NotificationsService,
     ) {}
     async list(cursor?: string) {
         return this.prisma.productReview
@@ -239,6 +242,23 @@ export class ProductReviewService {
                     "Review revision is stale or already decided",
                 );
             const status = decision === "approve" ? "approved" : "rejected";
+            let droppedFrom: number | null = null;
+            if (decision === "approve") {
+                const earlier = await tx.productReview.findFirst({
+                    where: {
+                        productId: product.id,
+                        status: "approved",
+                        revision: { lt: review.revision },
+                    },
+                    orderBy: { revision: "desc" },
+                    select: { snapshot: true },
+                });
+                const before = Number(
+                    (earlier?.snapshot as { price?: unknown } | null)?.price,
+                );
+                if (Number.isFinite(before) && before > product.price)
+                    droppedFrom = before;
+            }
             await tx.product.update({
                 where: { id: product.id },
                 data: {
@@ -265,10 +285,67 @@ export class ProductReviewService {
                     reviewedAt: true,
                 },
             });
-            return { value: updated, sellerId: product.sellerId };
+            return {
+                value: updated,
+                sellerId: product.sellerId,
+                product: {
+                    id: product.id,
+                    slug: product.slug,
+                    title: product.title,
+                    price: product.price,
+                },
+                droppedFrom,
+            };
         });
         void Promise.resolve().then(() => this.push.notifyReview(result.sellerId)).catch(() => undefined);
+        await this.notifyDecision(result, decision, reason);
         return result.value;
+    }
+    private async notifyDecision(
+        result: {
+            sellerId: string;
+            product: { id: string; slug: string; title: string; price: number };
+            droppedFrom: number | null;
+        },
+        decision: "approve" | "reject",
+        reason: string | undefined,
+    ) {
+        if (!this.notifications) return;
+        const { product } = result;
+        await this.notifications.notify(result.sellerId, "moderation", {
+            title:
+                decision === "approve"
+                    ? "Tin đăng đã được duyệt"
+                    : "Tin đăng bị từ chối",
+            body:
+                decision === "approve"
+                    ? `Tin "${product.title}" đã được đăng công khai.`
+                    : `Tin "${product.title}" chưa được duyệt${reason?.trim() ? `: ${reason.trim()}` : "."}`,
+            href: "/listings",
+            productId: product.id,
+        });
+        if (decision !== "approve" || result.droppedFrom === null) return;
+        try {
+            const fans = await this.prisma.favorite.findMany({
+                where: { productId: product.id, userId: { not: result.sellerId } },
+                select: { userId: true },
+                take: 1000,
+            });
+            await this.notifications.notifyMany(
+                fans.map((fan) => fan.userId),
+                "price_drop",
+                {
+                    title: "Tin bạn lưu vừa giảm giá",
+                    body: `"${product.title}" giảm từ ${result.droppedFrom.toLocaleString("vi-VN")}đ xuống ${product.price.toLocaleString("vi-VN")}đ.`,
+                    href: `/products/${product.slug}`,
+                    productId: product.id,
+                    oldPrice: result.droppedFrom,
+                    newPrice: product.price,
+                },
+            );
+        } catch {
+            /* notifications must never fail a moderation decision */
+        }
     }
     async retry(id: string) {
         return this.prisma.$transaction(async (tx) => {

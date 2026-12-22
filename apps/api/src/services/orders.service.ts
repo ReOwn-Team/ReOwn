@@ -5,10 +5,12 @@ import {
     HttpException,
     Injectable,
     NotFoundException,
+    Optional,
 } from "@nestjs/common";
 import { randomBytes, randomUUID } from "node:crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { ModerationService } from "./moderation.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import type { Prisma } from "../generated/prisma/client";
 import type { UserProfile } from "../models/user.model";
 import type {
@@ -64,12 +66,39 @@ function makeOrderCode(now = new Date()): string {
     return `RO-${day}-${suffix}`;
 }
 
+/** Notification copy for the other party after each order action. */
+const ORDER_NOTICE: Record<OrderAction, { title: string; body: string }> = {
+    confirm: { title: "Người bán đã xác nhận đơn", body: "đơn hàng đã được xác nhận." },
+    cancel: { title: "Đơn hàng đã bị hủy", body: "đơn hàng đã bị hủy." },
+    handover: { title: "Người bán đã giao/gặp", body: "người bán đã đánh dấu đã giao hàng." },
+    receive: { title: "Giao dịch hoàn tất", body: "người mua đã xác nhận nhận hàng." },
+    dispute: { title: "Có tranh chấp đơn hàng", body: "đơn hàng đang có tranh chấp." },
+} as Record<OrderAction, { title: string; body: string }>;
+
 @Injectable()
 export class OrdersService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly moderation: ModerationService,
+        @Optional() private readonly notifications?: NotificationsService,
     ) {}
+
+    private async tell(
+        userId: string,
+        order: { id: string; orderCode: string },
+        title: string,
+        body: string,
+        status: string,
+    ) {
+        await this.notifications?.notify(userId, "order_update", {
+            title,
+            body,
+            href: `/orders/${order.id}`,
+            orderId: order.id,
+            orderCode: order.orderCode,
+            status,
+        });
+    }
 
     private role(order: { buyerId: string; sellerId: string }, userId: string) {
         return order.buyerId === userId
@@ -208,6 +237,13 @@ export class OrdersService {
             try {
                 const created = await this.prisma.$transaction((tx) =>
                     this.createInTx(tx, user, input, provider),
+                );
+                await this.tell(
+                    created.sellerId,
+                    created,
+                    "Bạn có đơn hàng mới",
+                    `Đơn ${created.orderCode} đang chờ bạn xác nhận.`,
+                    "pending",
                 );
                 return this.serialize(created, user.id);
             } catch (error) {
@@ -392,6 +428,8 @@ export class OrdersService {
         reason?: string,
     ) {
         const transition = ORDER_TRANSITIONS[action];
+        let changed: { id: string; orderCode: string; otherId: string } | null =
+            null;
         await this.prisma.$transaction(async (tx) => {
             const order = await tx.order.findFirst({
                 where: {
@@ -486,6 +524,11 @@ export class OrdersService {
                     },
                 });
             }
+            changed = {
+                id,
+                orderCode: order.orderCode,
+                otherId: actor === "buyer" ? order.sellerId : order.buyerId,
+            };
             await this.audit(tx, user.id, `order.${action}`, id, {
                 from: order.status,
                 to: transition.to,
@@ -496,6 +539,17 @@ export class OrdersService {
                 ...(reason ? { reason } : {}),
             });
         });
+        if (changed) {
+            const done = changed as { id: string; orderCode: string; otherId: string };
+            const copy = ORDER_NOTICE[action];
+            await this.tell(
+                done.otherId,
+                done,
+                copy.title,
+                `Đơn ${done.orderCode}: ${copy.body}`,
+                transition.to,
+            );
+        }
         return this.get(user, id);
     }
 
@@ -509,7 +563,7 @@ export class OrdersService {
         reportId: string,
         input: ResolveDisputeInput,
     ) {
-        return this.prisma.$transaction(async (tx) => {
+        const outcome = await this.prisma.$transaction(async (tx) => {
             const report = await tx.report.findUnique({
                 where: { id: reportId },
                 select: { id: true, reasonCode: true, orderId: true, status: true },
@@ -599,7 +653,25 @@ export class OrdersService {
                     },
                 },
             });
-            return { reportId, orderId, status: input.outcome };
+            return {
+                reportId,
+                orderId,
+                status: input.outcome,
+                parties: [order.buyerId, order.sellerId],
+                orderCode: order.orderCode,
+            };
         });
+        const { parties, orderCode, ...result } = outcome;
+        for (const userId of parties)
+            await this.tell(
+                userId,
+                { id: result.orderId, orderCode },
+                "Tranh chấp đã được xử lý",
+                `Đơn ${orderCode} được ghi nhận là ${
+                    input.outcome === "completed" ? "hoàn tất" : "đã hủy"
+                }.`,
+                input.outcome,
+            );
+        return result;
     }
 }

@@ -10,12 +10,14 @@ import { UserRateLimitGuard } from "../guards/user-rate-limit.guard";
 import { PrismaModule } from "../prisma/prisma.module";
 import { RedisModule } from "../redis/redis.module";
 import { ProductStorageService } from "../storage/product-storage.service";
+import { ChatNotificationBridge } from "../notifications/chat-notification-bridge";
+import { NotificationsModule } from "../notifications/notifications.module";
 import { ModerationModule } from "./moderation.module";
 import { UsersModule } from "./users.module";
 
 /** Buyer-seller chat: HTTP API plus a one-way WebSocket push channel. */
 @Module({
-    imports: [PrismaModule, UsersModule, ModerationModule, RedisModule],
+    imports: [PrismaModule, UsersModule, ModerationModule, RedisModule, NotificationsModule],
     controllers: [ChatController],
     providers: [
         ChatService,
@@ -24,6 +26,7 @@ import { UsersModule } from "./users.module";
         ChatImageService,
         ChatRateLimiter,
         ChatTicketProvider,
+        ChatNotificationBridge,
         ProductStorageService,
         UserRateLimitGuard,
     ],
