@@ -136,10 +136,6 @@ export function Header() {
                     aria-label="ReOwn, trang chủ"
                 >
                     <picture>
-                        <source
-                            media="(max-width: 767px)"
-                            srcSet="/reown-logo.png"
-                        />
                         <Image
                             src="/logo.png"
                             alt="ReOwn"

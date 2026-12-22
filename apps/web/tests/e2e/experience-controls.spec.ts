@@ -30,7 +30,7 @@ test("mobile bottom navigation stays on screen and the hamburger menu supports d
     ).toBeLessThan(1);
     expect(bounds.height).toBeGreaterThanOrEqual(56);
     const links = await bottom.locator(".mobile-tab").all();
-    expect(links).toHaveLength(3);
+    expect(links).toHaveLength(5);
     let right = 0;
     for (const link of links) {
       const box = (await link.boundingBox())!;
@@ -73,16 +73,11 @@ test("mobile bottom navigation stays on screen and the hamburger menu supports d
     .click();
   await expect(menu).toHaveCount(0);
   await expect(page).toHaveURL(/\/browse\?budget=500000$/);
-  await page.getByRole("button", { name: "Mở tìm kiếm", exact: true }).click();
-  const search = page.getByRole("dialog", {
-    name: "Tìm kiếm sản phẩm",
-    exact: true,
-  });
-  const input = search.getByRole("searchbox");
-  await expect(input).toBeFocused();
+  const input = page
+    .locator(".site-header .header-top")
+    .getByRole("searchbox", { name: "Tìm kiếm sản phẩm" });
   await input.fill("tai nghe");
   await input.press("Enter");
-  await expect(search).toHaveCount(0);
   await expect(page).toHaveURL(/q=tai%20nghe$/);
   await page.setViewportSize({ width: 320, height: 568 });
   await trigger.click();

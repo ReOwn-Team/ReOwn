@@ -166,25 +166,32 @@ test.describe("mobile navigation", () => {
         ).toHaveAttribute("aria-current", "page");
     });
 
-    test("mobile search opens, returns focus, and submits a query", async ({
+    test("search field sits at the top of the page and submits a query", async ({
         page,
     }) => {
         await page.goto("/");
-        const trigger = page.getByRole("button", { name: "Mở tìm kiếm" });
-        await trigger.click();
-        const dialog = page.getByRole("dialog", { name: "Tìm kiếm sản phẩm" });
-        const search = dialog.getByRole("searchbox", {
-            name: "Tìm kiếm sản phẩm",
-        });
-        await expect(search).toBeFocused();
-        await page.keyboard.press("Escape");
-        await expect(dialog).not.toBeVisible();
-        await expect(trigger).toBeFocused();
-        await trigger.click();
+        const search = page
+            .locator(".site-header .header-top")
+            .getByRole("searchbox", { name: "Tìm kiếm sản phẩm" });
+        await expect(search).toBeVisible();
+        expect((await search.boundingBox())!.y).toBeLessThan(120);
         await search.fill("điện thoại");
         await search.press("Enter");
         await expect(page).toHaveURL(/\/browse\?q=/);
         expect(new URL(page.url()).searchParams.get("q")).toBe("điện thoại");
+    });
+
+    test("dock exposes four destinations plus a raised sell action", async ({
+        page,
+    }) => {
+        await page.goto("/");
+        const nav = page.getByRole("navigation", { name: "Điều hướng mobile" });
+        for (const name of ["Khám phá", "Đã lưu", "Đăng bán", "Tin nhắn"]) {
+            await expect(nav.getByRole("link", { name })).toBeVisible();
+        }
+        await expect(
+            nav.getByRole("button", { name: "Đăng nhập / Đăng ký" }),
+        ).toBeVisible();
     });
 
     test("account tab handles guest sign-in and authenticated navigation", async ({
