@@ -1,10 +1,5 @@
-import type { Listing, ListingDraft } from "./data";
-
 export type DemoState = {
   viewed: string[];
-  listings: Listing[];
-  draft: ListingDraft;
-  editDrafts: Record<string, ListingDraft>;
 };
 const DATABASE = "reown-demo-v2";
 function openDatabase(): Promise<IDBDatabase> {
@@ -29,12 +24,8 @@ export async function readDemo(): Promise<DemoState | undefined> {
           resolve(undefined);
           return;
         }
-        // Saved ids and addresses now live on the server; drop old local copies.
-        const { user: legacyUser, saved, addresses, ...marketplace } = stored;
-        void legacyUser;
-        void saved;
-        void addresses;
-        resolve(marketplace);
+        // Only the recently viewed ids are kept locally; the rest lives on the server.
+        resolve({ viewed: Array.isArray(stored.viewed) ? stored.viewed : [] });
       };
       request.onerror = () => reject(request.error);
     });

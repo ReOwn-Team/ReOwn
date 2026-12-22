@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { money, type Listing } from "@/mocks/data";
 import { useMock } from "@/mocks/store";
-import { DemoNote } from "@/components/ui/demo-note";
+import { InfoNote } from "@/components/ui/info-note";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { EmptyState } from "@/components/ui/empty-state";
 import { placeOrder } from "@/lib/orders/client";
@@ -232,10 +232,10 @@ export function CheckoutScreen() {
                 ),
               )}
             </div>
-            <DemoNote>
+            <InfoNote>
               Hiện chỉ hỗ trợ tiền mặt khi gặp trực tiếp. Không chuyển tiền
               trước cho người bán.
-            </DemoNote>
+            </InfoNote>
           </section>
         </div>
         <aside className="purchase-card purchase-summary">

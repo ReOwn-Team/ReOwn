@@ -1,6 +1,4 @@
 "use client";
-import { listProducts } from "@/lib/products/client";
-
 import {
     createContext,
     useCallback,
@@ -9,18 +7,8 @@ import {
     useRef,
     useState,
     type ReactNode,
-    type Dispatch,
-    type SetStateAction,
 } from "react";
-import {
-    emptyDraft,
-    initialListings,
-    products,
-    type Address,
-    type Listing,
-    type ListingDraft,
-    type Product,
-} from "./data";
+import type { Address } from "./data";
 import { useAuth } from "@/lib/auth/provider";
 import { authSession } from "@/lib/auth/session";
 import type { UserProfile } from "@reown/api-contract";
@@ -34,14 +22,8 @@ import { toDisplayAddress } from "@/lib/addresses/client";
 import { ApiRequestError } from "@/lib/api/json-request";
 
 function seed(): DemoState {
-    return structuredClone({
-        viewed: [],
-        listings: initialListings,
-        draft: emptyDraft,
-        editDrafts: {},
-    });
+    return { viewed: [] };
 }
-type Setter<T> = Dispatch<SetStateAction<T>>;
 type SavedProductToast = { id: string; name: string; image: string };
 type MockStore = DemoState & {
     /** Saved listing ids, synced with the server (empty when signed out). */
@@ -51,11 +33,7 @@ type MockStore = DemoState & {
     addresses: Address[];
     ready: boolean;
     persistenceError: string;
-    catalog: Product[];
     user: AppUser | null;
-    setListings: Setter<Listing[]>;
-    setDraft: Setter<ListingDraft>;
-    setEditDrafts: Setter<Record<string, ListingDraft>>;
     toggleSaved: (id: string, preview?: { name: string; image: string }) => void;
     dismissSavedToast: () => void;
     undoSavedToast: () => void;
@@ -75,25 +53,6 @@ export function MockProvider({ children }: { children: ReactNode }) {
     const user = appUser(auth.user);
     const favorites = useFavorites(user?.id ?? null);
     const addressBook = useAddresses(user?.id ?? null);
-    const [publicListings, setPublicListings] = useState<Listing[]>([]);
-    useEffect(() => {
-        let active = true;
-        function refresh() {
-            void listProducts()
-                .then((items) => {
-                    if (active) setPublicListings(items);
-                })
-                .catch(() => {});
-        }
-        refresh();
-        window.addEventListener("reown-products-changed", refresh);
-        window.addEventListener("focus", refresh);
-        return () => {
-            active = false;
-            window.removeEventListener("reown-products-changed", refresh);
-            window.removeEventListener("focus", refresh);
-        };
-    }, []);
     const [state, setState] = useState<DemoState>(seed);
     const [ready, setReady] = useState(false);
     const [notice, setNotice] = useState("");
@@ -147,18 +106,6 @@ export function MockProvider({ children }: { children: ReactNode }) {
         const timer = setTimeout(() => setSavedToast(null), 6000);
         return () => clearTimeout(timer);
     }, [savedToast]);
-    function setter<K extends keyof DemoState>(key: K): Setter<DemoState[K]> {
-        return (value) =>
-            setState((current) => ({
-                ...current,
-                [key]:
-                    typeof value === "function"
-                        ? (value as (previous: DemoState[K]) => DemoState[K])(
-                              current[key],
-                          )
-                        : value,
-            }));
-    }
     const markViewed = useCallback(
         (id: string) =>
             setState((current) =>
@@ -211,15 +158,7 @@ export function MockProvider({ children }: { children: ReactNode }) {
                         setSavedToast(null);
                         return;
                     }
-                    const product = preview
-                        ? { id, ...preview }
-                        : catalog.find((item) => item.id === id);
-                    if (product)
-                        setSavedToast({
-                            id: product.id,
-                            name: product.name,
-                            image: product.image,
-                        });
+                    if (preview) setSavedToast({ id, ...preview });
                     else notify("Đã lưu sản phẩm.");
                 })
                 .catch((error) =>
@@ -239,27 +178,16 @@ export function MockProvider({ children }: { children: ReactNode }) {
             .catch(() => notify("Không thể bỏ lưu sản phẩm."));
         setSavedToast(null);
     }, [savedToast, favorites, notify]);
-    const catalog = [
-        ...publicListings,
-        ...products,
-        ...state.listings
-            .filter((item) => item.status !== "Đã ẩn")
-            .map((item) => ({ ...item, sold: item.status === "Đã bán" })),
-    ];
     return (
         <Context.Provider
             value={{
                 ...state,
-                catalog,
                 ready,
                 persistenceError,
                 user,
                 saved: user ? [...favorites.ids] : [],
                 savedLoaded: favorites.loaded,
                 addresses: addressBook.addresses.map(toDisplayAddress),
-                setListings: setter("listings"),
-                setDraft: setter("draft"),
-                setEditDrafts: setter("editDrafts"),
                 toggleSaved,
                 dismissSavedToast,
                 undoSavedToast,

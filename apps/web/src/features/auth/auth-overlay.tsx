@@ -649,7 +649,7 @@ function AuthForm({
                             </button>
                         </form>
                     )}
-                    <p className="auth-demo">
+                    <p className="auth-security-note">
                         <LockKeyhole size={15} aria-hidden="true" />
                         <span>
                             Mật khẩu được bảo mật và không lưu trên trình duyệt.

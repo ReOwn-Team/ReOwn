@@ -9,7 +9,7 @@ import { money } from "@/mocks/data";
 import { useMock } from "@/mocks/store";
 import { AuthGate } from "@/features/auth/components/auth-gate";
 import { Dialog } from "@/components/ui/dialog";
-import { DemoNote } from "@/components/ui/demo-note";
+import { InfoNote } from "@/components/ui/info-note";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { useOrder } from "@/lib/orders/hooks";
@@ -271,10 +271,10 @@ function OrderDetail({ id }: { id: string }) {
                 Hủy đơn hàng
               </button>
             )}
-            <DemoNote>
+            <InfoNote>
               Các cách thanh toán khác (ví điện tử, chuyển khoản, trả góp) đang
               phát triển.
-            </DemoNote>
+            </InfoNote>
           </section>
           <section className="purchase-card">
             <h2>{isBuyer ? "Người bán" : "Người mua"}</h2>
