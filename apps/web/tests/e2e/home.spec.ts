@@ -67,30 +67,32 @@ test("homepage has no axe violations, including heading rules", async ({
     expect(results.violations).toEqual([]);
 });
 
-test("new listings stay in one row and navigation reaches more products", async ({
+test("new listings use a four-column grid on desktop and two on mobile", async ({
     page,
-}) => {
+}, info) => {
     const section = page.getByRole("region", { name: "Mới đăng" });
-    const track = section.locator(".home-new-track");
-    const cards = track.locator(".product-card");
+    const cards = section.locator(".home-new-grid .product-card");
     await expect(cards.first()).toBeVisible();
     await expect(section.getByText(/món đồ đang chờ chủ mới/)).toHaveCount(0);
-    const positions = await cards.evaluateAll((elements) =>
-        elements.map((element) => element.getBoundingClientRect().top),
+    await expect(
+        section.getByRole("button", { name: "Sản phẩm mới tiếp theo" }),
+    ).toHaveCount(0);
+    const tops = await cards.evaluateAll((elements) =>
+        elements.map((element) => Math.round(element.getBoundingClientRect().top)),
     );
-    expect(new Set(positions).size).toBe(1);
-    await section
-        .getByRole("button", { name: "Sản phẩm mới tiếp theo" })
-        .click();
-    await expect
-        .poll(() => track.evaluate((element) => element.scrollLeft))
-        .toBeGreaterThan(0);
-    await section
-        .getByRole("button", { name: "Sản phẩm mới trước đó" })
-        .click();
-    await expect
-        .poll(() => track.evaluate((element) => element.scrollLeft))
-        .toBe(0);
+    const firstRow = tops.filter((top) => top === tops[0]).length;
+    expect(firstRow).toBe(
+        Math.min(tops.length, info.project.name === "mobile" ? 2 : 4),
+    );
+});
+
+test("home shows a single category row and no duplicate category blocks", async ({
+    page,
+}) => {
+    const main = page.getByRole("main");
+    await expect(main.getByRole("radiogroup", { name: "Lọc theo danh mục" })).toHaveCount(1);
+    await expect(main.locator(".home-categories, .home-shortcuts")).toHaveCount(0);
+    await expect(main.getByRole("heading", { name: /Bạn đang cần gì/ })).toHaveCount(0);
 });
 
 test("category chips filter the new listings grid", async ({ page }) => {

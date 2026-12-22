@@ -1,15 +1,15 @@
 import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 
-test("category navigation has no list markers", async ({ page }) => {
+test("category chips are a single group without list markers", async ({
+  page,
+}) => {
   await page.goto("/");
-  const styles = await page
-    .locator(".home-categories ul")
-    .evaluateAll((elements) =>
-      elements.map((element) => getComputedStyle(element).listStyleType),
-    );
-  expect(styles.length).toBeGreaterThan(0);
-  expect(styles.every((style) => style === "none")).toBe(true);
+  const group = page
+    .getByRole("main")
+    .getByRole("radiogroup", { name: "Lọc theo danh mục" });
+  await expect(group).toHaveCount(1);
+  await expect(group.locator("ul, ol")).toHaveCount(0);
 });
 
 test("mobile bottom navigation stays on screen and the hamburger menu supports dismissal and navigation", async ({
