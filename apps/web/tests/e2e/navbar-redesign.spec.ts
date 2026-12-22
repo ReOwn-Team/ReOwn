@@ -46,14 +46,57 @@ test.describe("desktop navigation", () => {
         await search.press("Enter");
         await expect(page).toHaveURL(/\/browse\?q=laptop$/);
 
+        // Navigation links now live in the "Danh mục" dropdown beside the search.
+        const categories = page.getByRole("button", { name: "Danh mục", exact: true });
+        await categories.click();
         const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
         const recent = nav.getByRole("link", { name: "Đã xem gần đây" });
         await recent.click();
         await expect(page).toHaveURL(/\/browse\?viewed=1$/);
-        await expect(recent).toHaveAttribute("aria-current", "page");
+        await expect(nav).toHaveCount(0);
+        await categories.click();
+        await expect(
+            nav.getByRole("link", { name: "Đã xem gần đây" }),
+        ).toHaveAttribute("aria-current", "page");
         await expect(
             nav.getByRole("link", { name: "Sản phẩm mới đăng" }),
         ).not.toHaveAttribute("aria-current", "page");
+    });
+
+    test("category menu opens by keyboard and Escape restores focus", async ({
+        page,
+    }) => {
+        await page.goto("/");
+        const trigger = page.getByRole("button", { name: "Danh mục", exact: true });
+        await trigger.focus();
+        await page.keyboard.press("Enter");
+        const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+        await expect(nav).toBeVisible();
+        await expect(trigger).toHaveAttribute("aria-expanded", "true");
+        await page.keyboard.press("ArrowDown");
+        await expect(nav.getByRole("link").first()).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(nav).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+        await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    });
+
+    test("header is a single 64px bar with icon actions and an orange sell button", async ({
+        page,
+    }) => {
+        await page.goto("/");
+        const header = page.locator(".site-header");
+        expect((await header.boundingBox())!.height).toBeLessThanOrEqual(65);
+        await expect(
+            header.getByRole("link", { name: "Đã lưu", exact: true }),
+        ).toBeVisible();
+        await expect(header.getByRole("link", { name: "Đăng bán" })).toBeVisible();
+        await expect(
+            page.locator("footer").getByRole("link", { name: "Liên hệ hợp tác" }),
+        ).toBeVisible();
+        await expect(
+            page.locator("footer").getByRole("link", { name: "Đội Ngũ ReOwn" }),
+        ).toBeVisible();
     });
 
     test("account menu is operable with the keyboard", async ({ page }) => {

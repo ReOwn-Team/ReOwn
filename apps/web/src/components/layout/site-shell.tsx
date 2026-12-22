@@ -16,6 +16,7 @@ import {
     Package,
     LogOut,
     MessageCircle,
+    Heart,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -36,6 +37,8 @@ import {
 } from "@/lib/chat/unread";
 
 import { NotificationBell } from "./notification-bell";
+import { CategoryMenu } from "./category-menu";
+import "./site-header.css";
 
 export { MobileNav } from "./mobile-navigation";
 
@@ -146,6 +149,8 @@ export function Header() {
                         />
                     </picture>
                 </Link>
+                <div className="header-find">
+                <CategoryMenu links={navLinks} />
                 <form
                     className="header-search"
                     role="search"
@@ -162,8 +167,47 @@ export function Header() {
                         <FigmaIcon name="search" dark />
                     </button>
                 </form>
+                </div>
                 <div className="header-actions">
+                    <Link
+                        href="/saved"
+                        className="header-icon-button header-icon-button--saved"
+                        aria-label="Đã lưu"
+                        aria-current={pathname === "/saved" ? "page" : undefined}
+                    >
+                        <Heart size={20} strokeWidth={1.75} aria-hidden="true" />
+                    </Link>
                     {visibleUser && <NotificationBell />}
+                    {visibleUser && (
+                        <Link
+                            href="/messages"
+                            className="header-icon-button header-icon-button--messages"
+                            aria-label={
+                                unread
+                                    ? `Tin nhắn, ${unreadDescription(unread)}`
+                                    : "Tin nhắn"
+                            }
+                            aria-current={
+                                pathname.startsWith("/messages")
+                                    ? "page"
+                                    : undefined
+                            }
+                        >
+                            <MessageCircle
+                                size={20}
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                            />
+                            {unread > 0 && (
+                                <span
+                                    className="unread-badge unread-badge--dot"
+                                    aria-hidden="true"
+                                >
+                                    {unreadLabel(unread)}
+                                </span>
+                            )}
+                        </Link>
+                    )}
                     <ThemeToggle />
                     {checkingSession ? (
                         <button
@@ -189,7 +233,7 @@ export function Header() {
                         >
                             <DropdownMenu.Trigger asChild>
                                 <button
-                                    className="header-account"
+                                    className="header-account header-account--member"
                                     type="button"
                                     aria-label={
                                         unread
@@ -362,46 +406,7 @@ export function Header() {
                     </Link>
                 </div>
             </div>
-            <div className="header-discovery">
-                <nav className="header-nav" aria-label="Điều hướng chính">
-                    <ul className="container">
-                        <li className="header-nav__category">
-                            <Link href="/browse" className="header-category">
-                                <Image
-                                    src="/figma/assets/nav-category.svg"
-                                    width={19}
-                                    height={19}
-                                    alt=""
-                                    aria-hidden="true"
-                                />
-                                <span>Danh mục sản phẩm</span>
-                            </Link>
-                        </li>
-                        {navLinks.map((link) => (
-                            <li key={link.label}>
-                                <Link
-                                    href={link.href}
-                                    aria-current={
-                                        pathname === link.href.split("?")[0] &&
-                                        Array.from(
-                                            new URLSearchParams(
-                                                link.href.split("?")[1],
-                                            ),
-                                        ).every(
-                                            ([key, value]) =>
-                                                params.get(key) === value,
-                                        )
-                                            ? "page"
-                                            : undefined
-                                    }
-                                >
-                                    <FigmaIcon name={link.icon} />
-                                    {link.label}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                </nav>
+            <div className="header-discovery header-discovery--mobile">
                 <nav
                     className="header-secondary"
                     aria-label="Danh mục và thông tin ReOwn"
@@ -565,6 +570,21 @@ export function Footer() {
                             <li>
                                 <Link href="/help?topic=contact">
                                     Liên hệ hỗ trợ
+                                </Link>
+                            </li>
+                            <li>
+                                <Link
+                                    href="/team"
+                                    aria-current={
+                                        pathname === "/team" ? "page" : undefined
+                                    }
+                                >
+                                    Đội Ngũ ReOwn
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/help?topic=partnership">
+                                    Liên hệ hợp tác
                                 </Link>
                             </li>
                         </ul>
