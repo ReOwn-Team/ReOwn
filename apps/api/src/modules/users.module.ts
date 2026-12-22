@@ -6,6 +6,8 @@ import {
     ChangePasswordController,
     PasswordResetController,
 } from "../controllers/password.controller";
+import { AccountController } from "../controllers/account.controller";
+import { AccountService } from "../services/account.service";
 import { PasswordService } from "../services/password.service";
 import { PasswordAttemptStore } from "../otp/password-attempt.store";
 import { OtpStore } from "../otp/otp.store";
@@ -41,6 +43,7 @@ import { RedisService } from "../redis/redis.service";
         OtpController,
         PasswordResetController,
         ChangePasswordController,
+        AccountController,
     ],
     providers: [
         HcaptchaGuard, HcaptchaProvider,
@@ -48,6 +51,7 @@ import { RedisService } from "../redis/redis.service";
         OtpStore,
         OtpMailProvider,
         PasswordService,
+        AccountService,
         PasswordAttemptStore,
         UsersService,
         SessionsService,
