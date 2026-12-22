@@ -100,10 +100,9 @@ test("mobile bottom navigation stays on screen and the hamburger menu supports d
 
 test("filter choices have usable touch targets and keyboard selection", async ({
   page,
-}, info) => {
+}) => {
   await page.goto("/browse");
-  if (info.project.name === "mobile")
-    await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
+  await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
   const control = page.getByRole("radio", {
     name: "Dưới 100.000₫",
     exact: true,

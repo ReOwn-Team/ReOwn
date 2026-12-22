@@ -7,7 +7,7 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SearchX, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { money } from "@/lib/products/format";
 import {
   CATEGORY_GROUPS,
@@ -20,7 +20,7 @@ import { ProductGrid } from "@/features/products/components/product-card";
 import { InfiniteProductGrid } from "@/features/products/components/infinite-product-grid";
 import { SaveSearchButton } from "@/features/saved/components/save-search-button";
 import "@/features/saved/components/saved-searches.css";
-import { Dialog } from "@/components/ui/dialog";
+import { FilterDrawer } from "./filter-drawer";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { useMock } from "@/mocks/store";
 import type { Product } from "@/mocks/data";
@@ -97,8 +97,11 @@ export function BrowseScreen({
     event.preventDefault();
     update("location", location.trim());
   }
-  const filtered =
-    category !== "Tất cả" || budget || condition || filters.location;
+  const filterCount =
+    (category !== "Tất cả" ? 1 : 0) +
+    (budget ? 1 : 0) +
+    (condition ? 1 : 0) +
+    (filters.location ? 1 : 0);
   const selectedGroup =
     category === "Tất cả"
       ? "Tất cả"
@@ -204,9 +207,6 @@ export function BrowseScreen({
           Áp dụng khu vực
         </button>
       </form>
-      <button type="button" className="browse-filter-button" onClick={clear}>
-        Xóa bộ lọc
-      </button>
       <SaveSearchButton filters={filters} />
     </>
   );
@@ -223,19 +223,42 @@ export function BrowseScreen({
           mới.
         </p>
       </div>
-      <button
-        type="button"
-        className="button secondary mobile-filter-trigger"
-        onClick={() => setOpen(true)}
-      >
-        <SlidersHorizontal size={18} />
-        Bộ lọc{filtered && " · Đang áp dụng"}
-      </button>
+      {!viewedOnly && (
+        <div className="browse-toolbar">
+          <div
+            className="browse-quick"
+            role="group"
+            aria-label="Lọc nhanh danh mục"
+          >
+            {CATEGORY_GROUPS.map((group) => (
+              <button
+                type="button"
+                key={group.value}
+                className="browse-chip"
+                aria-pressed={selectedGroup === group.value}
+                onClick={() =>
+                  update(
+                    "category",
+                    selectedGroup === group.value ? "" : group.value,
+                  )
+                }
+              >
+                {group.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="button secondary mobile-filter-trigger"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+          >
+            <SlidersHorizontal size={18} aria-hidden="true" />
+            Bộ lọc{filterCount > 0 && ` · ${filterCount}`}
+          </button>
+        </div>
+      )}
       <div className="browse-layout">
-        <aside className="browse-filters" aria-label="Bộ lọc sản phẩm">
-          <h2>Bộ lọc</h2>
-          {filterContent}
-        </aside>
         <section className="browse-results" aria-label="Kết quả sản phẩm">
           {viewedOnly ? (
             <RecentlyViewed />
@@ -246,26 +269,24 @@ export function BrowseScreen({
                   {count.total}
                   {count.done ? "" : "+"} sản phẩm
                 </h2>
-                <ToggleGroup
-                  type="single"
-                  value={sort}
-                  onValueChange={(value) => {
-                    if (value) update("sort", value);
-                  }}
-                  aria-label="Sắp xếp"
-                  className="browse-sort"
-                >
-                  {search && (
-                    <ToggleGroupItem value="relevance">
-                      Liên quan
-                    </ToggleGroupItem>
-                  )}
-                  {sorts.map((item) => (
-                    <ToggleGroupItem value={item.value} key={item.value}>
-                      {item.label}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
+                <div className="browse-sort">
+                  <label htmlFor="browse-sort">Sắp xếp</label>
+                  <span className="browse-select">
+                    <select
+                      id="browse-sort"
+                      value={sort}
+                      onChange={(event) => update("sort", event.target.value)}
+                    >
+                      {search && <option value="relevance">Liên quan</option>}
+                      {sorts.map((item) => (
+                        <option value={item.value} key={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </span>
+                </div>
               </div>
               <div className="active-filters">
                 {search && (
@@ -320,6 +341,18 @@ export function BrowseScreen({
                     <X size={14} />
                   </button>
                 )}
+                {(search || filterCount > 0) && (
+                  <button
+                    type="button"
+                    className="browse-clear-all"
+                    onClick={() => {
+                      setLocation("");
+                      clear();
+                    }}
+                  >
+                    Xóa tất cả
+                  </button>
+                )}
               </div>
               {unavailable ? (
                 <div className="empty-state" role="alert">
@@ -368,23 +401,27 @@ export function BrowseScreen({
         </section>
       </div>
       {open && (
-        <Dialog
+        <FilterDrawer
           title="Bộ lọc sản phẩm"
           onClose={() => setOpen(false)}
-          className="filter-drawer"
-          placement="right"
-        >
-          <div className="stack">
-            <h2>Bộ lọc</h2>
-            {filterContent}
-            <div className="filter-drawer-footer">
+          footer={
+            <>
+              <button
+                type="button"
+                className="browse-filter-button"
+                onClick={clear}
+              >
+                Xóa bộ lọc
+              </button>
               <Button onClick={() => setOpen(false)}>
                 Xem {count.total}
-                {count.done ? "" : "+"} sản phẩm
+                {count.done ? "" : "+"} kết quả
               </Button>
-            </div>
-          </div>
-        </Dialog>
+            </>
+          }
+        >
+          {filterContent}
+        </FilterDrawer>
       )}
     </div>
   );

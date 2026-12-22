@@ -27,19 +27,18 @@ async function login(page: Page) {
 test("browse keeps filters in URL, removes them individually and recovers", async ({
     page,
     authApi,
-}, info) => {
+}) => {
     // A per-run word keeps the URL out of the Next.js data cache of earlier runs.
     const tag = `may${Date.now().toString(36)}`;
     authApi.seedListing({ title: `Laptop Dell ${tag}`, category: "Laptop", price: 4_500_000 });
     authApi.seedListing({ title: `Laptop ThinkPad ${tag}`, category: "Laptop", price: 7_000_000 });
     await page.goto(`/browse?q=${tag}`);
-    if (info.project.name === "mobile")
-        await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
+    await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
     await page
         .getByRole("radio", { name: "Dưới 100.000₫", exact: true })
         .click();
-    if (info.project.name === "mobile")
-        await page.getByRole("button", { name: "Xem 0 sản phẩm" }).click();
+    await expect(page.getByRole("button", { name: "Xem 0 kết quả" })).toBeVisible();
+    await page.getByRole("button", { name: "Xem 0 kết quả" }).click();
     await expect(page).toHaveURL(/budget=100000/);
     await expect(
         page.getByRole("heading", { name: "Không tìm thấy sản phẩm phù hợp" }),
@@ -54,6 +53,37 @@ test("browse keeps filters in URL, removes them individually and recovers", asyn
     await expect(
         page.getByRole("heading", { name: "2 sản phẩm", exact: true }),
     ).toBeVisible();
+});
+
+test("browse filter drawer applies, shows removable chips and returns focus", async ({
+    page,
+    authApi,
+}) => {
+    const tag = `loc${Date.now().toString(36)}`;
+    authApi.seedListing({ title: `Máy A ${tag}`, category: "Laptop", condition: "Như mới" });
+    authApi.seedListing({ title: `Máy B ${tag}`, category: "Laptop", condition: "Dùng tốt" });
+    await page.goto(`/browse?q=${tag}`);
+    const trigger = page.getByRole("button", { name: "Bộ lọc", exact: true });
+    await trigger.click();
+    const drawer = page.getByRole("dialog", { name: "Bộ lọc sản phẩm" });
+    await expect(drawer).toBeVisible();
+    await drawer.getByRole("radio", { name: "Như mới", exact: true }).click();
+    await expect(page).toHaveURL(/condition=/);
+    await expect(drawer.getByRole("button", { name: /^Xem 1 kết quả/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(
+        page.getByRole("button", { name: "Bộ lọc · 1", exact: true }),
+    ).toBeFocused();
+    await expect(
+        page.getByRole("heading", { name: "1 sản phẩm", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Bỏ lọc tình trạng" }).click();
+    await expect(page).not.toHaveURL(/condition=/);
+    await page.getByRole("button", { name: "Đồ điện tử", exact: true }).click();
+    await expect(page).toHaveURL(/category=/);
+    await page.getByRole("button", { name: "Xóa tất cả" }).click();
+    await expect(page).toHaveURL(/\/browse$/);
 });
 
 test("unsaving from the product page removes it from the saved list", async ({

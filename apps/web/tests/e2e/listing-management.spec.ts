@@ -57,13 +57,14 @@ test("a saved search can be created from browse, toggled and deleted", async ({
     await page.goto("/account");
     await login(page);
     await page.goto("/browse?q=laptop&category=Laptop");
-    const filterButton = page.locator(".mobile-filter-trigger").first();
-    if (await filterButton.isVisible()) await filterButton.click();
-    await page
-        .getByRole("button", { name: "Lưu tìm kiếm này" })
-        .filter({ visible: true })
-        .first()
-        .click();
+    // Saving lives in the filter drawer; retry the opener until hydration is done.
+    const save = page.getByRole("button", { name: "Lưu tìm kiếm này" });
+    await expect(async () => {
+        if (!(await save.isVisible()))
+            await page.locator(".mobile-filter-trigger").first().click();
+        await expect(save).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await save.click();
     await expect.poll(() => authApi.market.savedSearches.length).toBe(1);
     expect(authApi.market.savedSearches[0].filters).toMatchObject({
         q: "laptop",

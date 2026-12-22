@@ -1,6 +1,6 @@
 .browse-page {
   padding-block: 40px;
-  gap: 24px;
+  gap: 20px;
 }
 .browse-page nav a {
   color: inherit;
@@ -17,63 +17,81 @@
   font-size: 14px;
 }
 .browse-layout {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: 32px;
-  align-items: start;
-}
-.browse-filters {
-  display: grid;
-  gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 20px;
-}
-.browse-filters h2 {
-  margin: 0;
-  font-size: 18px;
-}
-.browse-filter-group {
-  display: grid;
-  gap: 8px;
-}
-.browse-filter-group h3 {
-  margin: 0;
-  font-size: 13px;
-}
-.browse-filter-button,
-.browse-sort button {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  min-height: 40px;
-  padding: 8px 12px;
-  color: var(--foreground);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.browse-filter-button.selected,
-.browse-sort button.selected {
-  background: var(--brand-soft);
-  border-color: var(--brand);
-  color: var(--brand-strong);
-}
-.browse-filters p {
-  margin: 0;
-}
-.browse-filters p strong {
-  display: inline-block;
-  margin-top: 8px;
-  color: var(--foreground);
+  display: block;
 }
 .browse-results {
   display: grid;
   gap: 20px;
   min-width: 0;
 }
+.browse-results > p {
+  margin: 0;
+}
+
+/* ---------- Quick filter bar ---------- */
+.browse-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.browse-quick {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  padding-block: 4px;
+  scrollbar-width: none;
+}
+.browse-quick::-webkit-scrollbar {
+  display: none;
+}
+.browse-chip,
+.browse-query {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+.browse-chip[aria-pressed="true"],
+.browse-query {
+  background: var(--selected-bg);
+  border-color: var(--selected-line);
+  color: var(--selected-fg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .browse-chip:not([aria-pressed="true"]):hover {
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+  }
+  .browse-query:hover {
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+  }
+}
+.mobile-filter-trigger {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: fit-content;
+  gap: 8px;
+  min-height: 44px;
+}
+
+/* ---------- Results header, sort select, active chips ---------- */
 .browse-result-header {
   display: flex;
   justify-content: space-between;
@@ -86,38 +104,78 @@
 }
 .browse-sort {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
 }
-.browse-sort button {
-  min-width: 160px;
+.browse-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.browse-select select {
+  appearance: none;
+  min-height: 44px;
+  min-width: 180px;
+  padding: 8px 40px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.browse-select svg {
+  position: absolute;
+  right: 14px;
+  pointer-events: none;
+  color: var(--muted-strong);
+}
+@media (hover: hover) and (pointer: fine) {
+  .browse-select select:hover {
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+  }
+}
+.active-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.active-filters:empty {
+  display: none;
 }
 .browse-query {
   width: fit-content;
   margin: 0;
-  padding: 10px 24px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+}
+.browse-clear-all {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--selected-fg);
+  font: inherit;
   font-size: 13px;
   font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
+.browse-clear-all:hover {
+  color: var(--foreground);
+}
+
+/* ---------- Product grid: 4 columns on desktop ---------- */
 .browse-results .product-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.browse-results > p {
-  margin: 0;
-}
-@media (max-width: 64rem) {
-  .browse-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .browse-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .browse-filters h2,
-  .browse-filters > p,
-  .browse-filters > button {
-    grid-column: 1 / -1;
+@media (max-width: 80rem) {
+  .browse-results .product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 44rem) {
@@ -133,54 +191,12 @@
   }
   .browse-sort {
     width: 100%;
-    flex-wrap: wrap;
   }
-  .browse-sort button {
-    min-width: 0;
+  .browse-select {
     flex: 1 1 auto;
   }
-}
-.mobile-filter-trigger {
-  display: none;
-}
-.active-filters {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.active-filters:empty {
-  display: none;
-}
-.browse-query {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-}
-.browse-filter-button,
-.browse-sort button {
-  min-height: 44px;
-}
-@media (max-width: 1023px) {
-  .browse-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .browse-layout > .browse-filters {
-    display: none;
-  }
-  .mobile-filter-trigger {
-    display: inline-flex;
-    width: fit-content;
-  }
-  .filter-drawer .browse-filter-group {
-    display: grid;
-  }
-  dialog.filter-drawer {
-    margin: 0 0 0 auto;
-    min-height: 100dvh;
-    max-height: 100dvh;
-    max-width: 400px;
-    border-radius: 20px 0 0 20px;
+  .browse-select select {
+    width: 100%;
   }
 }
 @media (max-width: 359px) {
@@ -189,6 +205,27 @@
   }
 }
 
+/* ---------- Filter controls (inside the drawer) ---------- */
+.browse-filter-group {
+  display: grid;
+  gap: 8px;
+}
+.browse-filter-group h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.browse-filter-button {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
 .browse-filter-options {
   display: flex;
   flex-direction: column;
@@ -204,35 +241,140 @@
   height: auto;
   padding: 10px 12px;
 }
-.filter-drawer-footer {
-  position: sticky;
-  bottom: -28px;
-  background: var(--surface);
-  padding-block: 16px;
-  border-top: 1px solid var(--border);
-}
-.filter-drawer-footer > button {
+.browse-drawer input[type="search"] {
   width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
 }
-.browse-filters {
-  position: sticky;
-  top: 24px;
+.browse-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-block: 24px;
 }
 
-.browse-more {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding-block: 24px;
+/* ---------- Drawer: right panel (desktop) / bottom sheet (mobile) ---------- */
+dialog.browse-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  width: min(420px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  border-radius: 20px 0 0 20px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
+  animation: browse-drawer-in var(--dur-base) var(--ease-out) both;
 }
-.browse-filters input[type="search"],
-.filter-drawer input[type="search"] {
-    width: 100%;
-    min-height: 40px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: transparent;
-    color: inherit;
+dialog.browse-drawer::backdrop {
+  background: var(--overlay);
+  animation: browse-fade-in var(--dur-base) ease both;
+}
+dialog.browse-drawer[data-state="closing"] {
+  animation: browse-drawer-out var(--dur-fast) ease-in both;
+}
+dialog.browse-drawer[data-state="closing"]::backdrop {
+  animation: browse-fade-out var(--dur-fast) ease-in both;
+}
+.browse-drawer__panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.browse-drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 12px;
+}
+.browse-drawer__head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.browse-drawer__body {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 24px 24px;
+}
+.browse-drawer__foot {
+  display: flex;
+  gap: 12px;
+  padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.browse-drawer__foot > :last-child {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+@media (max-width: 44rem) {
+  dialog.browse-drawer {
+    inset: auto 0 0 0;
+    width: 100vw;
+    height: 88dvh;
+    max-height: 88dvh;
+    border-radius: 20px 20px 0 0;
+    animation-name: browse-sheet-in;
+  }
+  dialog.browse-drawer[data-state="closing"] {
+    animation-name: browse-sheet-out;
+  }
+}
+@keyframes browse-drawer-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+@keyframes browse-drawer-out {
+  to {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+@keyframes browse-sheet-in {
+  from {
+    transform: translateY(48px);
+    opacity: 0;
+  }
+}
+@keyframes browse-sheet-out {
+  to {
+    transform: translateY(48px);
+    opacity: 0;
+  }
+}
+@keyframes browse-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes browse-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.browse-drawer,
+  dialog.browse-drawer::backdrop,
+  .browse-chip,
+  .browse-query {
+    animation: none !important;
+    transition: none !important;
+  }
 }
