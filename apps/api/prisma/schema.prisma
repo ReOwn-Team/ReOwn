@@ -162,6 +162,14 @@ model Product {
   revision     Int             @default(0)
   reviews      ProductReview[]
 
+  /// Last seller "đẩy tin" (bump); drives the cooldown. publishedAt is moved on a bump so the "new" sort follows.
+  bumpedAt     DateTime?            @map("bumped_at") @db.Timestamptz(3)
+  /// Renewal horizon set by "gia hạn"; null = never renewed (legacy listing, no expiry recorded).
+  expiresAt    DateTime?            @map("expires_at") @db.Timestamptz(3)
+  soldAt       DateTime?            @map("sold_at") @db.Timestamptz(3)
+  priceHistory ProductPriceChange[]
+  views        ProductView[]
+
   seller        User           @relation("ProductSeller", fields: [sellerId], references: [id])
   category      Category       @relation(fields: [categoryId], references: [id])
   images        ProductImage[]
@@ -605,4 +613,33 @@ model BannedKeyword {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("banned_keywords")
+}
+
+/// One row per seller price edit; lets favorites later detect a price drop.
+model ProductPriceChange {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  oldPrice  Int      @map("old_price")
+  newPrice  Int      @map("new_price")
+  changedAt DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, changedAt], map: "product_price_changes_product_changed_index")
+  @@map("product_price_changes")
+}
+
+/// Per-day view dedupe. viewerHash = sha256(secret|day|ip|user-agent): no raw IP or UA is stored.
+model ProductView {
+  id         String   @id @default(uuid()) @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  viewerHash String   @map("viewer_hash") @db.VarChar(64)
+  day        DateTime @db.Date
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, viewerHash, day], map: "product_views_product_viewer_day_unique")
+  @@index([day], map: "product_views_day_index")
+  @@map("product_views")
 }

@@ -40,6 +40,17 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { AccessTokenProvider } from "../../src/providers/access-token.provider";
 
 const routes = [
+    ["get", "/api/v1/products/mine/{id}/stats", "listingStats", [200, 400, 401, 404, 429, 500]],
+    ["post", "/api/v1/products/mine/{id}/bump", "listingBump", [200, 400, 401, 404, 409, 429, 500]],
+    ["post", "/api/v1/products/mine/{id}/renew", "listingRenew", [200, 400, 401, 404, 409, 429, 500]],
+    ["post", "/api/v1/products/mine/{id}/sold", "listingMarkSold", [200, 400, 401, 404, 429, 500]],
+    ["post", "/api/v1/products/mine/{id}/price", "listingChangePrice", [200, 400, 401, 404, 409, 429, 500]],
+    ["get", "/api/v1/products/mine/{id}/price-history", "listingPriceHistory", [200, 400, 401, 404, 429, 500]],
+    ["get", "/api/v1/products/{id}/similar", "productsSimilar", [200, 400, 404, 500]],
+    ["get", "/api/v1/saved-searches", "savedSearchesList", [200, 401, 429, 500]],
+    ["post", "/api/v1/saved-searches", "savedSearchesCreate", [201, 400, 401, 422, 429, 500]],
+    ["patch", "/api/v1/saved-searches/{id}", "savedSearchesUpdate", [200, 400, 401, 404, 429, 500]],
+    ["delete", "/api/v1/saved-searches/{id}", "savedSearchesDelete", [204, 400, 401, 404, 429, 500]],
     ["get", "/api/v1/favorites", "favoritesList", [200, 400, 401, 404, 429, 500]],
     ["get", "/api/v1/favorites/ids", "favoritesIds", [200, 401, 429, 500]],
     [
