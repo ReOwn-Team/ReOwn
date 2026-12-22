@@ -7,6 +7,8 @@ import {
     SetMetadata,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import type { Request } from "express";
+import { authRateLimitKey } from "../middlewares/auth-rate-limit.middleware";
 import type { UserProfile } from "../models/user.model";
 
 export interface UserRateLimitOptions {
@@ -14,6 +16,8 @@ export interface UserRateLimitOptions {
     bucket: string;
     limit: number;
     windowMs: number;
+    /** Count per authenticated user (default) or per client IP for public routes. */
+    by?: "user" | "ip";
 }
 
 const KEY = "user-rate-limit";
@@ -44,8 +48,11 @@ export class UserRateLimitGuard implements CanActivate {
         if (!options) return true;
         const request = context
             .switchToHttp()
-            .getRequest<{ user?: UserProfile }>();
-        const userId = request.user?.id;
+            .getRequest<{ user?: UserProfile; ip?: string }>();
+        const userId =
+            options.by === "ip"
+                ? authRateLimitKey(request as unknown as Request)
+                : request.user?.id;
         // Without a user (guard misordered) fail closed rather than skip limiting.
         if (!userId)
             throw new HttpException(

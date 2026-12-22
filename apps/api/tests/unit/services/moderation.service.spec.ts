@@ -11,6 +11,7 @@ import {
     AdminModerationController,
     ModerationController,
 } from "../../../src/controllers/moderation.controller";
+import { UserRateLimitGuard } from "../../../src/guards/user-rate-limit.guard";
 import { AccessTokenGuard } from "../../../src/guards/access-token.guard";
 import { AdminGuard } from "../../../src/inspection/admin.guard";
 import { KeywordFilterService } from "../../../src/services/keyword-filter.service";
@@ -281,7 +282,7 @@ describe("admin queue", () => {
     });
     it("controllers require auth, admin ones also the admin role", () => {
         expect(Reflect.getMetadata(GUARDS_METADATA, ModerationController)).toEqual(
-            [AccessTokenGuard],
+            [AccessTokenGuard, UserRateLimitGuard],
         );
         expect(
             Reflect.getMetadata(GUARDS_METADATA, AdminModerationController),
