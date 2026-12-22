@@ -86,6 +86,14 @@ function installChat(
         state.calls.push(key);
         if (path === "/realtime-ticket")
             return route.fulfill(json({ url: null, ticket: null, expiresIn: 0 }));
+        if (key === "GET /unread-count")
+            return route.fulfill(
+                json({
+                    unreadCount: state.messages.filter(
+                        (m) => m.senderId !== testUser.id && !m.readAt,
+                    ).length,
+                }),
+            );
         if (key === "POST /conversations") return route.fulfill(json(conversation()));
         if (key === "GET /conversations") {
             if (state.listFailures > 0) {
@@ -314,4 +322,34 @@ test("going offline disables sending and says so", async ({ page, context }) => 
     await expect(page.getByRole("main").getByText("Bạn đang ngoại tuyến")).toBeVisible();
     await expect(panel.getByRole("button", { name: "Gửi ảnh" })).toBeDisabled();
     await context.setOffline(false);
+});
+
+test("header badge announces unread messages and clears once the thread is read", async ({
+    page,
+}, testInfo) => {
+    const chat = installChat(page);
+    await chat.ready;
+    chat.add(SELLER_ID, "Bạn còn quan tâm không?");
+    chat.add(SELLER_ID, "Mình giảm giá nhé");
+    await page.goto("/");
+    await signIn(page);
+    const mobile = testInfo.project.name === "mobile";
+    const trigger = mobile
+        ? page.getByRole("button", { name: /^Mở menu điều hướng/ })
+        : page.getByRole("button", { name: /^Tài khoản / });
+    await expect(trigger).toHaveAccessibleName(/2 tin nhắn chưa đọc$/);
+    await expect(trigger.locator(".unread-badge")).toHaveText("2");
+
+    await trigger.click();
+    const link = mobile
+        ? page.getByRole("dialog").getByRole("link", { name: /Tin nhắn/ })
+        : page.getByRole("menuitem", { name: /Tin nhắn/ });
+    await expect(link).toHaveAccessibleName(/^Tin nhắn\s*, 2 tin nhắn chưa đọc$/);
+    await link.click();
+    await expect(page).toHaveURL(/\/messages/);
+    await page.getByRole("button", { name: /Thu Hà/ }).click();
+    await expect(page.getByRole("log", { name: "Tin nhắn" })).toContainText("giảm giá");
+    // Reading the thread marks it read and the shared badge refreshes at once.
+    await expect(trigger).not.toHaveAccessibleName(/chưa đọc/);
+    await expect(trigger.locator(".unread-badge")).toHaveCount(0);
 });

@@ -505,3 +505,83 @@ test("admin sends permitted corrections for seller confirmation", async ({
         });
     await expect(page).toHaveURL(/\/admin\/products$/);
 });
+
+test("moderation detail shows the reported chat thread and marks the reported message", async ({
+    page,
+    authApi,
+}) => {
+    authApi.setUserRole("admin");
+    const reportId = "55555555-5555-4555-8555-555555555555";
+    const conversationId = "66666666-6666-4666-8666-666666666666";
+    const buyer = { id: testUser.id, displayName: "Nguyễn An" };
+    const seller = { id: "77777777-7777-4777-8777-777777777777", displayName: "Thu Hà" };
+    const report = {
+        id: reportId,
+        reporterId: buyer.id,
+        productId: null,
+        orderId: null,
+        reportedUserId: seller.id,
+        conversationId,
+        messageId: "88888888-8888-4888-8888-888888888882",
+        reasonCode: "scam",
+        description: "Đòi chuyển khoản trước",
+        status: "open",
+        assignedToId: null,
+        resolutionNote: null,
+        resolvedAt: null,
+        createdAt: "2026-12-20T10:00:00Z",
+    };
+    await page.route("**/api/admin/moderation/**", async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith("/keywords")) return route.fulfill({ json: { items: [] } });
+        if (path.endsWith(`/reports/${reportId}`))
+            return route.fulfill({
+                json: {
+                    ...report,
+                    product: null,
+                    reportedUser: { ...seller, status: "active" },
+                    reporter: buyer,
+                    scamSignals: ["bank_account"],
+                    chat: {
+                        id: conversationId,
+                        status: "active",
+                        product: { id: "p1", title: "Máy ảnh Fujifilm" },
+                        buyer,
+                        seller,
+                        reportedMessageFound: true,
+                        messages: [
+                            {
+                                id: "88888888-8888-4888-8888-888888888881",
+                                senderId: buyer.id,
+                                body: "Máy còn không bạn?",
+                                imageCount: 0,
+                                createdAt: "2026-12-20T09:58:00Z",
+                                reported: false,
+                            },
+                            {
+                                id: report.messageId,
+                                senderId: seller.id,
+                                body: "Chuyển khoản stk 0123456789 trước nhé",
+                                imageCount: 1,
+                                createdAt: "2026-12-20T09:59:00Z",
+                                reported: true,
+                            },
+                        ],
+                    },
+                },
+            });
+        if (path.endsWith("/reports"))
+            return route.fulfill({ json: { items: [report], nextCursor: null } });
+        return route.fulfill({ status: 404, json: {} });
+    });
+    await page.goto("/admin/moderation");
+    await signIn(page);
+    await page.getByRole("listitem").filter({ hasText: "Tin nhắn" }).getByRole("button", { name: "Xem" }).click();
+    const evidence = page.getByRole("region", { name: "Bằng chứng hội thoại" });
+    await expect(evidence).toContainText("Máy ảnh Fujifilm");
+    const reported = evidence.locator("li[aria-current=true]");
+    await expect(reported).toContainText("Thu Hà (người bán)");
+    await expect(reported).toContainText("Tin bị báo cáo");
+    await expect(reported).toContainText("[1 hình ảnh]");
+    await expect(evidence.getByRole("listitem")).toHaveCount(2);
+});
