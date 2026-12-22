@@ -1,3 +1,6 @@
+/* Mobile dock (<768px): floating glass bar with 4 destinations and a raised
+   "Đăng bán" action in the middle. Selected state reuses the shared
+   --selected-* tokens from ui-system.css. */
 .mobile-nav.mobile-glass-nav {
     display: none;
 }
@@ -6,160 +9,219 @@
         position: fixed;
         z-index: 50;
         inset: auto 12px calc(12px + env(safe-area-inset-bottom));
-        display: flex;
-        align-items: center;
-        gap: 10px;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        align-items: end;
+        gap: 2px;
         max-width: 460px;
         margin-inline: auto;
-        padding: 0;
-        border: 0;
-        background: none;
-        box-shadow: none;
-        pointer-events: none;
-    }
-    .mobile-glass-nav .mobile-glass-tabs,
-    .mobile-glass-nav .mobile-glass-search {
-        pointer-events: auto;
-        border: 1px solid color-mix(in srgb, var(--surface) 90%, transparent);
-        border-radius: 999px;
+        padding: 4px;
+        border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+        border-radius: 28px;
         background: color-mix(in srgb, var(--surface) 95%, transparent);
+        box-shadow:
+            0 8px 24px -6px rgb(0 0 0 / 0.22),
+            0 1px 3px rgb(0 0 0 / 0.1);
     }
     @supports (backdrop-filter: blur(20px)) {
-        .mobile-glass-nav .mobile-glass-tabs,
-        .mobile-glass-nav .mobile-glass-search {
-            background: color-mix(in srgb, var(--surface) 72%, transparent);
+        .mobile-nav.mobile-glass-nav {
+            background: color-mix(in srgb, var(--surface) 78%, transparent);
             backdrop-filter: blur(22px) saturate(1.6);
             -webkit-backdrop-filter: blur(22px) saturate(1.6);
         }
     }
-    .mobile-glass-nav .mobile-glass-tabs {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0;
-        width: auto;
-        min-width: 0;
-        flex: 1;
-        padding: 4px;
-    }
-    .mobile-glass-tabs .mobile-tab {
+    .mobile-dock .mobile-tab {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 3px;
         min-width: 0;
-        min-height: 48px;
-        padding: 3px 0;
+        min-height: 52px;
+        padding: 4px 0;
         border: 0;
-        border-radius: 999px;
+        border-radius: 22px;
         background: transparent;
         color: var(--foreground);
+        font: inherit;
         font-size: 11px;
         line-height: 14px;
         font-weight: 500;
         text-decoration: none;
-        position: relative;
+        white-space: nowrap;
+        -webkit-tap-highlight-color: transparent;
     }
-    .mobile-glass-tabs .mobile-tab > * {
-        position: relative;
-        z-index: 1;
+    .mobile-dock .mobile-tab > span:not(.mobile-tab-icon, .mobile-sell-fab) {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
-    .mobile-glass-tabs .mobile-tab svg {
-        width: 21px;
-        height: 21px;
+    .mobile-dock .mobile-tab svg {
+        width: 22px;
+        height: 22px;
     }
-    .mobile-glass-tabs .mobile-tab[aria-current="page"] {
-        color: var(--brand-strong);
+    .mobile-dock .mobile-tab:disabled {
+        opacity: 0.6;
     }
-    .mobile-glass-highlight {
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--surface-muted) 90%, transparent);
+    .mobile-dock .mobile-tab[data-active="true"] {
+        background: var(--selected-bg);
+        color: var(--selected-fg);
+        font-weight: 600;
     }
-    .mobile-glass-nav .mobile-glass-search {
-        display: grid;
-        place-items: center;
-        flex-shrink: 0;
-        width: 58px;
-        height: 58px;
-        padding: 0;
-        color: var(--foreground);
+    .mobile-dock .mobile-tab:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: -2px;
     }
-    .mobile-glass-search svg {
-        width: 23px;
-        height: 23px;
-    }
-    .mobile-tab:active,
-    .mobile-glass-search:active {
+    .mobile-dock .mobile-tab:active {
         opacity: 0.65;
     }
-}
-dialog.dialog.mobile-search-dialog {
-    width: calc(100% - 24px);
-    max-width: 460px;
-    border-radius: 24px;
-}
-.mobile-search-dialog > .dialog-content {
-    padding: 32px 20px 24px;
-}
-.mobile-search-dialog h2 {
-    font-size: 22px;
-}
-.mobile-search-form {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    padding: 4px 4px 4px 14px;
-    border: 1px solid var(--control-border);
-    border-radius: 14px;
-    margin-top: 20px;
-}
-.mobile-search-form:focus-within {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-}
-.mobile-search-form input {
-    width: 0;
-    min-width: 0;
-    flex: 1;
-    font-size: 16px;
-    outline: 0;
-    border: 0;
-    background: none;
-    padding: 8px 0;
-}
-.mobile-search-form button {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    flex-shrink: 0;
-    border: 0;
-    background: var(--brand);
-    border-radius: 10px;
-}
-.mobile-search-form svg {
-    width: 20px;
-    height: 20px;
-}
-.mobile-search-suggestions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 16px;
-}
-.mobile-search-suggestions button {
-    min-height: 44px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 8px 14px;
-    background: var(--surface);
-    font-size: 12px;
+    @media (max-width: 359px) {
+        .mobile-dock .mobile-tab {
+            font-size: 10px;
+            letter-spacing: -0.01em;
+        }
+    }
+    .mobile-tab-icon {
+        position: relative;
+        display: grid;
+        place-items: center;
+    }
+    .mobile-tab-icon .unread-badge {
+        position: absolute;
+        top: -7px;
+        left: 12px;
+        margin: 0;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        box-shadow: 0 0 0 2px var(--surface);
+        pointer-events: none;
+    }
+    /* Raised sell action */
+    .mobile-dock .mobile-tab--sell {
+        margin-top: -22px;
+        min-height: 74px;
+        justify-content: flex-end;
+        padding-bottom: 4px;
+        background: transparent;
+        color: var(--foreground);
+    }
+    .mobile-dock .mobile-tab--sell[data-active="true"] {
+        background: transparent;
+        color: var(--selected-fg);
+    }
+    .mobile-sell-fab {
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: var(--header-brand);
+        color: var(--on-header-brand);
+        box-shadow:
+            0 6px 16px color-mix(in srgb, var(--header-brand) 50%, transparent),
+            0 0 0 4px color-mix(in srgb, var(--surface) 92%, transparent);
+        transition: transform 140ms ease;
+    }
+    .mobile-sell-fab svg {
+        width: 26px;
+        height: 26px;
+        stroke-width: 2.5;
+    }
+    .mobile-tab--sell:active .mobile-sell-fab {
+        transform: scale(0.94);
+    }
+    .mobile-dock .mobile-tab--sell:active {
+        opacity: 1;
+    }
+    .mobile-tab--sell[data-active="true"] .mobile-sell-fab {
+        box-shadow:
+            0 6px 16px color-mix(in srgb, var(--header-brand) 50%, transparent),
+            0 0 0 4px var(--selected-bg);
+    }
+
+    /* Header on mobile: calm surface bar with the search field on top, no
+       thick orange block. Three-class selectors beat the older globals.css
+       mobile rules regardless of source order. */
+    .site-header .header-top.container {
+        grid-template-columns: 44px minmax(0, 1fr) 44px;
+        grid-template-rows: auto auto;
+        gap: 6px 8px;
+        min-height: 0;
+        padding-block: 8px 10px;
+        background: var(--surface);
+        color: var(--foreground);
+        border-bottom: 1px solid var(--border);
+    }
+    .site-header .header-top .header-menu-button {
+        color: var(--foreground);
+        grid-row: 1;
+        grid-column: 1;
+        height: 40px;
+    }
+    .site-header .header-top .header-menu-button:hover {
+        background: var(--selected-bg);
+    }
+    .site-header .header-top .logo-tile {
+        grid-row: 1;
+        grid-column: 2;
+        width: 112px;
+        height: 40px;
+    }
+    .site-header .header-top .logo-tile img {
+        width: 112px;
+        max-width: 112px;
+        height: auto;
+    }
+    :root[data-theme="dark"] .site-header .header-top .logo-tile img {
+        filter: invert(1) hue-rotate(180deg);
+    }
+    .site-header .header-top .header-search {
+        display: flex;
+        grid-row: 2;
+        grid-column: 1 / -1;
+        height: 44px;
+        padding: 1px 1px 1px 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--background);
+        box-shadow: none;
+    }
+    .site-header .header-top .header-search input {
+        color: var(--foreground);
+    }
+    .site-header .header-top .header-search button {
+        width: 44px;
+        min-height: 40px;
+        background: transparent;
+    }
+    .site-header .header-top .header-search .figma-icon {
+        filter: brightness(0);
+    }
+    :root[data-theme="dark"] .site-header .header-top .header-search .figma-icon {
+        filter: brightness(0) invert(1);
+    }
+    .unread-badge--dot {
+        box-shadow: 0 0 0 2px var(--surface);
+    }
+    /* Content must clear the dock (74px) plus its inset and the safe area. */
+    body {
+        padding-bottom: calc(104px + env(safe-area-inset-bottom));
+    }
 }
 @media (prefers-reduced-transparency: reduce) {
-    .mobile-glass-nav .mobile-glass-tabs,
-    .mobile-glass-nav .mobile-glass-search {
+    .mobile-nav.mobile-glass-nav {
         background: var(--surface);
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .mobile-sell-fab {
+        transition: none;
+    }
+    .mobile-tab--sell:active .mobile-sell-fab {
+        transform: none;
     }
 }
