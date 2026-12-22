@@ -38,6 +38,7 @@ import {
     type ProductListQuery,
 } from "../dtos/product-query.dto";
 import { AccessTokenGuard } from "../guards/access-token.guard";
+import { UserRateLimit, UserRateLimitGuard } from "../guards/user-rate-limit.guard";
 import type { UserProfile } from "../models/user.model";
 import { similarQuerySchema } from "../dtos/listing-management.dto";
 import { ZodValidationPipe } from "../pipes/zod-validation.pipe";
@@ -96,6 +97,8 @@ function parseData(value: unknown) {
 export class ProductsController {
     constructor(private readonly products: ProductsService) {}
     @Get()
+    @UseGuards(UserRateLimitGuard)
+    @UserRateLimit({ bucket: "products-search", limit: 300, windowMs: 60_000, by: "ip" })
     @ApiOperation({
         operationId: "productsList",
         summary:
@@ -261,7 +264,8 @@ export class ProductsController {
         return this.products.inspection(id, user.id);
     }
     @Delete(":id")
-    @UseGuards(AccessTokenGuard)
+    @UseGuards(AccessTokenGuard, UserRateLimitGuard)
+    @UserRateLimit({ bucket: "products-write", limit: 20, windowMs: 60_000 })
     @ApiBearerAuth("accessToken")
     @HttpCode(204)
     @ApiOperation({
@@ -308,7 +312,8 @@ export class ProductsController {
     }
 
     @Post()
-    @UseGuards(AccessTokenGuard)
+    @UseGuards(AccessTokenGuard, UserRateLimitGuard)
+    @UserRateLimit({ bucket: "listing-create", limit: 10, windowMs: 3_600_000 })
     @ApiBearerAuth("accessToken")
     @UseInterceptors(uploads)
     @ApiOperation({
@@ -328,7 +333,8 @@ export class ProductsController {
     }
 
     @Put(":id")
-    @UseGuards(AccessTokenGuard)
+    @UseGuards(AccessTokenGuard, UserRateLimitGuard)
+    @UserRateLimit({ bucket: "products-write", limit: 20, windowMs: 60_000 })
     @ApiBearerAuth("accessToken")
     @UseInterceptors(uploads)
     @ApiOperation({
@@ -349,7 +355,8 @@ export class ProductsController {
     }
 
     @Patch(":id/status")
-    @UseGuards(AccessTokenGuard)
+    @UseGuards(AccessTokenGuard, UserRateLimitGuard)
+    @UserRateLimit({ bucket: "products-write", limit: 20, windowMs: 60_000 })
     @ApiBearerAuth("accessToken")
     @ApiOperation({
         operationId: "productsStatus",

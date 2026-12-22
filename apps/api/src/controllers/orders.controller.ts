@@ -28,23 +28,26 @@ import {
 } from "../dtos/order.dto";
 import { AdminGuard } from "../inspection/admin.guard";
 import { AccessTokenGuard } from "../guards/access-token.guard";
+import { UserRateLimit, UserRateLimitGuard } from "../guards/user-rate-limit.guard";
 import type { UserProfile } from "../models/user.model";
 import { ApiErrors, schemaRef } from "../openapi/decorators";
 import { ZodValidationPipe } from "../pipes/zod-validation.pipe";
 import { OrdersService } from "../services/orders.service";
 import type { OrderAction } from "../orders/order-state";
 
+const WRITE = { bucket: "orders-write", limit: 30, windowMs: 60_000 };
 const order = (status: number) =>
     ApiResponse({ status, schema: schemaRef("OrderResponse") });
 
 @ApiTags("orders")
 @ApiBearerAuth("accessToken")
-@UseGuards(AccessTokenGuard)
+@UseGuards(AccessTokenGuard, UserRateLimitGuard)
 @Controller({ path: "orders", version: "1" })
 export class OrdersController {
     constructor(private readonly orders: OrdersService) {}
 
     @Post()
+    @UserRateLimit({ bucket: "orders-create", limit: 10, windowMs: 60_000 })
     @ApiOperation({
         operationId: "ordersCreate",
         summary:
@@ -100,6 +103,7 @@ export class OrdersController {
     }
 
     @Post(":id/confirm")
+    @UserRateLimit(WRITE)
     @HttpCode(200)
     @ApiOperation({ operationId: "ordersConfirm", summary: "Seller accepts a pending order" })
     @order(200)
@@ -110,6 +114,7 @@ export class OrdersController {
     }
 
     @Post(":id/handover")
+    @UserRateLimit(WRITE)
     @HttpCode(200)
     @ApiOperation({ operationId: "ordersHandover", summary: "Seller marks the item as handed over at the meetup" })
     @order(200)
@@ -120,6 +125,7 @@ export class OrdersController {
     }
 
     @Post(":id/receive")
+    @UserRateLimit(WRITE)
     @HttpCode(200)
     @ApiOperation({ operationId: "ordersReceive", summary: "Buyer confirms receipt and cash paid; completes the order" })
     @order(200)
@@ -130,6 +136,7 @@ export class OrdersController {
     }
 
     @Post(":id/cancel")
+    @UserRateLimit(WRITE)
     @HttpCode(200)
     @ApiOperation({ operationId: "ordersCancel", summary: "Buyer or seller cancels a pending or confirmed order" })
     @ApiBody({ schema: schemaRef("CancelOrderRequest"), required: false })
@@ -146,6 +153,7 @@ export class OrdersController {
     }
 
     @Post(":id/dispute")
+    @UserRateLimit(WRITE)
     @HttpCode(200)
     @ApiOperation({ operationId: "ordersDispute", summary: "Open a dispute on a confirmed or handed-over order; an administrator resolves it" })
     @ApiBody({ schema: schemaRef("DisputeOrderRequest") })

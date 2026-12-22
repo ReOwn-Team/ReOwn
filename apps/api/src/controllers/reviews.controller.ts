@@ -20,6 +20,7 @@ import {
 import { CurrentUser } from "../decorators/current-user.decorator";
 import { createReviewSchema, reviewsQuerySchema } from "../dtos/review.dto";
 import { AccessTokenGuard } from "../guards/access-token.guard";
+import { UserRateLimit, UserRateLimitGuard } from "../guards/user-rate-limit.guard";
 import type { UserProfile } from "../models/user.model";
 import { ApiErrors, schemaRef } from "../openapi/decorators";
 import { ZodValidationPipe } from "../pipes/zod-validation.pipe";
@@ -31,7 +32,8 @@ export class ReviewsController {
     constructor(private readonly reviews: ReviewsService) {}
 
     @Post("orders/:id/reviews")
-    @UseGuards(AccessTokenGuard)
+    @UseGuards(AccessTokenGuard, UserRateLimitGuard)
+    @UserRateLimit({ bucket: "reviews-write", limit: 10, windowMs: 60_000 })
     @ApiBearerAuth("accessToken")
     @ApiOperation({
         operationId: "reviewsCreate",

@@ -27,6 +27,7 @@ import {
     resolveReportSchema,
 } from "../dtos/moderation.dto";
 import { AccessTokenGuard } from "../guards/access-token.guard";
+import { UserRateLimit, UserRateLimitGuard } from "../guards/user-rate-limit.guard";
 import { AdminGuard } from "../inspection/admin.guard";
 import type { UserProfile } from "../models/user.model";
 import { ApiErrors } from "../openapi/decorators";
@@ -34,16 +35,18 @@ import { ZodValidationPipe } from "../pipes/zod-validation.pipe";
 import { ModerationService } from "../services/moderation.service";
 import { adminLimitSchema } from "./admin.controller";
 
+const WRITE = { bucket: "moderation-write", limit: 20, windowMs: 60_000 };
 const anyObject = { type: "object" as const, additionalProperties: true };
 
 @ApiTags("moderation")
 @ApiBearerAuth("accessToken")
-@UseGuards(AccessTokenGuard)
+@UseGuards(AccessTokenGuard, UserRateLimitGuard)
 @Controller({ version: "1" })
 export class ModerationController {
     constructor(private readonly moderation: ModerationService) {}
 
     @Post("reports")
+    @UserRateLimit(WRITE)
     @Header("Cache-Control", "no-store")
     @ApiOperation({
         operationId: "reportCreate",
@@ -70,6 +73,7 @@ export class ModerationController {
     }
 
     @Post("blocks/:userId")
+    @UserRateLimit(WRITE)
     @HttpCode(200)
     @Header("Cache-Control", "no-store")
     @ApiOperation({ operationId: "blockUser", summary: "Block a user (idempotent)" })
@@ -83,6 +87,7 @@ export class ModerationController {
     }
 
     @Delete("blocks/:userId")
+    @UserRateLimit(WRITE)
     @Header("Cache-Control", "no-store")
     @ApiOperation({ operationId: "unblockUser", summary: "Unblock a user (idempotent)" })
     @ApiResponse({ status: 200, schema: anyObject })

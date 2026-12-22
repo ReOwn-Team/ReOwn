@@ -1,0 +1,50 @@
+name: Security
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    schedule:
+        - cron: "17 3 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    npm-audit:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+        strategy:
+            fail-fast: false
+            matrix:
+                dir: [".", "apps/api", "apps/web"]
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version: "22"
+            # Fails on high/critical advisories in production dependencies.
+            - name: npm audit (${{ matrix.dir }})
+              working-directory: ${{ matrix.dir }}
+              run: npm audit --omit=dev --audit-level=high
+
+    secret-scan:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  fetch-depth: 0
+            # Open-source gitleaks CLI (no licence key needed); scans full history.
+            - name: Install gitleaks
+              run: |
+                  VERSION=8.21.2
+                  curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o gitleaks.tgz
+                  tar -xzf gitleaks.tgz gitleaks
+            - name: Scan for secrets
+              run: ./gitleaks detect --source . --redact --verbose --exit-code 1

@@ -328,6 +328,13 @@ const routes = [
         "usersChangePassword",
         [204, 400, 401, 422, 429, 500, 503],
     ],
+    ["get", "/api/v1/users/me/export", "usersExportData", [200, 401, 429, 500]],
+    [
+        "delete",
+        "/api/v1/users/me",
+        "usersDeleteAccount",
+        [204, 400, 401, 409, 422, 429, 500],
+    ],
 ] as const;
 const methods = [
     "get",
