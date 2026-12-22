@@ -1,47 +1,77 @@
-# Context: tích hợp Phase 0 đến Phase 3 (2026-12-22)
+# Context: tích hợp Phase 0 đến Phase 3 và giao diện mới (2026-12-22)
 
-Nhánh tích hợp hiện tại: `integrate/phase2b` (worktree `.claude/worktrees/integrate-phase2b`), tách từ `integrate/phase0`. **Chưa push, chưa mở PR vào `main`.** `main` vẫn ở PR #40.
+Nhánh tích hợp: `integrate/phase2b` (worktree `.claude/worktrees/integrate-phase2b`), tách từ `integrate/phase0`. **Đã push và mở PR #47 vào `main`, chưa merge.** `main` vẫn ở PR #40. Quy tắc: không tự merge hay push thẳng vào `main`; chủ dự án tự quyết merge.
 
 ## Cấu trúc nhánh
 
 | Nhánh | Nội dung | Trạng thái |
 | --- | --- | --- |
-| `integrate/phase0` | Hợp nhất MVP, module A-G (tin công khai, yêu thích, đơn hàng tiền mặt, kiểm duyệt, chat, quên/đổi mật khẩu), huy hiệu chat chưa đọc | Đã gộp vào `phase2b` |
+| `integrate/phase0` | Hợp nhất MVP, module A-G (tin công khai, yêu thích, đơn hàng tiền mặt, kiểm duyệt, chat, quên/đổi mật khẩu), huy hiệu chat chưa đọc | Đã gộp |
 | `feat/mod-h-notifications` | Trung tâm thông báo: API, chuông ở header, trang `/notifications` | Đã gộp |
 | `feat/mod-i-listing-mgmt` | Đẩy tin, gia hạn, đã bán, sửa giá (có lịch sử giá), đếm lượt xem, tin tương tự, tìm kiếm đã lưu | Đã gộp |
-| `feat/mod-j-cleanup-seo` | Bỏ dữ liệu demo, `DemoNote` thành `InfoNote`, `sitemap.xml`, `robots.txt`, metadata, JSON-LD, banner offline | Đã gộp |
-| `feat/mod-k-hardening` | Rate limit cho các route ghi, security headers API, tắt `/docs` ở production, xuất và xóa dữ liệu cá nhân (API), `security.yml` | Đã gộp |
+| `feat/mod-j-cleanup-seo` | Bỏ dữ liệu demo, `InfoNote`, `sitemap.xml`, `robots.txt`, metadata, banner offline | Đã gộp |
+| `feat/mod-k-hardening` | Rate limit, security headers, tắt `/docs` ở production, xuất/xóa dữ liệu cá nhân (API), `security.yml` | Đã gộp |
+| `feat/ui-header` | Header desktop một tầng kính 64px, dropdown danh mục (`category-menu.tsx`), icon Đã lưu/Tin nhắn, "Đội Ngũ" và "Liên hệ" xuống footer | Đã gộp |
+| `feat/ui-home` | Trang chủ gọn: một hàng chip danh mục, ô ngân sách trong banner, lưới 4 cột, bỏ cột trái, thẻ lối tắt, carousel | Đã gộp |
+| `feat/ui-browse` | Thanh chip lọc nhanh, nút "Bộ lọc · N" mở ngăn kéo `<dialog>` (`filter-drawer.tsx`), chip đang lọc có ✕, sắp xếp bằng select, lưới 4 cột | Đã gộp |
+| `feat/ui-mobile` | Dock kính nổi 5 ô có nút "+ Đăng bán" giữa, ô tìm kiếm lên đầu, bỏ header cam | Đã gộp |
+
+Hệ thống UI chung nằm ở `apps/web/src/app/ui-system.css` (token hover/selected/glass/motion, sửa lỗi nút trùng màu chữ do token thiếu). Bản vẽ bố cục đã duyệt: https://claude.ai/artifact/JS8mcX1x3TezMCJQBLxQer.
 
 ## Quyết định của chủ dự án (2026-12-21)
 
-- Thanh toán tạm thời chỉ tiền mặt (gặp trực tiếp). VNPay, MoMo, ZaloPay, chuyển khoản hiện "đang phát triển" khi bấm. Trả góp ghi "đang phát triển", ẩn khỏi luồng thật, giữ bảng trong schema.
-- **Chưa quyết, không tự chọn:** nhà cung cấp SMS, email, Google, Zalo; hạ tầng R2, domain, host; vận chuyển; phí nền tảng. Vì vậy chưa có đăng nhập Google/Zalo, email giao dịch, OTP SMS.
+- Thanh toán tạm thời chỉ tiền mặt (gặp trực tiếp). VNPay, MoMo, ZaloPay, chuyển khoản hiện "đang phát triển". Trả góp ghi "đang phát triển", ẩn khỏi luồng thật, giữ bảng trong schema.
+- **Chưa quyết, không tự chọn:** nhà cung cấp SMS, email, Google, Zalo; hạ tầng R2, domain, host; vận chuyển; phí nền tảng.
 
-## Kết quả kiểm tra bản gộp
+## Kết quả kiểm tra bản gộp (có giao diện mới)
 
 - API: `tsc` sạch, jest 52 suite, 814 test pass.
-- Web: typecheck, lint, `next build` sạch; Playwright 241 pass, 21 skipped, 0 fail.
-- **Chưa chạy** hai migration mới trên PostgreSQL thật (`20261222120000_notifications_list_index`, `20261222130000_listing_management`); SQL viết tay, mới test bằng mock.
+- Web: typecheck, lint, `next build` sạch; Playwright 248 pass, 24 skipped, 0 fail.
+- Migration: SQL viết tay của hai migration mới khớp đúng SQL do `prisma migrate diff` sinh từ schema. CI của PR #47 (job "PostgreSQL migrations and session concurrency") đã chạy chúng trên PostgreSQL thật và đạt.
+- Máy local không có Docker/PostgreSQL; chưa tự chạy `migrate deploy` ở local.
+
+## Test e2e đã đổi vì bố cục đổi
+
+- Desktop không còn sidebar lọc luôn hiện: phải bấm "Bộ lọc" mở ngăn kéo (`flows`, `experience-controls`, `listing-management`).
+- Link danh mục nằm trong dropdown "Danh mục" (`navbar-redesign`).
+- Mobile không còn nút/hộp thoại "Mở tìm kiếm": gõ vào ô tìm kiếm đầu trang; `.mobile-tab` từ 3 thành 5.
+- Trang chủ không còn carousel mới đăng, `.home-categories`, `.home-shortcuts`.
 
 ## Cách chạy test trong worktree
 
 - `npm test` của API báo "No tests found" trong worktree; chạy `npx jest --runInBand --testMatch "**/tests/**/*.spec.ts"`.
-- Cần `DATABASE_URL=postgresql://x:x@localhost:5432/x npx prisma generate` trước (client sinh ra bị gitignore). Dùng `npm ci`, không dùng junction `node_modules` (làm hỏng jest và build turbopack).
-- Playwright cần `NEXT_PUBLIC_HCAPTCHA_SITEKEY=10000000-ffff-ffff-ffff-000000000001` lúc build. Nếu cổng 3999 bị chiếm, đặt `E2E_API_PORT` và `PLAYWRIGHT_BASE_URL`.
+- Cần `DATABASE_URL=postgresql://x:x@localhost:5432/x npx prisma generate` trước. Dùng `npm ci`, không dùng junction `node_modules`.
+- Playwright cần `NEXT_PUBLIC_HCAPTCHA_SITEKEY=10000000-ffff-ffff-ffff-000000000001` lúc build và phải build lại trước mỗi lần chạy (server là bản build). Đặt `E2E_API_PORT` và `PLAYWRIGHT_BASE_URL` trên cổng trống.
 - Tên truy cập của liên kết "Tin nhắn" có khoảng trắng trước dấu phẩy khi có huy hiệu; e2e dùng regex `\s*,`.
+- Token `gh` đã được cấp thêm scope `workflow` (2026-12-22), nên đã push được file workflow.
 
-## Việc còn lại
+## Việc còn dang dở
 
-- Chạy migration trên Postgres thật, rồi push `integrate/phase2b` và mở PR vào `main` (cần chủ dự án đồng ý).
-- Web: BFF và màn hình cài đặt cho `GET/DELETE /api/v1/users/me` (xuất, xóa dữ liệu). Xóa tài khoản chưa dọn KYC (theo retention riêng) và ảnh chat trong storage.
+**Ngay lúc này (PR #47):**
+- Job `npm-audit (apps/api)` và `secret-scan` của `security.yml` đang **fail**; chưa đọc log để biết do lỗ hổng thật hay do cấu hình (ghim phiên bản gitleaks, thêm `.gitleaks.toml`). Job `test` còn đang chạy lúc ghi.
+- Chủ dự án xem diff (74 commit) và tự quyết merge.
+- Xem trước giao diện: chưa có bản demo; đề xuất chụp 4 màn hình trên bản gộp, hoặc `npm run dev` ở `apps/web` (cổng 3001, cần API/dữ liệu), hoặc Vercel preview nếu repo nối Vercel (chưa rõ).
+- Ảnh chụp mobile 320px của agent mobile chưa xem lại sau khi chỉnh cỡ chữ 10px; ảnh dark/light trang chủ chỉ xem một phần.
+
+**Giao diện, tồn đọng nhỏ:**
+- Dọn selector cũ không còn dùng trong `globals.css`/`ui-system.css` (`.home-categories`, `.home-shortcut`, `.home-hero`, rule header desktop cũ).
+- Header mobile sticky cao khoảng 104px (hai hàng); có thể cho ô tìm kiếm cuộn đi.
+- Badge chưa đọc hiện cả ở hamburger và ô Tin nhắn của dock (trùng lặp); nút tài khoản desktop chỉ còn avatar.
+- Ngăn kéo lọc dùng `<dialog>` tự viết; thống nhất với `components/ui/dialog.tsx` cần thêm `placement="bottom"`.
+- Form ngân sách trang chủ không còn ô chọn nhu cầu nên tìm theo ngân sách không kèm danh mục; "Dưới 500k" vẫn là carousel ngang.
+- Chưa chạy detector `impeccable detect` trên CSS đã đổi.
+
+**Tính năng/hạ tầng (từ trước):**
+- Web: BFF và màn hình cài đặt cho `GET/DELETE /api/v1/users/me` (xuất, xóa dữ liệu). Xóa tài khoản chưa dọn KYC và ảnh chat trong storage.
 - Gọi `SavedSearchesService.matchNewListing` khi tin được duyệt để tạo thông báo tin mới; chưa có nơi nào gọi.
-- Chính sách hết hạn tin và job ẩn tin hết hạn (cần quyết định sản phẩm); hiện `expiresAt` chỉ được đặt khi gia hạn.
-- Thiếu unit test cho việc sự kiện đơn hàng, đánh giá, kiểm duyệt, giảm giá gọi `NotificationsService`. Chưa có cài đặt tắt tiếng thông báo.
-- `security.yml` (npm audit, gitleaks) chưa được đẩy vì token `gh` thiếu scope `workflow`; cần ghim phiên bản gitleaks và thêm `.gitleaks.toml` nếu lần chạy đầu báo nhầm fixture.
-- Rate limit vẫn là bộ nhớ trong từng tiến trình; cần Redis khi chạy nhiều instance.
-- Tên `MockProvider`/`useMock` và IndexedDB `reown-demo-v2` còn trong web (`auth.spec.ts` kiểm tra tên DB); đổi tên là một refactor riêng.
-- Lượt xem từ chính trình duyệt của người bán vẫn được tính (endpoint công khai không xác thực).
-- Chưa làm: Phase 3 còn lại (mã hóa dữ liệu KYC khi lưu, captcha khi bất thường, backup DB có kiểm thử khôi phục), Phase 4 (next/image và CDN, Core Web Vitals, Sentry, analytics), E2E đặt đơn đến đánh giá trên môi trường staging, kiểm thử tải.
+- Chính sách hết hạn tin và job ẩn tin hết hạn (cần quyết định sản phẩm).
+- Thiếu unit test cho việc sự kiện đơn hàng, đánh giá, kiểm duyệt, giảm giá gọi `NotificationsService`; chưa có cài đặt tắt tiếng thông báo.
+- Rate limit còn là bộ nhớ trong từng tiến trình; cần Redis khi chạy nhiều instance.
+- `MockProvider`/`useMock` và IndexedDB `reown-demo-v2` còn trong web (`auth.spec.ts` kiểm tra tên DB); đổi tên là refactor riêng.
+- Lượt xem từ chính trình duyệt của người bán vẫn được tính.
+- Phase 3 còn lại: mã hóa KYC khi lưu, captcha khi bất thường, backup DB có kiểm thử khôi phục. Phase 4: next/image và CDN, Core Web Vitals, Sentry, analytics, kiểm thử tải, E2E staging.
+- Bị chặn chờ chủ dự án chọn nhà cung cấp: đăng nhập Google/Zalo, email giao dịch, OTP SMS.
+- Dọn tạm: `E:\tmp_e2e.log` (lệnh xóa bị chặn, cần xóa tay).
 
 ---
 
