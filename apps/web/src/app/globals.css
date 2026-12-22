@@ -1111,7 +1111,7 @@ input[type="checkbox"] {
 .summary-row.total dt {
     color: var(--foreground);
 }
-.demo-note {
+.info-note {
     padding: 12px 16px;
     border-radius: 12px;
     background: var(--background);
@@ -2447,4 +2447,14 @@ main ul:not([class]) {
     .unread-badge {
         border: 1px solid CanvasText;
     }
+}
+.offline-banner {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    padding: 8px 16px;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 13px;
+    text-align: center;
 }

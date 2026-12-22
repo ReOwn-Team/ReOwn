@@ -523,12 +523,6 @@
 .product-seller-stats-wide {
   grid-column: 1 / -1;
 }
-.product-seller-demo {
-  margin: -7px 0 13px;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.5;
-}
 .product-seller-details summary {
   display: flex;
   align-items: center;

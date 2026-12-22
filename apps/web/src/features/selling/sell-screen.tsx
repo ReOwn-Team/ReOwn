@@ -284,7 +284,7 @@ function SellForm({ editingId }: { editingId: string | null }) {
         price: priceValue || 0,
         condition: draft.condition,
         image: draft.images[0] ?? "/figma/laptop.png",
-        seller: store.user?.name ?? "Nguyễn An",
+        seller: store.user?.name ?? "Bạn",
         rating: "Chưa có đánh giá",
         posted: "vừa xong",
         description: draft.description,
