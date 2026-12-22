@@ -14,6 +14,7 @@ import "./globals.css";
 import "@/features/auth/auth.css";
 import "@/features/account/account.css";
 import "@/features/purchase/purchase.css";
+import "./ui-system.css";
 
 export const viewport: Viewport = {
     themeColor: [
