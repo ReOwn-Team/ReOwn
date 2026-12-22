@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Home, MessageCircle, Package, ShoppingBag, UserRound, Plus } from "lucide-react";
+import { Bell, Home, MessageCircle, Package, ShoppingBag, UserRound, Plus } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/primitives/button";
 import { FigmaIcon, type FigmaIconName } from "@/components/icons/figma-icon";
 import { useAuth } from "@/lib/auth/provider";
 import { useMock } from "@/mocks/store";
 import { unreadDescription, unreadLabel } from "@/lib/chat/unread";
+import {
+  notificationDescription,
+  notificationLabel,
+  useUnreadNotificationCount,
+} from "@/lib/notifications/unread";
 import "./mobile-menu.css";
 
 export function MobileMenu({
@@ -27,6 +32,7 @@ export function MobileMenu({
   const router = useRouter();
   const auth = useAuth();
   const { user, setAuthOpen, requireAuth } = useMock();
+  const notifications = useUnreadNotificationCount(Boolean(user));
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 768px)");
     const closeOnDesktop = () => {
@@ -71,11 +77,20 @@ export function MobileMenu({
             { href: "/orders", label: "Đơn mua", Icon: ShoppingBag },
             { href: "/messages", label: "Tin nhắn", Icon: MessageCircle },
             { href: "/listings", label: "Tin đăng của tôi", Icon: Package },
+            ...(user
+              ? [{ href: "/notifications", label: "Thông báo", Icon: Bell }]
+              : []),
           ].map(({ href, label, Icon }) => (
             <li key={href}>
               <Link href={href} onClick={onClose}>
                 <Icon aria-hidden="true" />
                 {label}
+                {href === "/notifications" && notifications > 0 && (
+                  <span className="unread-badge">
+                    <span aria-hidden="true">{notificationLabel(notifications)}</span>
+                    <span className="sr-only">{`, ${notificationDescription(notifications)}`}</span>
+                  </span>
+                )}
                 {href === "/messages" && unread > 0 && (
                   <span className="unread-badge">
                     <span aria-hidden="true">{unreadLabel(unread)}</span>

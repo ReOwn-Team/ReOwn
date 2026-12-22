@@ -9,10 +9,11 @@ import { ReviewsController } from "../controllers/reviews.controller";
 import { PrismaModule } from "../prisma/prisma.module";
 import { OrdersService } from "../services/orders.service";
 import { ReviewsService } from "../services/reviews.service";
+import { NotificationsModule } from "../notifications/notifications.module";
 import { UsersModule } from "./users.module";
 
 @Module({
-    imports: [PrismaModule, UsersModule, ModerationModule],
+    imports: [PrismaModule, UsersModule, ModerationModule, NotificationsModule],
     controllers: [
         OrdersController,
         AdminOrderDisputesController,

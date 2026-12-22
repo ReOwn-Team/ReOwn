@@ -5,6 +5,7 @@ import {
     HttpStatus,
     Injectable,
     NotFoundException,
+    Optional,
 } from "@nestjs/common";
 import type {
     CreateReportInput,
@@ -12,6 +13,7 @@ import type {
 } from "../dtos/moderation.dto";
 import { detectScamSignals } from "../moderation/scam-detector";
 import { PrismaService } from "../prisma/prisma.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { KeywordFilterService } from "./keyword-filter.service";
 
 export const REPORT_HOURLY_LIMIT = 5;
@@ -51,6 +53,7 @@ export class ModerationService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly keywords: KeywordFilterService,
+        @Optional() private readonly notifications?: NotificationsService,
     ) {}
 
     // ---- reports (any authenticated user) ----
@@ -333,10 +336,15 @@ export class ModerationService {
     }
 
     async resolve(actorId: string, id: string, input: ResolveReportInput) {
-        return this.prisma.$transaction(async (tx) => {
+        const { result, notices } = await this.prisma.$transaction(async (tx) => {
             const kind = await tx.report.findUnique({
                 where: { id },
-                select: { reasonCode: true, orderId: true },
+                select: {
+                    reasonCode: true,
+                    orderId: true,
+                    reporterId: true,
+                    product: { select: { sellerId: true, title: true } },
+                },
             });
             if (kind?.reasonCode === "order_dispute" && kind.orderId)
                 throw new ConflictException(
@@ -378,8 +386,35 @@ export class ModerationService {
                     metadata: { decision: input.decision, productHidden },
                 },
             });
-            return { id, status: input.decision, productHidden };
+            const notices: Array<{ userId: string; title: string; body: string }> = [
+                {
+                    userId: kind!.reporterId,
+                    title: "Báo cáo của bạn đã được xử lý",
+                    body:
+                        input.decision === "resolved"
+                            ? "Cảm ơn bạn. Chúng tôi đã xử lý báo cáo và áp dụng biện pháp phù hợp."
+                            : "Chúng tôi đã xem xét báo cáo và không thấy vi phạm cần xử lý.",
+                },
+            ];
+            if (productHidden && kind?.product)
+                notices.push({
+                    userId: kind.product.sellerId,
+                    title: "Tin đăng của bạn đã bị ẩn",
+                    body: `Tin "${kind.product.title}" bị ẩn sau khi kiểm duyệt báo cáo.`,
+                });
+            return {
+                result: { id, status: input.decision, productHidden },
+                notices,
+            };
         });
+        for (const notice of notices)
+            await this.notifications?.notify(notice.userId, "moderation", {
+                title: notice.title,
+                body: notice.body,
+                href: "/account",
+                reportId: id,
+            });
+        return result;
     }
 
     private async missingOrConflict(

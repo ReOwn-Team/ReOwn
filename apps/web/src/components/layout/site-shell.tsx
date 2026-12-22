@@ -35,6 +35,8 @@ import {
     useUnreadChatCount,
 } from "@/lib/chat/unread";
 
+import { NotificationBell } from "./notification-bell";
+
 export { MobileNav } from "./mobile-navigation";
 
 const navLinks: { href: string; label: string; icon: FigmaIconName }[] = [
@@ -161,6 +163,7 @@ export function Header() {
                     </button>
                 </form>
                 <div className="header-actions">
+                    {visibleUser && <NotificationBell />}
                     <ThemeToggle />
                     {checkingSession ? (
                         <button

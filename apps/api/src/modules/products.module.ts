@@ -9,6 +9,7 @@ import { ProductStorageService } from "../storage/product-storage.service";
 import { Module } from "@nestjs/common";
 import { PrismaModule } from "../prisma/prisma.module";
 import { PushModule } from "../push/push.module";
+import { NotificationsModule } from "../notifications/notifications.module";
 import { ModerationModule } from "./moderation.module";
 import { UsersModule } from "./users.module";
 import {
@@ -17,7 +18,7 @@ import {
 } from "../controllers/products.controller";
 import { ProductsService } from "../services/products.service";
 @Module({
-    imports: [PrismaModule, UsersModule, PushModule, ModerationModule],
+    imports: [PrismaModule, UsersModule, PushModule, ModerationModule, NotificationsModule],
     controllers: [
         ProductsController,
         ProductImagesController,

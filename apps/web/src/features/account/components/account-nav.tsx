@@ -5,7 +5,7 @@ import {
     HighlightItem,
 } from "@animate-ui/react/primitives/effects/highlight";
 import Link from "next/link";
-import { MessageCircle, Wallet } from "lucide-react";
+import { Bell, MessageCircle, Wallet } from "lucide-react";
 
 import { FigmaIcon, type FigmaIconName } from "@/components/icons/figma-icon";
 import { useAuth } from "@/lib/auth/provider";
@@ -27,6 +27,7 @@ export function AccountNav({
         { href: "/account", text: "Tài khoản", icon: "account" },
         { href: "/orders", text: "Đơn mua", icon: "orders" },
         { href: "/messages", text: "Tin nhắn", icon: "messages" },
+        { href: "/notifications", text: "Thông báo", icon: "notifications" },
         { href: "/account?tab=installments", text: "Trả sau", icon: "wallet" },
         { href: "/listings", text: "Tin đăng của tôi", icon: "listings" },
         { href: "/sales", text: "Đơn bán", icon: "sales" },
@@ -62,6 +63,13 @@ export function AccountNav({
                         >
                             {icon === "messages" ? (
                                 <MessageCircle
+                                    size={20}
+                                    strokeWidth={1.5}
+                                    color="var(--muted)"
+                                    aria-hidden="true"
+                                />
+                            ) : icon === "notifications" ? (
+                                <Bell
                                     size={20}
                                     strokeWidth={1.5}
                                     color="var(--muted)"
