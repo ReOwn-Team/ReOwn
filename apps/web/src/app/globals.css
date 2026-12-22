@@ -2448,3 +2448,22 @@ main ul:not([class]) {
         border: 1px solid CanvasText;
     }
 }
+.notification-bell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    color: inherit;
+    flex-shrink: 0;
+    transition: background-color 140ms ease;
+}
+.notification-bell:hover {
+    background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.notification-bell:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
