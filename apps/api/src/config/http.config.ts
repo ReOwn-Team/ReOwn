@@ -2,6 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import { VersioningType } from "@nestjs/common";
 import cookieParser from "cookie-parser";
 import { AuthCookieProvider } from "../providers/auth-cookie.provider";
+import { securityHeaders } from "./security-headers";
 import { parseTrustProxy } from "./trust-proxy";
 
 export function configureHttp(app: INestApplication): void {
@@ -10,6 +11,8 @@ export function configureHttp(app: INestApplication): void {
     app.getHttpAdapter()
         .getInstance()
         .set("trust proxy", parseTrustProxy(process.env.TRUST_PROXY));
+    app.getHttpAdapter().getInstance().disable("x-powered-by");
+    app.use(securityHeaders);
     app.use(cookieParser());
     app.enableCors({
         origin: cookies.clientOrigin,

@@ -1,5 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { docsEnabled } from "../config/security-headers";
 import { createContractSchemas } from "./schemas";
 
 export function createOpenApiDocument(app: INestApplication) {
@@ -24,6 +25,7 @@ export function createOpenApiDocument(app: INestApplication) {
 }
 
 export function setupOpenApi(app: INestApplication): void {
+    if (!docsEnabled()) return;
     SwaggerModule.setup("docs", app, () => createOpenApiDocument(app), {
         jsonDocumentUrl: "docs/openapi.json",
         yamlDocumentUrl: "docs/openapi.yaml",
