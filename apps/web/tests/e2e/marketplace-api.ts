@@ -103,6 +103,8 @@ export type MarketState = {
     reviews: Review[];
     blocks: Set<string>;
     reports: { targetType: string; targetId: string; reasonCode: string }[];
+    savedSearches: { id: string; name: string; filters: Record<string, unknown>; alertEnabled: boolean; lastAlertAt: null; createdAt: string }[];
+    bumped: Map<string, number>;
 };
 
 export function createMarketState(
@@ -119,6 +121,8 @@ export function createMarketState(
         reviews: [],
         blocks: new Set(),
         reports: [],
+        savedSearches: [],
+        bumped: new Map(),
     };
     for (const product of baselineProducts()) seedListing(state, product);
     return state;
@@ -381,6 +385,63 @@ function orderView(
 }
 
 /** Browser-facing BFF routes added by modules B, C and D. Returns false when not handled. */
+/** Mock of the seller listing-management and saved-search endpoints. */
+export async function handleListingManagement(
+    state: MarketState,
+    method: string,
+    path: string,
+    body: Record<string, unknown>,
+    user: UserProfile | undefined,
+    reply: Reply,
+): Promise<boolean> {
+    const mine = /^\/api\/products\/mine\/([^/]+)\/(stats|bump|renew|price)$/.exec(path);
+    if (mine) {
+        if (!user) return await reply(401), true;
+        const product = state.products.get(mine[1]);
+        if (!product || product.seller.id !== user.id)
+            return await reply(404), true;
+        const nextBump = (state.bumped.get(product.id) ?? 0) + 24 * 3600_000;
+        const canBump = nextBump <= Date.now();
+        if (mine[2] === "stats")
+            await reply(200, { id: product.id, viewCount: 12, favoriteCount: 3, expiresAt: null, nextBumpAt: state.bumped.has(product.id) ? new Date(nextBump).toISOString() : null, canBump, canRenew: true });
+        else if (mine[2] === "bump") {
+            if (!canBump) await reply(409, { nextBumpAt: new Date(nextBump).toISOString() });
+            else {
+                state.bumped.set(product.id, Date.now());
+                await reply(200, { id: product.id, bumpedAt: new Date().toISOString(), nextBumpAt: new Date(Date.now() + 24 * 3600_000).toISOString() });
+            }
+        } else if (mine[2] === "renew")
+            await reply(200, { id: product.id, expiresAt: new Date(Date.now() + 30 * 24 * 3600_000).toISOString() });
+        else if (typeof body.price === "number" && body.price !== product.price) {
+            const previousPrice = product.price;
+            product.price = body.price;
+            await reply(200, { id: product.id, price: product.price, previousPrice });
+        } else await reply(400);
+        return true;
+    }
+    const saved = /^\/api\/saved-searches(?:\/([^/]+))?$/.exec(path);
+    if (!saved) return false;
+    if (!user) return await reply(401), true;
+    const id = saved[1];
+    if (method === "GET" && !id) await reply(200, { items: state.savedSearches });
+    else if (method === "POST" && !id) {
+        const item = { id: crypto.randomUUID(), name: String(body.name), filters: body.filters as Record<string, unknown>, alertEnabled: Boolean(body.alertEnabled), lastAlertAt: null, createdAt: new Date().toISOString() };
+        state.savedSearches.unshift(item);
+        await reply(201, item);
+    } else if (method === "PATCH" && id) {
+        const item = state.savedSearches.find((x) => x.id === id);
+        if (!item) await reply(404);
+        else {
+            if (typeof body.alertEnabled === "boolean") item.alertEnabled = body.alertEnabled;
+            await reply(200, item);
+        }
+    } else if (method === "DELETE" && id) {
+        state.savedSearches = state.savedSearches.filter((x) => x.id !== id);
+        await reply(204);
+    } else await reply(404);
+    return true;
+}
+
 export async function handleMarketRoute(
     state: MarketState,
     method: string,

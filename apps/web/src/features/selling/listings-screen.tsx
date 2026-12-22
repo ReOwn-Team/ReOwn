@@ -9,6 +9,7 @@ import {
 
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import { Button } from "@/components/primitives/button";
+import { ListingManagePanel } from "./components/listing-manage-panel";
 import { ListingActions } from "./components/listing-actions";
 import { ListingDetailDialog } from "./components/listing-detail-dialog";
 import { LoadingScreen } from "@/components/ui/loading-screen";
@@ -287,6 +288,21 @@ function ListingsContent() {
                                 )}
                             </div>
                         </div>
+                        {listing.status === "Đang hiển thị" && (
+                            <ListingManagePanel
+                                listing={listing}
+                                onNotify={notify}
+                                onPriceChanged={(price) =>
+                                    setListings((current) =>
+                                        current.map((item) =>
+                                            item.id === listing.id
+                                                ? { ...item, price }
+                                                : item,
+                                        ),
+                                    )
+                                }
+                            />
+                        )}
                     </article>
                 ))}
                 {!requestError && !listings.some(matches) && (

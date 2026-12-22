@@ -11,6 +11,7 @@ import type { UserProfile } from "@reown/api-contract";
 import {
     activateMarket,
     createMarketState,
+    handleListingManagement,
     handleMarketRoute,
     publicPage,
     seedListing,
@@ -216,6 +217,17 @@ async function install(
                 request.method(),
                 path,
                 new URL(request.url()).searchParams,
+                body,
+                currentUser(),
+                reply,
+            )
+        )
+            return;
+        if (
+            await handleListingManagement(
+                market,
+                request.method(),
+                path,
                 body,
                 currentUser(),
                 reply,

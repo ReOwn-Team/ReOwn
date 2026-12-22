@@ -31,6 +31,20 @@ export async function fetchProductPage(
     }
 }
 
+/** Similar listings (same category, comparable price); empty when unavailable. */
+export async function fetchSimilar(id: string, limit = 4) {
+    try {
+        const response = await get(`/${id}/similar?limit=${limit}`, {
+            next: { revalidate: 60 },
+        });
+        if (!response.ok) return [];
+        const body = (await response.json()) as ProductPageData;
+        return body.items ?? [];
+    } catch {
+        return [];
+    }
+}
+
 export type SlugResult =
     | { kind: "found"; product: ProductDetailData }
     | { kind: "redirect"; slug: string }

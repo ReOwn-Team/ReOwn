@@ -18,6 +18,8 @@ import {
 import { getProduct, realProductId } from "@/lib/products/client";
 import { ProductGrid } from "@/features/products/components/product-card";
 import { InfiniteProductGrid } from "@/features/products/components/infinite-product-grid";
+import { SaveSearchButton } from "@/features/saved/components/save-search-button";
+import "@/features/saved/components/saved-searches.css";
 import { Dialog } from "@/components/ui/dialog";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { useMock } from "@/mocks/store";
@@ -205,6 +207,7 @@ export function BrowseScreen({
       <button type="button" className="browse-filter-button" onClick={clear}>
         Xóa bộ lọc
       </button>
+      <SaveSearchButton filters={filters} />
     </>
   );
 

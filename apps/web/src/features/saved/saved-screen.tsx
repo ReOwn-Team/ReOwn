@@ -9,6 +9,8 @@ import { ProductGrid } from "@/features/products/components/product-card";
 import { AuthGate } from "@/features/auth/components/auth-gate";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingScreen } from "@/components/ui/loading-screen";
+import { SavedSearchesPanel } from "./components/saved-searches-panel";
+import "./components/saved-searches.css";
 import { fetchFavorites } from "@/lib/favorites/client";
 
 export function SavedScreen() {
@@ -109,6 +111,7 @@ function SavedContent() {
           )}
         </div>
       </div>
+      <SavedSearchesPanel />
       {error && (
         <p className="error" role="alert">
           {error}{" "}

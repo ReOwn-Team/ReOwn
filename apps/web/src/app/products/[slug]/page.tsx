@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import {
     fetchProductBySlug,
     fetchProductPage,
+    fetchSimilar,
     fetchSlugForId,
 } from "@/lib/products/server";
 import { cardsToProducts, detailToProduct } from "@/lib/products/public";
@@ -61,14 +62,19 @@ export default async function ProductPage({ params }: { params: Params }) {
             </div>
         );
     const { product } = result;
-    const related = await fetchProductPage(
-        new URLSearchParams({
-            limit: "5",
-            sort: "new",
-            category: product.category,
-        }),
-        60,
-    );
+    const similar = await fetchSimilar(product.id, 4);
+    // Fall back to the newest in the category when nothing is price-comparable.
+    const related =
+        similar.length > 0
+            ? { items: similar }
+            : await fetchProductPage(
+                  new URLSearchParams({
+                      limit: "5",
+                      sort: "new",
+                      category: product.category,
+                  }),
+                  60,
+              );
     const view = detailToProduct(product);
     const jsonLd = {
         "@context": "https://schema.org",
