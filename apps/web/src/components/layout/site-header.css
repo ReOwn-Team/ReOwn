@@ -1,0 +1,369 @@
+/*
+ * Desktop header: one sticky 64px glass bar (>= 768px).
+ * Below 768px the existing mobile header rules in globals.css stay in charge;
+ * everything here is scoped to the desktop media query so mobile is untouched.
+ */
+
+.category-menu {
+    display: none;
+}
+
+@media (min-width: 768px) {
+    .site-header.site-header {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: var(--glass-bg-solid);
+        color: var(--foreground);
+        border-bottom: 1px solid var(--glass-line);
+        box-shadow: var(--glass-highlight), 0 1px 0 color-mix(in srgb, var(--foreground) 6%, transparent);
+    }
+    @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+        .site-header.site-header {
+            background: var(--glass-bg);
+            -webkit-backdrop-filter: var(--glass-filter);
+            backdrop-filter: var(--glass-filter);
+        }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+        .site-header.site-header {
+            background: var(--surface);
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+        }
+    }
+
+    .site-header.site-header .header-discovery.header-discovery--mobile {
+        display: none;
+    }
+
+    .site-header.site-header .header-top {
+        height: 64px;
+        min-height: 64px;
+        padding-block: 0;
+        gap: 12px;
+    }
+    .site-header.site-header .logo-tile {
+        width: 128px;
+        height: 44px;
+    }
+    .site-header.site-header .logo-tile img {
+        width: 128px;
+        height: auto;
+    }
+
+    /* Search with the category menu fused to its left edge. */
+    .site-header.site-header .header-find {
+        position: relative;
+        display: flex;
+        align-items: stretch;
+        flex: 1 1 360px;
+        min-width: 0;
+        max-width: 600px;
+        height: 44px;
+        border: 1px solid color-mix(in srgb, var(--foreground) 26%, transparent);
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--surface) 72%, transparent);
+    }
+    .site-header.site-header .header-find:focus-within {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+        border-color: transparent;
+    }
+    .site-header.site-header .header-find .header-search {
+        flex: 1 1 auto;
+        max-width: none;
+        height: auto;
+        margin: 0;
+        padding: 0 2px 0 12px;
+        border: 0;
+        border-radius: 0 12px 12px 0;
+        background: transparent;
+        box-shadow: none;
+        overflow: hidden;
+    }
+    .site-header.site-header .header-find .header-search:focus-within {
+        outline: none;
+    }
+    .site-header.site-header .header-find .header-search input {
+        font-size: 14px;
+    }
+    .site-header.site-header .header-find .header-search button {
+        width: 40px;
+        min-height: 40px;
+        align-self: center;
+        border-radius: 10px;
+    }
+    .site-header.site-header .header-find .header-search button:hover {
+        background: var(--state-hover);
+    }
+    .site-header.site-header .header-find .header-search .figma-icon {
+        filter: brightness(0);
+    }
+
+    .category-menu {
+        display: block;
+        position: relative;
+        flex: none;
+    }
+    .category-menu__trigger {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 100%;
+        padding: 0 12px 0 14px;
+        border: 0;
+        border-right: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
+        border-radius: 11px 0 0 11px;
+        background: transparent;
+        color: var(--foreground);
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .category-menu__trigger svg {
+        transition: transform var(--dur-fast) var(--ease-out);
+    }
+    .category-menu__trigger[aria-expanded="true"] {
+        background: var(--selected-bg);
+        color: var(--selected-fg);
+    }
+    .category-menu__trigger[aria-expanded="true"] svg {
+        transform: rotate(180deg);
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .category-menu__trigger:hover {
+            background: var(--state-hover);
+        }
+        .category-menu__trigger[aria-expanded="true"]:hover {
+            background: var(--selected-bg);
+        }
+    }
+    .category-menu__panel {
+        position: absolute;
+        top: calc(100% + 10px);
+        left: -1px;
+        z-index: 60;
+        width: 280px;
+        padding: 8px;
+        border: 1px solid var(--glass-line);
+        border-radius: 16px;
+        background: var(--glass-bg-solid);
+        box-shadow: var(--glass-highlight), var(--glass-shadow);
+        color: var(--foreground);
+    }
+    @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+        .category-menu__panel {
+            /* Denser than the bar: this panel carries text over page content. */
+            background: color-mix(in srgb, var(--surface) 90%, transparent);
+            -webkit-backdrop-filter: var(--glass-filter);
+            backdrop-filter: var(--glass-filter);
+        }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+        .category-menu__panel {
+            background: var(--surface);
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+        }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        .category-menu__panel {
+            animation: ui-pop var(--dur-base) var(--ease-out);
+            transform-origin: top left;
+        }
+    }
+    .category-menu__panel ul {
+        display: grid;
+        gap: 2px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .category-menu__panel a {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 10px;
+        color: var(--foreground);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .category-menu__panel a:hover,
+    .category-menu__panel a:focus-visible {
+        background: var(--state-hover);
+    }
+    .category-menu__panel a:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: -2px;
+    }
+    .category-menu__panel a[aria-current="page"] {
+        background: var(--selected-bg);
+        color: var(--selected-fg);
+    }
+    .category-menu__panel .figma-icon,
+    .category-menu__panel .header-category img {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        filter: brightness(0);
+    }
+
+    /* Action cluster */
+    .site-header.site-header .header-actions {
+        gap: 8px;
+        flex: none;
+    }
+    .site-header.site-header :is(.header-icon-button, .notification-bell, .theme-toggle) {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--surface) 62%, transparent);
+        color: var(--foreground);
+        flex: none;
+        transition:
+            background-color var(--dur-fast) ease,
+            border-color var(--dur-fast) ease,
+            color var(--dur-fast) ease,
+            transform var(--dur-fast) var(--ease-out);
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .site-header.site-header :is(.header-icon-button, .notification-bell, .theme-toggle):hover {
+            background-image: linear-gradient(var(--state-hover), var(--state-hover));
+            border-color: var(--control-border);
+        }
+    }
+    .site-header.site-header :is(.header-icon-button, .notification-bell, .theme-toggle):active {
+        background-image: linear-gradient(var(--state-press), var(--state-press));
+    }
+    .site-header.site-header :is(.header-icon-button, .notification-bell, .theme-toggle):focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+    }
+    .site-header.site-header .header-icon-button[aria-current="page"] {
+        background: var(--selected-bg);
+        border-color: var(--selected-line);
+        color: var(--selected-fg);
+    }
+    .site-header.site-header .header-actions .unread-badge--dot {
+        top: -5px;
+        right: -6px;
+        box-shadow: 0 0 0 2px var(--surface);
+    }
+    /* The messages icon owns the chat badge on desktop; the account button keeps
+       its accessible name (and a hidden badge) so assistive tech is unchanged. */
+    .site-header.site-header .header-account .unread-badge {
+        display: none;
+    }
+
+    /* Account: avatar for members, labelled button for guests. */
+    .site-header.site-header .header-account {
+        width: auto;
+        min-height: 40px;
+        gap: 8px;
+        padding: 0 4px;
+        border-radius: 999px;
+        color: var(--foreground);
+    }
+    .site-header.site-header .header-account .account-icon {
+        width: 40px;
+        height: 40px;
+        border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+        background: color-mix(in srgb, var(--surface) 62%, transparent);
+    }
+    .site-header.site-header .header-account .figma-icon {
+        filter: brightness(0);
+    }
+    .site-header.site-header .header-account--member {
+        padding: 0;
+    }
+    .site-header.site-header .header-account--member > span:last-child {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .site-header.site-header .header-account:hover:not(:disabled) .account-icon,
+    .site-header.site-header .header-account[data-state="open"] .account-icon {
+        background-image: linear-gradient(var(--state-hover), var(--state-hover));
+        border-color: var(--control-border);
+    }
+    .site-header.site-header .header-account:hover:not(:disabled),
+    .site-header.site-header .header-account[data-state="open"] {
+        background: transparent;
+    }
+    .site-header.site-header .header-account:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+    }
+
+    /* The one orange action */
+    .site-header.site-header .header-sell {
+        min-width: 0;
+        min-height: 40px;
+        padding-inline: 16px;
+        border-radius: 12px;
+        background: var(--header-brand);
+        color: var(--on-header-brand);
+        font-weight: 700;
+    }
+    .site-header.site-header .header-sell:hover {
+        background: color-mix(in srgb, var(--header-brand), black 8%);
+    }
+    .site-header.site-header .header-sell:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+    }
+}
+
+/* Icons are black assets on light glass, inverted on dark glass. */
+:root[data-theme="dark"] .site-header.site-header .header-find .header-search .figma-icon,
+:root[data-theme="dark"] .site-header.site-header .header-account .figma-icon,
+:root[data-theme="dark"] .category-menu__panel .figma-icon,
+:root[data-theme="dark"] .category-menu__panel .header-category img {
+    filter: brightness(0) invert(1);
+}
+
+/* Tight desktops: keep the bar on one line without horizontal overflow. */
+@media (min-width: 768px) and (max-width: 1023px) {
+    .site-header.site-header .header-top {
+        gap: 8px;
+    }
+    .site-header.site-header .logo-tile,
+    .site-header.site-header .logo-tile img {
+        width: 104px;
+    }
+    .site-header.site-header .header-actions {
+        gap: 6px;
+    }
+    .site-header.site-header .header-account:not(.header-account--member) > span:last-child {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .site-header.site-header .header-sell {
+        width: 40px;
+        padding: 0;
+    }
+    .site-header.site-header .header-sell-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
