@@ -8,6 +8,7 @@ import {
 import { cardsToProducts, detailToProduct } from "@/lib/products/public";
 import { ProductRoute, ProductScreen } from "@/features/products/product-screen";
 import { EmptyState } from "@/components/ui/empty-state";
+import { siteUrl } from "@/lib/seo/site-url";
 import "@/features/products/product.css";
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -29,8 +30,16 @@ export async function generateMetadata({
         title: product.title,
         description,
         alternates: { canonical: `/products/${product.slug}` },
+        twitter: {
+            card: image ? "summary_large_image" : "summary",
+            title: product.title,
+            description,
+            ...(image ? { images: [image] } : {}),
+        },
         openGraph: {
             type: "website",
+            siteName: "ReOwn",
+            locale: "vi_VN",
             title: product.title,
             description,
             url: `/products/${product.slug}`,
@@ -76,6 +85,8 @@ export default async function ProductPage({ params }: { params: Params }) {
         name: product.title,
         description: product.description.slice(0, 500),
         category: product.category,
+        url: `${siteUrl().origin}/products/${product.slug}`,
+        brand: { "@type": "Organization", name: "ReOwn" },
         ...(product.images.length
             ? { image: product.images.map((image) => image.url) }
             : {}),
@@ -83,6 +94,8 @@ export default async function ProductPage({ params }: { params: Params }) {
             "@type": "Offer",
             price: product.price,
             priceCurrency: "VND",
+            url: `${siteUrl().origin}/products/${product.slug}`,
+            seller: { "@type": "Person", name: product.seller.displayName },
             itemCondition:
                 product.condition === "Như mới"
                     ? "https://schema.org/UsedCondition"
