@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { UUID, badRequest, forwardJson, notFound } from "@/lib/auth/server/proxy-json";
 import { proxyWithSession } from "@/lib/auth/server/session";
-import { SessionFailure } from "@/lib/auth/server/store";
+import { readBodyLimited } from "@/lib/auth/server/read-body";
 
 type Context = { params: Promise<{ path?: string[] }> };
 const MAX_IMAGE_REQUEST = 6 * 1024 * 1024;
@@ -30,9 +30,7 @@ async function uploadImage(request: NextRequest, target: string) {
   let payload: Buffer | undefined;
   return proxyWithSession(request, async (session) => {
     if (payload === undefined) {
-      const bytes = Buffer.from(await request.arrayBuffer());
-      if (bytes.length > MAX_IMAGE_REQUEST) throw new SessionFailure(413);
-      payload = bytes;
+      payload = await readBodyLimited(request, MAX_IMAGE_REQUEST);
     }
     return fetch(`${base}/api/v1${target}`, {
       method: "POST",

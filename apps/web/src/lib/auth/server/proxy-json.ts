@@ -1,11 +1,12 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { proxyWithSession } from "@/lib/auth/server/session";
-import { SessionFailure } from "@/lib/auth/server/store";
+import { readBodyLimited } from "./read-body";
 
 export const UUID =
   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const MAX_BODY = 8 * 1024;
+// Room for the longest chat message in multi-byte text.
+const MAX_BODY = 32 * 1024;
 
 /**
  * Forwards one allow-listed JSON request to the API with the session's bearer
@@ -20,9 +21,10 @@ export async function forwardJson(
   let payload: string | undefined;
   return proxyWithSession(request, async (session) => {
     if (withBody && payload === undefined) {
-      const text = await request.text();
-      if (text.length > MAX_BODY) throw new SessionFailure(413);
-      payload = text;
+      const bytes = await readBodyLimited(request, MAX_BODY, {
+        optional: true,
+      });
+      payload = bytes.toString("utf8");
     }
     return fetch(`${base}/api/v1${target}`, {
       method: request.method,

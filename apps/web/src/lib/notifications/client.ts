@@ -24,8 +24,18 @@ export const notificationError = (error: unknown) =>
     : "Chưa thể xử lý yêu cầu. Vui lòng thử lại.";
 
 /** Only same-site paths are ever followed from a notification. */
-export const safeHref = (href: unknown) =>
-  typeof href === "string" && /^\/(?!\/)/.test(href) ? href : null;
+export const safeHref = (href: unknown) => {
+  if (typeof href !== "string" || !href.startsWith("/")) return null;
+  // Resolve the way the browser will, then keep only the path.
+  const base = "https://same-origin.invalid";
+  try {
+    const url = new URL(href, base);
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    return url.origin === base && !path.startsWith("//") ? path : null;
+  } catch {
+    return null;
+  }
+};
 
 const base = "/api/notifications";
 

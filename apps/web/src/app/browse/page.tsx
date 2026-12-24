@@ -33,7 +33,14 @@ export default async function BrowsePage({
     const raw = await searchParams;
     const filters = parseBrowseFilters(raw);
     const params = toApiParams(filters);
-    const first = await fetchProductPage(new URLSearchParams(params));
+    // The unfiltered list is shared by everyone and stays cached.
+    const filtered =
+        params.toString() !== toApiParams(parseBrowseFilters({})).toString();
+    const first = await fetchProductPage(
+        new URLSearchParams(params),
+        30,
+        filtered,
+    );
     return (
         <BrowseScreen
             filters={filters}

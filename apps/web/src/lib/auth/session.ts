@@ -4,6 +4,7 @@ import type {
   UserProfile,
 } from "@reown/api-contract";
 import { apiClient } from "../api/client";
+import { clearDrafts } from "../products/drafts";
 import { AuthError, authError } from "./errors";
 import { validProfile, validOtpChallenge } from "./profile";
 
@@ -192,6 +193,11 @@ export const authSession = {
   async logout() {
     const response = await request("/api/auth/logout", "POST");
     if (response.status !== 204) await read(response, "logout");
+    await this.signedOut();
+  },
+  /** For a sign-out the user asked for; an expired session keeps drafts. */
+  async signedOut() {
+    await clearDrafts();
     version++;
     accept(null);
     changed();

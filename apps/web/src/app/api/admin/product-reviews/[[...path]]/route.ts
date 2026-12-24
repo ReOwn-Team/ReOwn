@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { proxyWithSession } from "@/lib/auth/server/session";
-import { SessionFailure } from "@/lib/auth/server/store";
+import { readBodyLimited } from "@/lib/auth/server/read-body";
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 type Context = { params: Promise<{ path?: string[] }> };
@@ -38,21 +38,7 @@ async function route(request: NextRequest, context: Context) {
     let imageMime = "application/octet-stream";
     const result = await proxyWithSession(request, async (session) => {
         if (request.method === "POST" && payload === undefined) {
-            const reader = request.body?.getReader();
-            if (!reader) throw new SessionFailure(400);
-            const chunks: Uint8Array[] = [];
-            let length = 0;
-            for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                length += value.length;
-                if (length > 16384) {
-                    await reader.cancel();
-                    throw new SessionFailure(413);
-                }
-                chunks.push(value);
-            }
-            payload = Buffer.concat(chunks);
+            payload = await readBodyLimited(request, 16384);
         }
         const response = await fetch(url, {
             method: request.method,

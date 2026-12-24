@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { AuthResponse } from "@reown/api-contract";
 import { validProfile, validOtpChallenge } from "../profile";
 import { clientIdentityHeaders } from "./client-identity";
+import { readBodyLimited } from "./read-body";
 import {
     createSession,
     newId,
@@ -59,22 +60,9 @@ export function checkMutation(request: NextRequest) {
         throw new SessionFailure(403);
 }
 async function requestBody(request: NextRequest) {
-    const reader = request.body?.getReader();
-    if (!reader) throw new SessionFailure(400);
-    let length = 0;
-    const chunks: Uint8Array[] = [];
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        length += value.byteLength;
-        if (length > 16384) {
-            await reader.cancel();
-            throw new SessionFailure(413);
-        }
-        chunks.push(value);
-    }
+    const bytes = await readBodyLimited(request, 16384);
     try {
-        return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+        return JSON.parse(bytes.toString("utf8")) as unknown;
     } catch {
         throw new SessionFailure(400);
     }
@@ -187,6 +175,16 @@ const KYC_ISSUES = [
     "FACE_MISMATCH",
     "DUPLICATE_PHOTOS",
 ];
+const ACTION_ERRORS = [
+    "HCAPTCHA_INVALID",
+    "HCAPTCHA_UNAVAILABLE",
+    "CURRENT_PASSWORD_INVALID",
+    "LISTING_LOCKED",
+    "PRICE_CHANGED",
+    "TOO_MANY_PENDING_ORDERS",
+    "PRODUCT_RESERVED",
+    "OPEN_ORDERS",
+];
 async function sanitizedError(response: Response) {
     // Only forward validation field names, never arbitrary upstream data/tokens.
     const body = await response.json().catch(() => null);
@@ -229,10 +227,13 @@ async function sanitizedError(response: Response) {
                           : [],
                   }
                 : {}),
-            ...(["HCAPTCHA_INVALID", "HCAPTCHA_UNAVAILABLE", "CURRENT_PASSWORD_INVALID"].includes(
-                body?.error,
-            )
+            ...(ACTION_ERRORS.includes(body?.error)
                 ? { error: body.error }
+                : {}),
+            ...(body?.error === "PRICE_CHANGED" &&
+            Number.isSafeInteger(body.currentPrice) &&
+            body.currentPrice >= 0
+                ? { currentPrice: body.currentPrice }
                 : {}),
             // KYC: forward only known codes so no upstream text or data can leak.
             ...(KYC_ERRORS.includes(body?.error)
@@ -484,6 +485,22 @@ function failure(error: unknown) {
     const status = error instanceof SessionFailure ? error.status : 503;
     const response = json({}, status);
     return status === 401 ? clearCookie(response) : response;
+}
+
+/** Drops the web session after the API has closed the account. */
+export async function endSession(request: NextRequest) {
+    const id = request.cookies.get(cookieName())?.value;
+    try {
+        if (validId(id)) await withSession(id, () => removeSession(id));
+    } catch {
+        // The API has already revoked the grant; the record cannot be reused.
+    }
+    return clearCookie(
+        new NextResponse(null, {
+            status: 204,
+            headers: { "Cache-Control": "no-store" },
+        }),
+    );
 }
 
 // Resolve/rotate credentials under the distributed lock, then release it before

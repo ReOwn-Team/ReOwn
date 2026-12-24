@@ -1,5 +1,7 @@
 import "server-only";
 import { cache } from "react";
+import { headers } from "next/headers";
+import { clientIdentityHeaders } from "../auth/server/client-identity";
 import {
     type ProductDetailData,
     type ProductPageData,
@@ -16,15 +18,25 @@ async function get(path: string, init: RequestInit & { next?: unknown } = {}) {
     } as RequestInit);
 }
 
+// Lets the API count uncached server reads per visitor. Cached reads must not
+// carry it: the signature changes every second and would defeat the cache.
+const visitorHeaders = async () =>
+    clientIdentityHeaders({ headers: await headers() });
+
 /** First page (or any page) of the public catalogue; null when the API is down. */
 export async function fetchProductPage(
     params: URLSearchParams,
     revalidate = 30,
+    perVisitor = false,
 ): Promise<ProductPageData | null> {
+    const signed = perVisitor ? await visitorHeaders() : {};
     try {
-        const response = await get(`?${params}`, {
-            next: { revalidate },
-        });
+        const response = await get(
+            `?${params}`,
+            Object.keys(signed).length
+                ? { cache: "no-store", headers: signed }
+                : { next: { revalidate } },
+        );
         return response.ok ? ((await response.json()) as ProductPageData) : null;
     } catch {
         return null;
@@ -54,8 +66,11 @@ export type SlugResult =
 /** Deduplicated per request so generateMetadata and the page count one view. */
 export const fetchProductBySlug = cache(
     async (slug: string): Promise<SlugResult> => {
+        // Outside the try: Next signals dynamic rendering by throwing.
+        const signed = await visitorHeaders();
         try {
             const response = await get(`/slug/${encodeURIComponent(slug)}`, {
+                headers: signed,
                 cache: "no-store",
                 redirect: "manual",
             });

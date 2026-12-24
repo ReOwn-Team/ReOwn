@@ -1,11 +1,24 @@
 import type { ListingDraft } from "@/mocks/data";
 export type SavedDraft = ListingDraft & { requestId?: string };
+const DB = "reown-listing-drafts";
 async function open() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("reown-listing-drafts", 1);
+    const request = indexedDB.open(DB, 1);
     request.onupgradeneeded = () => request.result.createObjectStore("drafts");
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+  });
+}
+/** Removes every saved draft from this browser. Never rejects. */
+export function clearDrafts() {
+  return new Promise<void>((resolve) => {
+    try {
+      const request = indexedDB.deleteDatabase(DB);
+      // When blocked, the deletion still runs once other tabs close theirs.
+      request.onsuccess = request.onerror = request.onblocked = () => resolve();
+    } catch {
+      resolve();
+    }
   });
 }
 export async function readDraft(key: string): Promise<SavedDraft | undefined> {
