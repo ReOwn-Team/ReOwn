@@ -16,7 +16,7 @@ concurrency:
 jobs:
     test:
         runs-on: ubuntu-24.04
-        timeout-minutes: 20
+        timeout-minutes: 35
         env:
             NEXT_TELEMETRY_DISABLED: "1"
         steps:
@@ -50,7 +50,20 @@ jobs:
                   NEXT_PUBLIC_HCAPTCHA_SITEKEY: 10000000-ffff-ffff-ffff-000000000001
             - name: Cài Chromium cho Playwright
               working-directory: apps/web
-              run: npx playwright install --with-deps chromium
+              run: npx playwright install chromium
+            # Hosted runners usually ship the required libraries already; apt can
+            # be very slow, so it only runs when the browser does not start.
+            - name: Kiểm tra Chromium mở được
+              id: chromium
+              working-directory: apps/web
+              continue-on-error: true
+              timeout-minutes: 2
+              run: node -e "require('@playwright/test').chromium.launch().then((browser) => browser.close())"
+            - name: Cài thư viện hệ thống cho Chromium
+              if: steps.chromium.outcome == 'failure'
+              working-directory: apps/web
+              timeout-minutes: 5
+              run: npx playwright install-deps chromium
             - name: Smoke test trình duyệt
               working-directory: apps/web
               run: npm run e2e

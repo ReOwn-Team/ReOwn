@@ -78,5 +78,13 @@
         "prisma": "^7.10.1",
         "ts-jest": "^29.4.0",
         "typescript": "^5.9.0"
+    },
+    "overrides": {
+        "@prisma/config": {
+            "effect": "3.22.6"
+        },
+        "prisma": {
+            "mysql2": "3.27.0"
+        }
     }
 }

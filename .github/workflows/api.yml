@@ -83,3 +83,33 @@ jobs:
       - name: Test migrations, rotation, replay and concurrent logout
         # The runner creates and cleans up its own temporary SCRAM-protected cluster.
         run: npm run test:db
+      - name: Test database backup and restore
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          export PGPASSWORD="$(openssl rand -hex 24)"
+          printf '%s\n' "$PGPASSWORD" > "$work/password"
+          initdb -D "$work/data" --username=ci --auth=scram-sha-256 --pwfile="$work/password" --encoding=UTF8 --no-locale
+          pg_ctl -D "$work/data" -l "$work/server.log" -w start \
+            -o "-p 54329 -c listen_addresses=127.0.0.1 -c unix_socket_directories=''"
+          trap 'pg_ctl -D "$work/data" -m immediate stop >/dev/null; rm -rf "$work"' EXIT
+          server="postgresql://ci:${PGPASSWORD}@127.0.0.1:54329"
+          sql() { psql "$server/$1" -v ON_ERROR_STOP=1 -Atc "$2"; }
+          sql postgres 'CREATE DATABASE source'
+          sql postgres 'CREATE DATABASE target'
+          DATABASE_URL="$server/source?schema=public" npm run prisma:deploy
+          sql source "CREATE TABLE backup_probe (value text); INSERT INTO backup_probe VALUES ('kept')"
+          DATABASE_URL="$server/source?schema=public" node scripts/backup-db.cjs "$work/db.dump"
+
+          export RESTORE_DATABASE_URL="$server/target?schema=public"
+          node scripts/restore-db.cjs "$work/db.dump"
+          count="SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"
+          test "$(sql source "$count")" = "$(sql target "$count")"
+          test "$(sql target 'SELECT value FROM backup_probe')" = kept
+
+          # A non-empty target is refused without the flag and left as it was.
+          sql target "UPDATE backup_probe SET value = 'changed'"
+          if node scripts/restore-db.cjs "$work/db.dump"; then exit 1; fi
+          test "$(sql target 'SELECT value FROM backup_probe')" = changed
+          node scripts/restore-db.cjs "$work/db.dump" --confirm-non-empty
+          test "$(sql target 'SELECT value FROM backup_probe')" = kept
