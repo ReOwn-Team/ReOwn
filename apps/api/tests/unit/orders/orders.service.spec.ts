@@ -50,7 +50,11 @@ function orderRow(over: Record<string, unknown> = {}) {
 
 function setup() {
     const prisma: any = {
-        $queryRaw: jest.fn().mockResolvedValue([]),
+        $queryRaw: jest.fn().mockResolvedValue([
+            { id: BUYER, status: "active" },
+            { id: SELLER, status: "active" },
+            { id: OTHER, status: "active" },
+        ]),
         order: {
             findUnique: jest.fn(),
             findFirst: jest.fn(),
@@ -232,7 +236,7 @@ describe("OrdersService access control and transitions", () => {
 describe("OrdersService integration rules", () => {
     const HOUR = 3_600_000;
     afterEach(() => {
-        delete process.env.BUYER_RECEIVE_WAIT_HOURS;
+        delete process.env.MAX_PENDING_ORDERS_PER_BUYER;
     });
 
     it("refuses an order between users who blocked each other (either way)", async () => {
@@ -258,46 +262,119 @@ describe("OrdersService integration rules", () => {
         expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
     });
 
-    it("buyer cannot mark a confirmed order received before the wait (default 24h)", async () => {
+    it("buyer cannot mark received before the seller's handover, however long ago", async () => {
         const { service, prisma } = setup();
-        const confirmedAt = new Date(Date.now() - 23 * HOUR);
+        const confirmedAt = new Date(Date.now() - 1000 * HOUR);
         prisma.order.findFirst.mockResolvedValue(orderRow({ status: "confirmed", confirmedAt }));
         await expect(service.act(user(BUYER), ORDER, "receive")).rejects.toMatchObject({
             status: 409,
-            response: expect.objectContaining({
-                error: "RECEIVE_NOT_YET_ALLOWED",
-                availableAt: new Date(confirmedAt.getTime() + 24 * HOUR).toISOString(),
-            }),
+            response: expect.objectContaining({ error: "RECEIVE_NOT_YET_ALLOWED" }),
         });
         expect(prisma.order.updateMany).not.toHaveBeenCalled();
         const view = await service.get(user(BUYER), ORDER);
-        expect(view.actions).not.toContain("receive");
-        expect(view.buyerCanReceiveAt).toBe(new Date(confirmedAt.getTime() + 24 * HOUR).toISOString());
+        expect([...view.actions].sort()).toEqual(["cancel", "dispute"]);
+        expect(view.buyerCanReceiveAt).toBeNull();
     });
 
-    it("buyer can mark a confirmed order received once the wait passed", async () => {
+    it("lets the buyer open a dispute on a confirmed order", async () => {
         const { service, prisma } = setup();
-        const confirmedAt = new Date(Date.now() - 25 * HOUR);
-        prisma.order.findFirst.mockResolvedValue(orderRow({ status: "confirmed", confirmedAt }));
-        expect((await service.get(user(BUYER), ORDER)).actions).toContain("receive");
-        await service.act(user(BUYER), ORDER, "receive");
-        const update = prisma.order.updateMany.mock.calls[0][0];
-        expect(update.where).toEqual({ id: ORDER, status: "confirmed" });
-        expect(update.data).toMatchObject({ status: "completed", completedAt: expect.any(Date) });
-        expect(prisma.product.update).toHaveBeenCalledWith({ where: { id: PRODUCT }, data: { status: "sold" } });
-        expect(prisma.auditLog.create.mock.calls[0][0].data.metadata).toMatchObject({ withoutHandover: true });
+        prisma.order.findFirst.mockResolvedValue(orderRow({ status: "confirmed" }));
+        await service.act(user(BUYER), ORDER, "dispute", "Người bán không đến điểm hẹn");
+        expect(prisma.report.create).toHaveBeenCalled();
     });
 
-    it("honours BUYER_RECEIVE_WAIT_HOURS and still lets the seller hand over first", async () => {
-        process.env.BUYER_RECEIVE_WAIT_HOURS = "2";
+    it("shows the seller the buyer phone only for accepted orders", async () => {
+        const { service, prisma } = setup();
+        const phoneFor = async (status: string, viewer: string) => {
+            prisma.order.findFirst.mockResolvedValue(orderRow({ status }));
+            return (await service.get(user(viewer), ORDER)).recipientPhone;
+        };
+        for (const status of ["pending", "cancelled"])
+            expect(await phoneFor(status, SELLER)).toBeNull();
+        for (const status of ["confirmed", "handed_over", "disputed", "completed"])
+            expect(await phoneFor(status, SELLER)).toBe("0900000000");
+        expect(await phoneFor("cancelled", BUYER)).toBe("0900000000");
+    });
+
+    function placeable() {
+        const ctx = setup();
+        ctx.prisma.order.findUnique.mockResolvedValue(null);
+        ctx.prisma.product.findFirst.mockResolvedValue(product());
+        ctx.prisma.order.create.mockResolvedValue(orderRow());
+        ctx.prisma.order.findUniqueOrThrow.mockResolvedValue(orderRow());
+        return ctx;
+    }
+
+    it("locks both accounts in id order before the listing", async () => {
+        const { service, prisma } = placeable();
+        await service.create(user(BUYER), input());
+        const sql = prisma.$queryRaw.mock.calls.map((c: any) => c[0].join("?"));
+        expect(sql[0]).toContain("FROM users");
+        expect(sql[0]).toContain("ORDER BY id FOR NO KEY UPDATE");
+        expect(sql[1]).toContain("FROM products");
+    });
+
+    it.each([
+        ["buyer", SELLER, 403],
+        ["seller", BUYER, 404],
+    ])("refuses an order when the %s account is not active", async (_who, onlyActive, status) => {
+        const { service, prisma } = placeable();
+        prisma.$queryRaw.mockResolvedValue([{ id: onlyActive, status: "active" }]);
+        await expect(service.create(user(BUYER), input())).rejects.toMatchObject({ status });
+        expect(prisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a changed price and reports the current one", async () => {
+        const { service, prisma } = placeable();
+        await expect(service.create(user(BUYER), input({ expectedPrice: 900 }))).rejects.toMatchObject({
+            status: 409,
+            response: expect.objectContaining({ error: "PRICE_CHANGED", currentPrice: 1000 }),
+        });
+        expect(prisma.order.create).not.toHaveBeenCalled();
+        await expect(service.create(user(BUYER), input({ expectedPrice: 1000 }))).resolves.toBeDefined();
+    });
+
+    it("limits unexpired pending orders per buyer (default 5, configurable)", async () => {
+        const { service, prisma } = placeable();
+        const pendingCount = (n: number) =>
+            prisma.order.count.mockImplementation(async (args: any) => (args.where.buyerId ? n : 0));
+        pendingCount(5);
+        await expect(service.create(user(BUYER), input())).rejects.toMatchObject({
+            status: 409,
+            response: expect.objectContaining({ error: "TOO_MANY_PENDING_ORDERS" }),
+        });
+        expect(prisma.order.create).not.toHaveBeenCalled();
+        pendingCount(4);
+        await expect(service.create(user(BUYER), input())).resolves.toBeDefined();
+        process.env.MAX_PENDING_ORDERS_PER_BUYER = "2";
+        pendingCount(2);
+        await expect(service.create(user(BUYER), input())).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it("replays instead of failing when a concurrent retry already placed the order", async () => {
+        const { service, prisma } = placeable();
+        prisma.order.findUnique.mockResolvedValueOnce(null).mockResolvedValue(orderRow());
+        prisma.order.count.mockResolvedValue(9);
+        await expect(service.create(user(BUYER), input())).resolves.toMatchObject({ id: ORDER });
+    });
+
+    it("refuses to confirm an expired reservation", async () => {
         const { service, prisma } = setup();
         prisma.order.findFirst.mockResolvedValue(
-            orderRow({ status: "confirmed", confirmedAt: new Date(Date.now() - 3 * HOUR) }),
+            orderRow({ reservationExpiresAt: new Date(Date.now() - HOUR) }),
         );
-        await service.act(user(BUYER), ORDER, "receive");
-        expect(prisma.order.updateMany).toHaveBeenCalledTimes(1);
-        // The seller can still never mark received.
-        await expect(service.act(user(SELLER), ORDER, "receive")).rejects.toMatchObject({ status: 403 });
+        await expect(service.act(user(SELLER), ORDER, "confirm")).rejects.toMatchObject({ status: 409 });
+        expect(prisma.order.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("sweeps expired reservations and returns the stock", async () => {
+        const { service, prisma } = setup();
+        prisma.order.findMany
+            .mockResolvedValueOnce([{ productId: PRODUCT }])
+            .mockResolvedValueOnce([{ id: ORDER, amount: 1 }]);
+        await service.releaseAllExpired();
+        expect(prisma.product.update).toHaveBeenCalledWith({ where: { id: PRODUCT }, data: { amount: { increment: 1 } } });
+        expect(prisma.auditLog.create.mock.calls[0][0].data.action).toBe("order.expired");
     });
 
     describe("admin dispute resolution", () => {
@@ -367,7 +444,12 @@ describe("ReviewsService", () => {
             review: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
             user: { findFirst: jest.fn() },
         };
-        return { prisma, service: new ReviewsService(prisma as PrismaService) };
+        const keywords = { assertAllowed: jest.fn().mockResolvedValue(undefined) };
+        return {
+            prisma,
+            keywords,
+            service: new ReviewsService(prisma as PrismaService, keywords as any),
+        };
     }
     const row = { id: ORDER, orderId: ORDER, reviewerId: BUYER, revieweeId: SELLER, rating: 5, comment: "", createdAt: new Date() };
 
@@ -389,6 +471,27 @@ describe("ReviewsService", () => {
         expect(prisma.review.create.mock.calls[1][0].data).toMatchObject({ reviewerId: SELLER, revieweeId: BUYER });
         prisma.review.create.mockRejectedValue({ code: "P2002" });
         await expect(service.create(user(BUYER), ORDER, { rating: 5, comment: "" })).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it("does not store a comment the keyword filter refuses", async () => {
+        const { service, prisma, keywords } = reviews();
+        prisma.order.findFirst.mockResolvedValue({ id: ORDER, status: "completed", buyerId: BUYER, sellerId: SELLER });
+        keywords.assertAllowed.mockRejectedValue(new ConflictException("refused"));
+        await expect(service.create(user(BUYER), ORDER, { rating: 5, comment: "x" })).rejects.toThrow("refused");
+        expect(keywords.assertAllowed).toHaveBeenCalledWith("x");
+        expect(prisma.review.create).not.toHaveBeenCalled();
+    });
+
+    it("omits order and reviewer ids publicly but keeps them for participants", async () => {
+        const { service, prisma } = reviews();
+        const stored = { ...row, reviewer: { displayName: "B" } };
+        prisma.user.findFirst.mockResolvedValue({ id: SELLER, displayName: "S", kycStatus: 0 });
+        prisma.review.findMany.mockResolvedValue([stored]);
+        const [publicReview] = (await service.forUser(SELLER, 20)).reviews;
+        expect(publicReview).not.toHaveProperty("orderId");
+        expect(publicReview).not.toHaveProperty("reviewerId");
+        prisma.order.findFirst.mockResolvedValue({ id: ORDER });
+        expect((await service.forOrder(user(BUYER), ORDER))[0]).toMatchObject({ orderId: ORDER, reviewerId: BUYER });
     });
 
     it("computes a public reputation from visible reviews and kycStatus", async () => {

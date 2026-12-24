@@ -19,7 +19,6 @@ import type {
 } from "../dtos/order.dto";
 import {
     availableActions,
-    buyerReceiveAvailableAt,
     canActorDo,
     canTransition,
     ORDER_TRANSITIONS,
@@ -36,6 +35,10 @@ import {
 type Tx = Prisma.TransactionClient;
 /** Statuses in which an order still holds the product. */
 const HOLDING = ["pending", "confirmed", "handed_over", "disputed"];
+/** Statuses in which the seller may see the buyer's phone. */
+const PHONE_VISIBLE = ["confirmed", "handed_over", "disputed", "completed"];
+/** Listings handled by one expiry sweep. */
+const SWEEP_BATCH = 200;
 const orderInclude = {
     payments: { select: { status: true, provider: true } },
     reviews: { select: { reviewerId: true } },
@@ -46,6 +49,15 @@ type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 export function reservationHours(): number {
     const value = Number(process.env.ORDER_RESERVATION_HOURS);
     return Number.isFinite(value) && value > 0 ? value : 48;
+}
+
+export function maxPendingOrdersPerBuyer(): number {
+    const value = Number(process.env.MAX_PENDING_ORDERS_PER_BUYER);
+    return Number.isInteger(value) && value > 0 ? value : 5;
+}
+
+function lockProduct(tx: Tx, productId: string) {
+    return tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
 }
 
 function unavailable(code: string, message: string) {
@@ -131,11 +143,11 @@ export class OrdersService {
             paymentStatus: payment?.status ?? null,
             fulfillmentMethod: row.fulfillmentMethod,
             recipientName: row.recipientName,
-            // The seller only sees the buyer's phone once they have accepted the order.
+            // The seller only sees the buyer's phone for an accepted order.
             recipientPhone:
-                role === "seller" && row.status === "pending"
-                    ? null
-                    : row.recipientPhone,
+                role === "buyer" || PHONE_VISIBLE.includes(row.status)
+                    ? row.recipientPhone
+                    : null,
             meetupLocation: row.meetupLocation,
             buyerNote: row.buyerNote,
             reservationExpiresAt: row.reservationExpiresAt?.toISOString() ?? null,
@@ -149,14 +161,12 @@ export class OrdersService {
             createdAt: row.createdAt.toISOString(),
             updatedAt: row.updatedAt.toISOString(),
             completedAt: row.completedAt?.toISOString() ?? null,
-            buyerCanReceiveAt:
-                row.status === "confirmed" && row.confirmedAt
-                    ? buyerReceiveAvailableAt(row.confirmedAt).toISOString()
-                    : null,
+            // Deprecated: receipt always requires the seller's handover.
+            buyerCanReceiveAt: null,
             reviewed: row.reviews.some((r) => r.reviewerId === viewerId),
             actions: role
                 ? availableActions(row.status, role, {
-                      confirmedAt: row.confirmedAt,
+                      reservationExpiresAt: row.reservationExpiresAt,
                       now,
                   })
                 : [],
@@ -192,6 +202,22 @@ export class OrdersService {
             });
             await this.audit(tx, null, "order.expired", order.id, {});
         }
+    }
+
+    /** Release lapsed reservations without waiting for another buyer. */
+    async releaseAllExpired(now = new Date()): Promise<void> {
+        const stale = await this.prisma.order.findMany({
+            where: { status: "pending", reservationExpiresAt: { lt: now } },
+            select: { productId: true },
+            distinct: ["productId"],
+            orderBy: { productId: "asc" },
+            take: SWEEP_BATCH,
+        });
+        for (const { productId } of stale)
+            await this.prisma.$transaction(async (tx) => {
+                await lockProduct(tx, productId);
+                await this.releaseExpired(tx, productId, now);
+            });
     }
 
     private audit(
@@ -247,7 +273,11 @@ export class OrdersService {
                 );
                 return this.serialize(created, user.id);
             } catch (error) {
-                if (isUnique(error, "idempotency_key")) {
+                // A concurrent request with the same key may have just won.
+                if (
+                    isUnique(error, "idempotency_key") ||
+                    error instanceof ConflictException
+                ) {
                     const again = await this.replay(user, input);
                     if (again) return again;
                     throw error;
@@ -276,7 +306,20 @@ export class OrdersService {
         input: CreateOrderInput,
         provider: (typeof PAYMENT_PROVIDERS)[string],
     ) {
-        await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+        // Lock order: users (ascending id), then the listing, then orders.
+        const listing = await tx.product.findFirst({
+            where: { id: input.productId, deletedAt: null },
+            select: { sellerId: true },
+        });
+        if (!listing) throw new NotFoundException("Listing not found");
+        const parties = await tx.$queryRaw<
+            { id: string; status: string }[]
+        >`SELECT id, status FROM users WHERE id IN (${user.id}::uuid, ${listing.sellerId}::uuid) ORDER BY id FOR NO KEY UPDATE`;
+        const isActive = (id: string) =>
+            parties.some((p) => p.id === id && p.status === "active");
+        if (!isActive(user.id))
+            throw new ForbiddenException("Your account cannot place orders");
+        await lockProduct(tx, input.productId);
         const product = await tx.product.findFirst({
             where: { id: input.productId, deletedAt: null },
             include: {
@@ -287,6 +330,8 @@ export class OrdersService {
         });
         if (
             !product ||
+            product.sellerId !== listing.sellerId ||
+            !isActive(product.sellerId) ||
             product.status !== "published" ||
             !["approved", "not_required"].includes(product.reviewStatus)
         )
@@ -304,8 +349,37 @@ export class OrdersService {
                 "Listing does not offer this fulfillment method",
             );
 
+        if (
+            input.expectedPrice !== undefined &&
+            input.expectedPrice !== product.price
+        )
+            throw new ConflictException({
+                statusCode: 409,
+                error: "PRICE_CHANGED",
+                message: "Giá sản phẩm đã thay đổi. Hãy xác nhận giá mới.",
+                currentPrice: product.price,
+            });
+
         const now = new Date();
         await this.releaseExpired(tx, product.id, now);
+        // The buyer row lock above serializes this count per buyer.
+        const pending = await tx.order.count({
+            where: {
+                buyerId: user.id,
+                status: "pending",
+                OR: [
+                    { reservationExpiresAt: null },
+                    { reservationExpiresAt: { gte: now } },
+                ],
+            },
+        });
+        if (pending >= maxPendingOrdersPerBuyer())
+            throw new ConflictException({
+                statusCode: 409,
+                error: "TOO_MANY_PENDING_ORDERS",
+                message:
+                    "Bạn đang có quá nhiều đơn chờ xác nhận. Hãy hủy bớt hoặc chờ người bán phản hồi.",
+            });
         const held = await tx.product.findUniqueOrThrow({
             where: { id: product.id },
             select: { amount: true },
@@ -443,10 +517,12 @@ export class OrdersService {
                 throw new ForbiddenException(
                     "You are not allowed to perform this action",
                 );
+            // Take the listing lock before touching the order row.
+            await lockProduct(tx, order.productId);
             const now = new Date();
             if (
                 !canTransition(action, order.status, {
-                    confirmedAt: order.confirmedAt,
+                    reservationExpiresAt: order.reservationExpiresAt,
                     now,
                 })
             ) {
@@ -455,15 +531,15 @@ export class OrdersService {
                         statusCode: 409,
                         error: "RECEIVE_NOT_YET_ALLOWED",
                         message:
-                            "Người bán cần bấm đã giao/gặp trước. Bạn có thể tự xác nhận đã nhận sau thời gian chờ.",
-                        availableAt: order.confirmedAt
-                            ? buyerReceiveAvailableAt(order.confirmedAt).toISOString()
-                            : null,
+                            "Người bán cần bấm đã giao/gặp trước. Nếu người bán không phản hồi, bạn có thể hủy đơn hoặc mở tranh chấp.",
                     });
                 throw new ConflictException({
                     statusCode: 409,
                     error: "INVALID_ORDER_STATE",
-                    message: `Cannot ${action} an order that is ${order.status}`,
+                    message:
+                        action === "confirm" && order.status === "pending"
+                            ? "The reservation has expired"
+                            : `Cannot ${action} an order that is ${order.status}`,
                 });
             }
             const moved = await tx.order.updateMany({
@@ -490,7 +566,6 @@ export class OrdersService {
                     message: "Order state changed, reload and retry",
                 });
             if (action === "cancel") {
-                await tx.$queryRaw`SELECT id FROM products WHERE id = ${order.productId}::uuid FOR UPDATE`;
                 await tx.product.update({
                     where: { id: order.productId },
                     data: { amount: { increment: order.amount } },
@@ -533,9 +608,6 @@ export class OrdersService {
                 from: order.status,
                 to: transition.to,
                 actor,
-                ...(action === "receive" && order.status === "confirmed"
-                    ? { withoutHandover: true }
-                    : {}),
                 ...(reason ? { reason } : {}),
             });
         });
@@ -582,6 +654,11 @@ export class OrdersService {
                     message: "Báo cáo đã được xử lý.",
                 });
             const orderId = report.orderId;
+            const { productId } = await tx.order.findUniqueOrThrow({
+                where: { id: orderId },
+                select: { productId: true },
+            });
+            await lockProduct(tx, productId);
             await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
             const order = await tx.order.findUniqueOrThrow({
                 where: { id: orderId },
@@ -613,7 +690,6 @@ export class OrdersService {
                     data: { status: "sold" },
                 });
             } else {
-                await tx.$queryRaw`SELECT id FROM products WHERE id = ${order.productId}::uuid FOR UPDATE`;
                 await tx.product.update({
                     where: { id: order.productId },
                     data: { amount: { increment: order.amount } },

@@ -284,7 +284,7 @@ registry.register(
         createdAt: z.string(),
         updatedAt: z.string(),
         completedAt: z.string().nullable(),
-        /** For a confirmed order: when the buyer may mark it received without the seller's handover. */
+        /** Deprecated, always null: receipt requires the seller's handover. */
         buyerCanReceiveAt: z.string().nullable(),
         reviewed: z.boolean(),
         actions: z.array(
@@ -316,7 +316,9 @@ registry.register(
             kycVerified: z.boolean(),
             badges: z.array(z.enum(["kyc_verified", "top_rated"])),
         }),
-        reviews: z.array(reviewResponse),
+        reviews: z.array(
+            reviewResponse.omit({ orderId: true, reviewerId: true }),
+        ),
     }),
 );
 
