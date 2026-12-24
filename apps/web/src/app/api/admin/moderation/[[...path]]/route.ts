@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { proxyWithSession } from "@/lib/auth/server/session";
-import { SessionFailure } from "@/lib/auth/server/store";
+import { readBodyLimited } from "@/lib/auth/server/read-body";
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const statuses = ["open", "in_review", "resolved", "dismissed"];
@@ -9,11 +9,19 @@ type Context = { params: Promise<{ path?: string[] }> };
 // Allowed (admin only, enforced again by the API):
 //   GET reports | GET reports/:id | POST reports/:id/(assign|resolve|resolve-dispute)
 //   GET,POST banned-keywords | DELETE banned-keywords/:id
+//   POST products/:id/unlock
 async function route(request: NextRequest, context: Context) {
     const path = (await context.params).path ?? [];
     const [head, id, action] = path;
     const m = request.method;
+    const unlock =
+        head === "products" &&
+        m === "POST" &&
+        path.length === 3 &&
+        uuid.test(id) &&
+        action === "unlock";
     const allowed =
+        unlock ||
         (head === "reports" &&
             ((m === "GET" && (path.length === 1 || (path.length === 2 && uuid.test(id)))) ||
                 (m === "POST" &&
@@ -42,28 +50,15 @@ async function route(request: NextRequest, context: Context) {
         query.set(key, value);
     }
     const url = new URL(
-        `${process.env.API_INTERNAL_URL ?? "http://localhost:3000"}/api/v1/admin/${path.join("/")}`,
+        `${process.env.API_INTERNAL_URL ?? "http://localhost:3000"}/api/v1/admin/${unlock ? "moderation/" : ""}${path.join("/")}`,
     );
     url.search = query.toString();
-    const hasBody = m === "POST" && !(head === "reports" && action === "assign");
+    const hasBody =
+        m === "POST" && !unlock && !(head === "reports" && action === "assign");
     let payload: Buffer | undefined;
     return proxyWithSession(request, async (session) => {
         if (hasBody && payload === undefined) {
-            const reader = request.body?.getReader();
-            if (!reader) throw new SessionFailure(400);
-            const chunks: Uint8Array[] = [];
-            let length = 0;
-            for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                length += value.length;
-                if (length > 8192) {
-                    await reader.cancel();
-                    throw new SessionFailure(413);
-                }
-                chunks.push(value);
-            }
-            payload = Buffer.concat(chunks);
+            payload = await readBodyLimited(request, 8192);
         }
         return fetch(url, {
             method: m,

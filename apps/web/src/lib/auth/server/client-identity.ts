@@ -1,12 +1,11 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
-import type { NextRequest } from "next/server";
 
 // Configure only behind an ingress that overwrites this header. Never trust a
 // caller-supplied forwarding header on a directly exposed Next.js server.
 export function clientIdentityHeaders(
-  request?: NextRequest,
+  request?: { headers: Pick<Headers, "get"> },
 ): Record<string, string> {
   const secret = process.env.BFF_SHARED_SECRET;
   const header = process.env.WEB_CLIENT_IP_HEADER;

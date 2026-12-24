@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { proxyWithSession } from "@/lib/auth/server/session";
+import { readBodyLimited } from "@/lib/auth/server/read-body";
+import { SessionFailure } from "@/lib/auth/server/store";
 
 export function GET() {
     const publicKey = process.env.VAPID_PUBLIC_KEY;
@@ -15,28 +17,15 @@ export function GET() {
 }
 
 async function forward(request: NextRequest) {
-    const length = Number(request.headers.get("content-length") ?? 0);
-    if (length > 4096) return NextResponse.json({}, { status: 413 });
     let body: string;
     try {
-        const reader = request.body?.getReader();
-        if (!reader) return NextResponse.json({}, { status: 400 });
-        const chunks: Uint8Array[] = [];
-        let size = 0;
-        for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            size += value.length;
-            if (size > 4096) {
-                await reader.cancel();
-                return NextResponse.json({}, { status: 413 });
-            }
-            chunks.push(value);
-        }
-        body = Buffer.concat(chunks).toString("utf8");
+        body = (await readBodyLimited(request, 4096)).toString("utf8");
         JSON.parse(body);
-    } catch {
-        return NextResponse.json({}, { status: 400 });
+    } catch (error) {
+        return NextResponse.json(
+            {},
+            { status: error instanceof SessionFailure ? error.status : 400 },
+        );
     }
     const base = (
         process.env.API_INTERNAL_URL ?? "http://localhost:3000"
