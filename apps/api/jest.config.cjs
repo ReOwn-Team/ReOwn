@@ -1,7 +1,8 @@
 module.exports = {
     rootDir: ".",
     setupFiles: ["<rootDir>/tests/setup-env.cjs"],
-    testMatch: ["<rootDir>/tests/**/*.spec.ts"],
+    // A regex (not a glob) so checkouts under dot-directories still find tests.
+    testRegex: ["[\\\\/]tests[\\\\/].*\\.spec\\.ts$"],
     transform: {
         "^.+\\.(t|j)s$": [
             "ts-jest",
