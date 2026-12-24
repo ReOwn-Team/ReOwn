@@ -174,14 +174,18 @@ export class KycService implements OnModuleInit, OnModuleDestroy {
                 });
 
             const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-            const attempts = await tx.auditLog.count({
-                where: {
-                    actorId: user.id,
-                    action: "kyc.attempt",
-                    createdAt: { gte: since },
-                },
-            });
-            if (attempts >= DAILY_ATTEMPTS)
+            const countSince = (action: string) =>
+                tx.auditLog.count({
+                    where: {
+                        actorId: user.id,
+                        action,
+                        createdAt: { gte: since },
+                    },
+                });
+            const attempts = await countSince("kyc.attempt");
+            // The audit log is append-only: server failures add a refund row.
+            const refunded = await countSince("kyc.attempt_refunded");
+            if (attempts - refunded >= DAILY_ATTEMPTS)
                 throw new HttpException(
                     { statusCode: 429, error: "KYC_TOO_MANY_ATTEMPTS" },
                     HttpStatus.TOO_MANY_REQUESTS,
@@ -203,9 +207,42 @@ export class KycService implements OnModuleInit, OnModuleDestroy {
             };
         });
 
+        try {
+            return await this.process(user, files, reservation, requestId);
+        } catch (error) {
+            if (!(error instanceof HttpException) || error.getStatus() >= 500)
+                await this.refundAttempt(user.id, requestId);
+            throw error;
+        }
+    }
+
+    private async refundAttempt(userId: string, requestId?: string) {
+        try {
+            await this.audit(
+                userId,
+                "system",
+                "kyc.attempt_refunded",
+                "user",
+                userId,
+                {},
+                requestId,
+            );
+        } catch {
+            // The original failure matters more; the attempt stays counted.
+            this.logger.warn("KYC attempt refund could not be recorded");
+        }
+    }
+
+    /** Analyses, seals and stores one reserved attempt. */
+    private async process(
+        user: UserProfile,
+        files: { front?: Buffer; selfie?: Buffer },
+        reservation: { generation: number; legacyVerifiedId: string | null },
+        requestId?: string,
+    ) {
         const result = await this.analyzer.analyse({
-            front: files.front,
-            selfie: files.selfie,
+            front: files.front!,
+            selfie: files.selfie!,
         });
         if (!result.ok) {
             await this.audit(
@@ -412,7 +449,7 @@ export class KycService implements OnModuleInit, OnModuleDestroy {
     // ------------------------------------------------------------------
     // Admin
     // ------------------------------------------------------------------
-    async list(cursor?: string) {
+    async list(adminId: string, cursor?: string, requestId?: string) {
         const rows = await this.prisma.kycSubmission.findMany({
             where: { status: "needs_review" },
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -427,6 +464,16 @@ export class KycService implements OnModuleInit, OnModuleDestroy {
                 user: { select: { id: true, displayName: true, email: true } },
             },
         });
+        // Written before any data leaves; if it fails, nothing is returned.
+        await this.audit(
+            adminId,
+            "admin",
+            "kyc.list",
+            "kyc_queue",
+            adminId,
+            { resultCount: rows.length },
+            requestId,
+        );
         return rows.map((row) => ({
             id: row.id,
             createdAt: row.createdAt.toISOString(),

@@ -67,6 +67,8 @@ export class AddressesService {
     async create(userId: string, input: CreateAddressInput) {
         try {
             return await this.prisma.$transaction(async (tx) => {
+                // Serializes one user's inserts so the limit holds.
+                await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
                 const count = await tx.address.count({ where: { userId } });
                 if (count >= MAX_ADDRESSES_PER_USER)
                     throw new UnprocessableEntityException(

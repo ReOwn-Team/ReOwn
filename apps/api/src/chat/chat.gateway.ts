@@ -8,6 +8,10 @@ import { HttpAdapterHost } from "@nestjs/core";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
+import {
+    SessionEventsService,
+    type SessionEvent,
+} from "../redis/session-events.service";
 import { AuthCookieProvider } from "../providers/auth-cookie.provider";
 import { SessionsService } from "../services/sessions.service";
 import { ChatEventsService, type ChatEvent } from "./chat-events.service";
@@ -34,7 +38,8 @@ interface Client {
  *
  * Handshake: the Origin header must equal CLIENT_ORIGIN (CSRF / cross-site
  * WebSocket hijacking) and `?ticket=` must be a valid single-use ticket minted
- * from a live session. Sessions are re-checked every few minutes.
+ * from a live session. Sockets close as soon as their session is revoked;
+ * sessions are also re-checked every few minutes.
  */
 @Injectable()
 export class ChatGateway implements OnModuleInit, OnApplicationShutdown {
@@ -46,6 +51,7 @@ export class ChatGateway implements OnModuleInit, OnApplicationShutdown {
     private readonly clients = new Map<string, Set<Client>>();
     private timers: NodeJS.Timeout[] = [];
     private unsubscribe?: () => void;
+    private unsubscribeSessions?: () => void;
     private upgradeHandler?: (
         request: IncomingMessage,
         socket: Duplex,
@@ -58,10 +64,14 @@ export class ChatGateway implements OnModuleInit, OnApplicationShutdown {
         private readonly sessions: SessionsService,
         private readonly cookies: AuthCookieProvider,
         private readonly events: ChatEventsService,
+        private readonly sessionEvents: SessionEventsService,
     ) {}
 
     onModuleInit() {
         this.unsubscribe = this.events.subscribe((event) => this.dispatch(event));
+        this.unsubscribeSessions = this.sessionEvents.subscribe((event) =>
+            this.closeSessions(event),
+        );
         const httpServer = this.adapterHost.httpAdapter?.getHttpServer?.() as
             | import("node:http").Server
             | undefined;
@@ -82,6 +92,7 @@ export class ChatGateway implements OnModuleInit, OnApplicationShutdown {
 
     onApplicationShutdown() {
         this.unsubscribe?.();
+        this.unsubscribeSessions?.();
         for (const timer of this.timers) clearInterval(timer);
         if (this.upgradeHandler) this.httpServer?.off("upgrade", this.upgradeHandler);
         for (const set of this.clients.values())
@@ -159,6 +170,16 @@ export class ChatGateway implements OnModuleInit, OnApplicationShutdown {
             for (const client of this.clients.get(userId) ?? [])
                 if (client.socket.readyState === WebSocket.OPEN)
                     client.socket.send(payload);
+    }
+
+    private closeSessions({ userId, familyId, keepFamilyId }: SessionEvent) {
+        for (const client of this.clients.get(userId) ?? []) {
+            if (familyId !== undefined && client.familyId !== familyId)
+                continue;
+            if (keepFamilyId !== undefined && client.familyId === keepFamilyId)
+                continue;
+            client.socket.close(4401, "session ended");
+        }
     }
 
     private heartbeat() {

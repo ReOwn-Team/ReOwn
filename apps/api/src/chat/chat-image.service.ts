@@ -5,6 +5,7 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
+import { withImageSlot } from "../common/image-limiter";
 import { ProductStorageService } from "../storage/product-storage.service";
 
 export const CHAT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -50,18 +51,21 @@ export class ChatImageService {
             throw new PayloadTooLargeException("Ảnh vượt quá 5 MB");
         if (!sniffImage(buffer))
             throw new BadRequestException("Chỉ chấp nhận ảnh JPEG, PNG hoặc WebP");
-        try {
-            return await sharp(buffer, {
-                limitInputPixels: MAX_PIXELS,
-                failOn: "error",
-            })
-                .rotate()
-                .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: "inside", withoutEnlargement: true })
-                .webp({ quality: 82 })
-                .toBuffer();
-        } catch {
-            throw new BadRequestException("Ảnh không hợp lệ hoặc bị hỏng");
-        }
+        // Outside the try so a busy server stays a 503, not an invalid image.
+        return withImageSlot(async () => {
+            try {
+                return await sharp(buffer, {
+                    limitInputPixels: MAX_PIXELS,
+                    failOn: "error",
+                })
+                    .rotate()
+                    .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: "inside", withoutEnlargement: true })
+                    .webp({ quality: 82 })
+                    .toBuffer();
+            } catch {
+                throw new BadRequestException("Ảnh không hợp lệ hoặc bị hỏng");
+            }
+        });
     }
 
     /** Validates, strips metadata and stores. Returns the storage key. */

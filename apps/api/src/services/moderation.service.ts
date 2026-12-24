@@ -12,6 +12,7 @@ import type {
     ResolveReportInput,
 } from "../dtos/moderation.dto";
 import { detectScamSignals } from "../moderation/scam-detector";
+import type { Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { KeywordFilterService } from "./keyword-filter.service";
@@ -48,6 +49,24 @@ const reportSelect = {
     createdAt: true,
 } as const;
 
+const pairBlocks = (a: string, b: string) => ({
+    OR: [
+        { blockerId: a, blockedId: b },
+        { blockerId: b, blockedId: a },
+    ],
+});
+
+const pairConversations = (a: string, b: string) => ({
+    OR: [
+        { buyerId: a, sellerId: b },
+        { buyerId: b, sellerId: a },
+    ],
+});
+
+/** Serializes block changes between two users (ids are locked in order). */
+const lockPair = (tx: Prisma.TransactionClient, a: string, b: string) =>
+    tx.$queryRaw`SELECT id FROM users WHERE id IN (${a}::uuid, ${b}::uuid) ORDER BY id FOR NO KEY UPDATE`;
+
 @Injectable()
 export class ModerationService {
     constructor(
@@ -63,63 +82,67 @@ export class ModerationService {
         input: CreateReportInput,
         evidence?: ReportEvidence,
     ) {
-        const since = new Date(Date.now() - 60 * 60 * 1000);
-        const recent = await this.prisma.report.count({
-            where: { reporterId, createdAt: { gte: since } },
-        });
-        if (recent >= REPORT_HOURLY_LIMIT)
-            throw new HttpException(
-                "Bạn báo cáo quá nhiều, vui lòng thử lại sau",
-                HttpStatus.TOO_MANY_REQUESTS,
-            );
-        const isProduct = input.targetType === "product";
-        if (isProduct) {
-            const product = await this.prisma.product.findFirst({
-                where: { id: input.targetId, deletedAt: null },
-                select: { sellerId: true },
+        return this.prisma.$transaction(async (tx) => {
+            // Serializes one reporter's submissions so the limits hold.
+            await tx.$queryRaw`SELECT id FROM users WHERE id = ${reporterId}::uuid FOR NO KEY UPDATE`;
+            const since = new Date(Date.now() - 60 * 60 * 1000);
+            const recent = await tx.report.count({
+                where: { reporterId, createdAt: { gte: since } },
             });
-            if (!product) throw new NotFoundException("Product not found");
-            if (product.sellerId === reporterId)
-                throw new BadRequestException(
-                    "Không thể báo cáo tin của chính bạn",
+            if (recent >= REPORT_HOURLY_LIMIT)
+                throw new HttpException(
+                    "Bạn báo cáo quá nhiều, vui lòng thử lại sau",
+                    HttpStatus.TOO_MANY_REQUESTS,
                 );
-        } else {
-            if (input.targetId === reporterId)
-                throw new BadRequestException(
-                    "Không thể báo cáo chính bạn",
-                );
-            const user = await this.prisma.user.findUnique({
-                where: { id: input.targetId },
+            const isProduct = input.targetType === "product";
+            if (isProduct) {
+                const product = await tx.product.findFirst({
+                    where: { id: input.targetId, deletedAt: null },
+                    select: { sellerId: true },
+                });
+                if (!product) throw new NotFoundException("Product not found");
+                if (product.sellerId === reporterId)
+                    throw new BadRequestException(
+                        "Không thể báo cáo tin của chính bạn",
+                    );
+            } else {
+                if (input.targetId === reporterId)
+                    throw new BadRequestException(
+                        "Không thể báo cáo chính bạn",
+                    );
+                const user = await tx.user.findUnique({
+                    where: { id: input.targetId },
+                    select: { id: true },
+                });
+                if (!user) throw new NotFoundException("User not found");
+            }
+            const target = isProduct
+                ? { productId: input.targetId }
+                : { reportedUserId: input.targetId };
+            const duplicate = await tx.report.findFirst({
+                where: { reporterId, ...target, status: { in: OPEN } },
                 select: { id: true },
             });
-            if (!user) throw new NotFoundException("User not found");
-        }
-        const target = isProduct
-            ? { productId: input.targetId }
-            : { reportedUserId: input.targetId };
-        const duplicate = await this.prisma.report.findFirst({
-            where: { reporterId, ...target, status: { in: OPEN } },
-            select: { id: true },
+            if (duplicate)
+                throw new ConflictException("Bạn đã báo cáo mục này và đang chờ xử lý");
+            const report = await tx.report.create({
+                data: {
+                    reporterId,
+                    ...target,
+                    ...(evidence
+                        ? {
+                              conversationId: evidence.conversationId,
+                              messageId: evidence.messageId ?? null,
+                          }
+                        : {}),
+                    reasonCode: input.reasonCode,
+                    description: input.description,
+                    status: "open",
+                },
+                select: { id: true, status: true, createdAt: true },
+            });
+            return report;
         });
-        if (duplicate)
-            throw new ConflictException("Bạn đã báo cáo mục này và đang chờ xử lý");
-        const report = await this.prisma.report.create({
-            data: {
-                reporterId,
-                ...target,
-                ...(evidence
-                    ? {
-                          conversationId: evidence.conversationId,
-                          messageId: evidence.messageId ?? null,
-                      }
-                    : {}),
-                reasonCode: input.reasonCode,
-                description: input.description,
-                status: "open",
-            },
-            select: { id: true, status: true, createdAt: true },
-        });
-        return report;
     }
 
     // ---- blocks ----
@@ -132,16 +155,38 @@ export class ModerationService {
             select: { id: true },
         });
         if (!user) throw new NotFoundException("User not found");
-        await this.prisma.block.upsert({
-            where: { blockerId_blockedId: { blockerId, blockedId } },
-            create: { blockerId, blockedId },
-            update: {},
+        await this.prisma.$transaction(async (tx) => {
+            await lockPair(tx, blockerId, blockedId);
+            await tx.block.upsert({
+                where: { blockerId_blockedId: { blockerId, blockedId } },
+                create: { blockerId, blockedId },
+                update: {},
+            });
+            await tx.conversation.updateMany({
+                where: pairConversations(blockerId, blockedId),
+                data: { status: "blocked" },
+            });
         });
         return { blocked: true };
     }
 
     async unblock(blockerId: string, blockedId: string) {
-        await this.prisma.block.deleteMany({ where: { blockerId, blockedId } });
+        await this.prisma.$transaction(async (tx) => {
+            await lockPair(tx, blockerId, blockedId);
+            await tx.block.deleteMany({ where: { blockerId, blockedId } });
+            // Conversations reopen only when neither side still blocks.
+            const remaining = await tx.block.count({
+                where: pairBlocks(blockerId, blockedId),
+            });
+            if (remaining === 0)
+                await tx.conversation.updateMany({
+                    where: {
+                        ...pairConversations(blockerId, blockedId),
+                        status: "blocked",
+                    },
+                    data: { status: "active" },
+                });
+        });
         return { blocked: false };
     }
 
@@ -167,12 +212,7 @@ export class ModerationService {
     /** Shared helper for chat/orders: true when either user blocked the other. */
     async isBlockedEitherWay(a: string, b: string) {
         const count = await this.prisma.block.count({
-            where: {
-                OR: [
-                    { blockerId: a, blockedId: b },
-                    { blockerId: b, blockedId: a },
-                ],
-            },
+            where: pairBlocks(a, b),
         });
         return count > 0;
     }
@@ -222,6 +262,7 @@ export class ModerationService {
                         description: true,
                         status: true,
                         sellerId: true,
+                        moderationLockedAt: true,
                     },
                 },
                 reportedUser: {
@@ -343,6 +384,7 @@ export class ModerationService {
                     reasonCode: true,
                     orderId: true,
                     reporterId: true,
+                    productId: true,
                     product: { select: { sellerId: true, title: true } },
                 },
             });
@@ -350,6 +392,10 @@ export class ModerationService {
                 throw new ConflictException(
                     "Tranh chấp đơn hàng cần được xử lý bằng resolve-dispute",
                 );
+            // Lock order: the listing comes before the report row.
+            const lockedProductId = input.hideProduct ? kind?.productId : null;
+            if (lockedProductId)
+                await tx.$queryRaw`SELECT id FROM products WHERE id = ${lockedProductId}::uuid FOR UPDATE`;
             const now = new Date();
             const updated = await tx.report.updateMany({
                 where: { id, status: { in: OPEN } },
@@ -363,17 +409,24 @@ export class ModerationService {
             });
             if (updated.count !== 1) await this.missingOrConflict(tx, id);
             let productHidden = false;
-            if (input.hideProduct) {
-                const report = await tx.report.findUnique({
-                    where: { id },
-                    select: { productId: true },
+            let productLocked = false;
+            if (lockedProductId) {
+                const product = await tx.product.findUnique({
+                    where: { id: lockedProductId },
+                    select: { status: true },
                 });
-                if (report?.productId) {
+                if (product) {
+                    // A sold listing keeps its status; the lock still applies.
+                    productHidden = product.status !== "sold";
+                    productLocked = true;
                     await tx.product.update({
-                        where: { id: report.productId },
-                        data: { status: "hidden" },
+                        where: { id: lockedProductId },
+                        data: {
+                            moderationLockedAt: now,
+                            moderationLockReportId: id,
+                            ...(productHidden ? { status: "hidden" } : {}),
+                        },
                     });
-                    productHidden = true;
                 }
             }
             await tx.auditLog.create({
@@ -383,7 +436,11 @@ export class ModerationService {
                     action: "admin.report.resolve",
                     entityType: "report",
                     entityId: id,
-                    metadata: { decision: input.decision, productHidden },
+                    metadata: {
+                        decision: input.decision,
+                        productHidden,
+                        productLocked,
+                    },
                 },
             });
             const notices: Array<{ userId: string; title: string; body: string }> = [
@@ -396,14 +453,21 @@ export class ModerationService {
                             : "Chúng tôi đã xem xét báo cáo và không thấy vi phạm cần xử lý.",
                 },
             ];
-            if (productHidden && kind?.product)
+            if (productLocked && kind?.product)
                 notices.push({
                     userId: kind.product.sellerId,
-                    title: "Tin đăng của bạn đã bị ẩn",
-                    body: `Tin "${kind.product.title}" bị ẩn sau khi kiểm duyệt báo cáo.`,
+                    title: productHidden
+                        ? "Tin đăng của bạn đã bị ẩn"
+                        : "Tin đăng của bạn đã bị khóa",
+                    body: `Tin "${kind.product.title}" bị ${productHidden ? "ẩn" : "khóa"} sau khi kiểm duyệt báo cáo.`,
                 });
             return {
-                result: { id, status: input.decision, productHidden },
+                result: {
+                    id,
+                    status: input.decision,
+                    productHidden,
+                    productLocked,
+                },
                 notices,
             };
         });
@@ -413,6 +477,67 @@ export class ModerationService {
                 body: notice.body,
                 href: "/account",
                 reportId: id,
+            });
+        return result;
+    }
+
+    /**
+     * Lifts the moderation lock. The listing status is left as it is, so the
+     * seller decides whether to publish again. Idempotent.
+     */
+    async unlockProduct(actorId: string, productId: string) {
+        const { result, sellerId, title } = await this.prisma.$transaction(
+            async (tx) => {
+                await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
+                const product = await tx.product.findUnique({
+                    where: { id: productId },
+                    select: {
+                        sellerId: true,
+                        title: true,
+                        status: true,
+                        moderationLockedAt: true,
+                        moderationLockReportId: true,
+                    },
+                });
+                if (!product) throw new NotFoundException("Product not found");
+                const result = {
+                    id: productId,
+                    status: product.status,
+                    moderationLockedAt: null,
+                };
+                if (!product.moderationLockedAt)
+                    return { result, sellerId: null, title: product.title };
+                await tx.product.update({
+                    where: { id: productId },
+                    data: {
+                        moderationLockedAt: null,
+                        moderationLockReportId: null,
+                    },
+                });
+                await tx.auditLog.create({
+                    data: {
+                        actorId,
+                        actorType: "admin",
+                        action: "admin.product.unlock",
+                        entityType: "product",
+                        entityId: productId,
+                        metadata: {
+                            reportId: product.moderationLockReportId,
+                        },
+                    },
+                });
+                return {
+                    result,
+                    sellerId: product.sellerId,
+                    title: product.title,
+                };
+            },
+        );
+        if (sellerId)
+            await this.notifications?.notify(sellerId, "moderation", {
+                title: "Tin đăng của bạn đã được mở khóa",
+                body: `Tin "${title}" đã được mở khóa.`,
+                href: "/account",
             });
         return result;
     }
