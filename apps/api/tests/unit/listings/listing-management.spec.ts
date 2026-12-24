@@ -32,6 +32,7 @@ function setup(row: Record<string, unknown> | null) {
         bumpedAt: null,
         expiresAt: null,
         publishedAt: hours(-100),
+        moderationLockedAt: null,
         viewCount: 5,
         ...row,
     };
@@ -159,7 +160,10 @@ describe("saved searches", () => {
             updateMany: jest.fn<(a: unknown) => Promise<{ count: number }>>().mockResolvedValue({ count: 0 }),
             deleteMany: jest.fn<(a: unknown) => Promise<{ count: number }>>().mockResolvedValue({ count: 0 }),
         };
-        return { savedSearch, service: new SavedSearchesService({ savedSearch } as unknown as PrismaService) };
+        const $queryRaw = jest.fn<(...a: unknown[]) => Promise<unknown>>().mockResolvedValue([]);
+        const tx = { savedSearch, $queryRaw };
+        const prisma = { ...tx, $transaction: async (fn: (t: typeof tx) => unknown) => fn(tx) };
+        return { savedSearch, $queryRaw, service: new SavedSearchesService(prisma as unknown as PrismaService) };
     }
     it("scopes update and delete by user and 404s otherwise", async () => {
         const { savedSearch, service } = make();
@@ -171,10 +175,12 @@ describe("saved searches", () => {
         expect(savedSearch.findMany.mock.calls[0][0]).toMatchObject({ where: { userId: seller } });
     });
     it("caps saved searches per user", async () => {
-        const { savedSearch, service } = make();
+        const { savedSearch, $queryRaw, service } = make();
         savedSearch.count.mockResolvedValue(20);
         await expect(service.create(seller, { name: "n", filters: { q: "a" }, alertEnabled: false })).rejects.toBeInstanceOf(UnprocessableEntityException);
         expect(savedSearch.create).not.toHaveBeenCalled();
+        // The user row is locked before counting.
+        expect($queryRaw.mock.invocationCallOrder[0]).toBeLessThan(savedSearch.count.mock.invocationCallOrder[0]);
     });
     it("matchNewListing returns matching alert searches, skips bad filters and the seller", async () => {
         const { savedSearch, service } = make();

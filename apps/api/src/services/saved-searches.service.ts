@@ -86,13 +86,15 @@ export class SavedSearchesService {
         userId: string,
         input: { name: string; filters: SavedSearchFilters; alertEnabled: boolean },
     ) {
-        const count = await this.prisma.savedSearch.count({ where: { userId } });
-        if (count >= MAX_SAVED_SEARCHES)
-            throw new UnprocessableEntityException(
-                "Saved search limit reached",
-            );
-        const row = await this.prisma.savedSearch.create({
-            data: { userId, ...input },
+        const row = await this.prisma.$transaction(async (tx) => {
+            // Serialize per user so parallel requests cannot pass the limit.
+            await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+            const count = await tx.savedSearch.count({ where: { userId } });
+            if (count >= MAX_SAVED_SEARCHES)
+                throw new UnprocessableEntityException(
+                    "Saved search limit reached",
+                );
+            return tx.savedSearch.create({ data: { userId, ...input } });
         });
         return view(row);
     }

@@ -69,8 +69,11 @@ export class ProductReviewsController {
         description:
             "Review detail; inspection reports are observations, never verdicts",
     })
-    detail(@Param("id", ParseUUIDPipe) id: string) {
-        return this.reviews.detail(id);
+    detail(
+        @Param("id", ParseUUIDPipe) id: string,
+        @CurrentUser() user: UserProfile,
+    ) {
+        return this.reviews.detail(id, user.id);
     }
     @Get(":id/images/:imageId")
     @Header("Cache-Control", "no-store")
@@ -81,11 +84,12 @@ export class ProductReviewsController {
     async image(
         @Param("id", ParseUUIDPipe) id: string,
         @Param("imageId", ParseUUIDPipe) imageId: string,
+        @CurrentUser() user: UserProfile,
         @Res() response: Response,
     ) {
         return this.send(
             response,
-            await this.reviews.image(id, imageId, false),
+            await this.reviews.image(id, imageId, false, user.id),
         );
     }
     @Get(":id/originals/:imageId")
@@ -97,9 +101,13 @@ export class ProductReviewsController {
     async original(
         @Param("id", ParseUUIDPipe) id: string,
         @Param("imageId", ParseUUIDPipe) imageId: string,
+        @CurrentUser() user: UserProfile,
         @Res() response: Response,
     ) {
-        return this.send(response, await this.reviews.image(id, imageId, true));
+        return this.send(
+            response,
+            await this.reviews.image(id, imageId, true, user.id),
+        );
     }
     private send(response: Response, image: { bytes: Buffer; mime: string }) {
         response.setHeader("Content-Type", image.mime);

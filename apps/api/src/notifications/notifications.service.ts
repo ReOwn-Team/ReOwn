@@ -7,7 +7,8 @@ export type NotificationType =
     | "order_update"
     | "review_received"
     | "moderation"
-    | "price_drop";
+    | "price_drop"
+    | "saved_search_match";
 
 /** Stored in `notifications.payload`; the web renders title/body and links to href. */
 export interface NotificationPayload {
