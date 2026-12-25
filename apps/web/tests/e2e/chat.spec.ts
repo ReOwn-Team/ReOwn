@@ -338,7 +338,12 @@ test("header badge announces unread messages and clears once the thread is read"
         ? page.getByRole("button", { name: /^Mở menu điều hướng/ })
         : page.getByRole("button", { name: /^Tài khoản / });
     await expect(trigger).toHaveAccessibleName(/2 tin nhắn chưa đọc$/);
-    await expect(trigger.locator(".unread-badge")).toHaveText("2");
+    // Phones show the count once, on the dock; the hamburger only announces it.
+    const badge = mobile
+        ? page.getByRole("navigation", { name: "Điều hướng mobile" }).locator(".unread-badge")
+        : trigger.locator(".unread-badge");
+    await expect(badge).toContainText("2");
+    if (mobile) await expect(trigger.locator(".unread-badge")).toHaveCount(0);
 
     await trigger.click();
     const link = mobile
@@ -351,5 +356,5 @@ test("header badge announces unread messages and clears once the thread is read"
     await expect(page.getByRole("log", { name: "Tin nhắn" })).toContainText("giảm giá");
     // Reading the thread marks it read and the shared badge refreshes at once.
     await expect(trigger).not.toHaveAccessibleName(/chưa đọc/);
-    await expect(trigger.locator(".unread-badge")).toHaveCount(0);
+    await expect(badge).toHaveCount(0);
 });
