@@ -15,6 +15,7 @@ const product: ApiProduct = {
   status: "published",
   reviewStatus: "approved",
   revision: 1,
+  purchaseVersion: 0,
   rejectionReason: null,
   seller: {
     id: "031c2768-ac31-4000-8000-000000000001",

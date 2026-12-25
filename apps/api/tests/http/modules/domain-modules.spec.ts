@@ -11,8 +11,10 @@ import { ProductsModule } from "../../../src/modules/products.module";
 import { PrismaService } from "../../../src/prisma/prisma.service";
 import { ProductStorageService } from "../../../src/storage/product-storage.service";
 import { StorageModule } from "../../../src/storage/storage.module";
+import { AccessTokenProvider } from "../../../src/providers/access-token.provider";
 
 describe("domain module boundaries", () => {
+
     it("registers marketplace independently of credit", () => {
         const imports = Reflect.getMetadata("imports", AppModule) as unknown[];
         expect(imports).toEqual(expect.arrayContaining([CreditModule, MarketplaceModule]));
@@ -25,6 +27,7 @@ describe("domain module boundaries", () => {
     it("shares one storage instance between product and user features", async () => {
         const module = await Test.createTestingModule({ imports: [UsersModule, ProductsModule] })
             .overrideProvider(PrismaService).useValue({})
+            .overrideProvider(AccessTokenProvider).useValue({})
             .compile();
         try {
             const instances = [...module.get(ProductStorageService, { each: true })];

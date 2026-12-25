@@ -326,6 +326,8 @@ async function install(
                 id: existing?.id ?? data.requestId ?? crypto.randomUUID(),
                 reviewStatus: "pending",
                 revision: (existing?.revision ?? 0) + 1,
+                purchaseVersion: existing ? existing.purchaseVersion + 1 : 0,
+
                 rejectionReason: null,
                 title: data.title,
                 category: data.category,
