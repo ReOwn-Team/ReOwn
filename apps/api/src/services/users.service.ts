@@ -1,6 +1,7 @@
 import {
     ConflictException,
     Injectable,
+    Optional,
     UnauthorizedException,
     UnprocessableEntityException,
 } from "@nestjs/common";
@@ -20,6 +21,7 @@ import type { AuthSessionResult, UserProfile } from "../models/user.model";
 import type { SessionGrant } from "../models/session.model";
 import { SessionsService } from "./sessions.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { SessionEventsService } from "../redis/session-events.service";
 import {
     ACCESS_TOKEN_TTL_SECONDS,
     AccessTokenProvider,
@@ -33,6 +35,7 @@ export class UsersService {
         private readonly passwords: PasswordProvider,
         private readonly tokens: AccessTokenProvider,
         private readonly sessions: SessionsService,
+        @Optional() private readonly events?: SessionEventsService,
     ) {}
 
     private sessionResponse(
@@ -212,7 +215,7 @@ export class UsersService {
         keepFamilyId?: string,
     ): Promise<string> {
         const newHash = await this.passwords.hash(newPassword);
-        return this.prisma.$transaction(async (tx) => {
+        const email = await this.prisma.$transaction(async (tx) => {
             const user = await tx.user.findUnique({
                 where: { id },
                 select: { email: true, status: true, passwordHash: true },
@@ -232,6 +235,8 @@ export class UsersService {
             await this.sessions.revokeAllForUser(id, keepFamilyId, tx);
             return user.email;
         });
+        this.events?.publish({ userId: id, keepFamilyId });
+        return email;
     }
 
     /** Completes a reset: revokes ALL sessions. Returns the account email. */

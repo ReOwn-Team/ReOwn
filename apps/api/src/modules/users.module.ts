@@ -24,10 +24,11 @@ import { AuthCookieProvider } from "../providers/auth-cookie.provider";
 import { CookieCsrfGuard } from "../guards/cookie-csrf.guard";
 import { SessionsService } from "../services/sessions.service";
 import { AccessTokenGuard } from "../guards/access-token.guard";
+import { createAuthRateLimit } from "../middlewares/auth-rate-limit.middleware";
 import {
-    createAuthIdentifierRateLimit,
-    createAuthRateLimit,
-} from "../middlewares/auth-rate-limit.middleware";
+    AuthIdentifierLimitGuard,
+    PasswordForgotLimitGuard,
+} from "../guards/auth-identifier-limit.guard";
 import { PrismaModule } from "../prisma/prisma.module";
 import { AccessTokenProvider } from "../providers/access-token.provider";
 import { PasswordProvider } from "../providers/password.provider";
@@ -60,6 +61,8 @@ import { RedisService } from "../redis/redis.service";
         AuthCookieProvider,
         AccessTokenGuard,
         CookieCsrfGuard,
+        AuthIdentifierLimitGuard,
+        PasswordForgotLimitGuard,
     ],
     exports: [
         AccessTokenProvider,
@@ -77,9 +80,6 @@ export class UsersModule implements NestModule {
                 createAuthRateLimit(
                     10,
                     this.redis.createRateLimitStore("credentials"),
-                ),
-                ...createAuthIdentifierRateLimit(undefined, (slot) =>
-                    this.redis.createRateLimitStore(`identifier-${slot}`),
                 ),
             )
             .forRoutes(
@@ -110,18 +110,13 @@ export class UsersModule implements NestModule {
                     version: "1",
                 },
             );
-        // Password reset/change: per-IP limiter plus a per-email limiter on forgot
-        // (the body carries `email`), so rotating IPs cannot mail-bomb one inbox.
+        // Password reset/change: per-IP limiter. Per-email budgets are guards on
+        // the routes, so that they run after the CSRF and captcha checks.
         consumer
             .apply(
                 createAuthRateLimit(
                     10,
                     this.redis.createRateLimitStore("password"),
-                ),
-                ...createAuthIdentifierRateLimit(5, (slot) =>
-                    this.redis.createRateLimitStore(
-                        `password-identifier-${slot}`,
-                    ),
                 ),
             )
             .forRoutes({

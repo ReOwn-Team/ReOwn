@@ -29,6 +29,7 @@ import {
     type ResetPasswordDto,
 } from "../dtos/password.dto";
 import { AccessTokenGuard } from "../guards/access-token.guard";
+import { PasswordForgotLimitGuard } from "../guards/auth-identifier-limit.guard";
 import { CookieCsrfGuard } from "../guards/cookie-csrf.guard";
 import type { UserProfile } from "../models/user.model";
 import {
@@ -49,7 +50,7 @@ export class PasswordResetController {
     constructor(private readonly otp: OtpAuthService) {}
 
     @Post("forgot")
-    @UseGuards(HcaptchaGuard)
+    @UseGuards(HcaptchaGuard, PasswordForgotLimitGuard)
     @HttpCode(HttpStatus.ACCEPTED)
     @Header("Cache-Control", "no-store")
     @ApiOperation({

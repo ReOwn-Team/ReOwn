@@ -25,7 +25,7 @@ describe("auth rate limiting", () => {
         app.use(express.json());
         app.post(
             "/login",
-            createAuthRateLimit(100),
+            createAuthRateLimit(1000),
             ...createAuthIdentifierRateLimit(3),
             (_req, res) => {
                 res.status(200).json({ ok: true });
@@ -53,20 +53,39 @@ describe("auth rate limiting", () => {
         });
     }
 
-    it("limits a single identifier even when the client IP rotates", async () => {
+    it("gives each client its own budget for an identifier", async () => {
         for (let i = 0; i < 3; i++) {
-            expect((await post({ identifier: "A@Example.com" }, `1.1.1.${i}`)).status).toBe(200);
+            expect((await post({ identifier: "A@Example.com" }, "1.1.1.1")).status).toBe(200);
         }
-        const blocked = await post({ identifier: " a@example.com " }, "9.9.9.9");
+        const blocked = await post({ identifier: " a@example.com " }, "1.1.1.1");
         expect(blocked.status).toBe(429);
-        // A different identifier from a new IP is unaffected.
-        expect((await post({ identifier: "b@example.com" }, "9.9.9.9")).status).toBe(200);
+        expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+        // Another client, or another identifier, is unaffected.
+        expect((await post({ identifier: "a@example.com" }, "9.9.9.9")).status).toBe(200);
+        expect((await post({ identifier: "b@example.com" }, "1.1.1.1")).status).toBe(200);
+    });
+
+    it("caps one identifier across many clients", async () => {
+        const statuses: number[] = [];
+        for (let i = 0; i < 101; i++) {
+            const res = await post({ identifier: "c@example.com" }, `7.7.${Math.floor(i / 50)}.${i % 50}`);
+            statuses.push(res.status);
+        }
+        expect(statuses.slice(0, 100).every((s) => s === 200)).toBe(true);
+        expect(statuses[100]).toBe(429);
+    });
+
+    it("does not let a blocked client use up the shared ceiling", async () => {
+        for (let i = 0; i < 120; i++) {
+            await post({ identifier: "d@example.com" }, "8.8.8.8");
+        }
+        expect((await post({ identifier: "d@example.com" }, "8.8.4.4")).status).toBe(200);
     });
 
     it("limits by phone with formatting differences normalised", async () => {
         const formats = ["+84 901-234-567", "+84901234567", "+84 (901) 234567"];
         for (const [i, phone] of formats.entries()) {
-            expect((await post({ phone }, `2.2.2.${i}`)).status).toBe(200);
+            expect((await post({ phone }, "3.3.3.3")).status).toBe(200);
         }
         expect((await post({ identifier: "+84901234567" }, "3.3.3.3")).status).toBe(429);
         expect((await post({ identifier: "+84999999999" }, "3.3.3.3")).status).toBe(200);
@@ -104,7 +123,7 @@ describe("auth rate limiting", () => {
         createAuthRateLimit(10);
         createAuthIdentifierRateLimit(5);
         expect(storeNames).toEqual(
-            expect.arrayContaining(["ip-10", "identifier-primary", "identifier-secondary"]),
+            expect.arrayContaining(["ip-10", "identifier-primary", "identifier-primary-all", "identifier-secondary", "identifier-secondary-all"]),
         );
     });
 });

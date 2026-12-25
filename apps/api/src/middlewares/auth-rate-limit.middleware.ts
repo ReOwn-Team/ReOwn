@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { HttpException, HttpStatus } from "@nestjs/common";
 import type { Request } from "express";
 import { ipKeyGenerator, rateLimit, type Store } from "express-rate-limit";
 
@@ -98,8 +99,14 @@ const extractors = {
         (keyOf(b.identifier) ?? keyOf(b.email)) ? keyOf(b.phone) : undefined,
 };
 
+/** Ceiling per identifier across all clients, per window. */
+export const IDENTIFIER_GLOBAL_LIMIT = 100;
+
+type Slot = keyof typeof extractors;
+
 function createIdentifierLimit(
-    slot: keyof typeof extractors,
+    slot: Slot,
+    scope: "client" | "all",
     limit: number,
     store?: Store,
 ) {
@@ -109,13 +116,27 @@ function createIdentifierLimit(
     return rateLimit({
         windowMs: WINDOW_MS,
         limit,
+        passOnStoreError: false,
         standardHeaders: "draft-8",
         legacyHeaders: false,
-        store: store ?? storeFactory(`identifier-${slot}`),
+        store:
+            store ??
+            storeFactory(
+                `identifier-${slot}${scope === "all" ? "-all" : ""}`,
+            ),
         // Requests without a usable identifier are left to the per-IP limiter.
         skip: (req) => extract(bodyOf(req)) === undefined,
-        keyGenerator: (req) => extract(bodyOf(req)) ?? "none",
-        message,
+        // Both scopes may share one Redis prefix, so the key carries the scope.
+        keyGenerator: (req) => {
+            const id = createHash("sha256")
+                .update(extract(bodyOf(req)) ?? "none")
+                .digest("hex");
+            return scope === "all"
+                ? `all:${id}`
+                : `client:${id}:${authRateLimitKey(req)}`;
+        },
+        handler: (_req, _res, next) =>
+            next(new HttpException(message, HttpStatus.TOO_MANY_REQUESTS)),
     });
 }
 
@@ -127,18 +148,19 @@ export function readIdentifierLimit(
 }
 
 /**
- * Per-identifier (email/phone) limiters, so an attacker rotating IPs cannot
- * brute-force a single account. Apply after the per-IP limiter; relies on the
- * JSON body being parsed already (Nest does this). Limit:
- * AUTH_IDENTIFIER_RATE_LIMIT per 15 minutes (default 10).
+ * Per-identifier (email/phone) limiters. They count only requests that reach
+ * them, so run them after CSRF and captcha checks. The main budget is per
+ * identifier and client (AUTH_IDENTIFIER_RATE_LIMIT per 15 minutes, default
+ * 10); a much higher ceiling per identifier covers rotating clients. The order
+ * matters: a client over its own budget does not consume the shared ceiling.
  */
 export function createAuthIdentifierRateLimit(
     limit = readIdentifierLimit(),
-    storeFor: (slot: "primary" | "secondary") => Store | undefined = () =>
-        undefined,
+    storeFor: (slot: Slot) => Store | undefined = () => undefined,
 ) {
-    return [
-        createIdentifierLimit("primary", limit, storeFor("primary")),
-        createIdentifierLimit("secondary", limit, storeFor("secondary")),
-    ];
+    const ceiling = Math.max(IDENTIFIER_GLOBAL_LIMIT, limit);
+    return (["primary", "secondary"] as const).flatMap((slot) => [
+        createIdentifierLimit(slot, "client", limit, storeFor(slot)),
+        createIdentifierLimit(slot, "all", ceiling, storeFor(slot)),
+    ]);
 }
