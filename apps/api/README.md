@@ -10,7 +10,7 @@ Future search and AI options include PostgreSQL full-text search first, Elastics
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `TRUST_PROXY` | unset (no proxy trusted) | Number of reverse-proxy hops in front of the API (e.g. `1`) or an Express address list (`loopback`). `true` is rejected. Set it correctly in production, otherwise per-IP rate limits see the proxy's IP. |
-| `AUTH_IDENTIFIER_RATE_LIMIT` | `10` | Max register/login attempts per email/phone per 15 minutes, in addition to the per-IP limit. |
+| `AUTH_IDENTIFIER_RATE_LIMIT` | `10` | Max register/login attempts per email/phone per client per 15 minutes, in addition to the per-IP limit. |
 | `PASSWORD_HASH_CONCURRENCY` | `2` | Max simultaneous scrypt derivations; extra requests queue. |
 
 Rate-limit counters are in-memory per process by default. For multiple instances,

@@ -25,7 +25,7 @@ export class PushController {
     @ApiOperation({ operationId: "pushSubscribe", summary: "Register or update a push subscription (maximum 10 per user)" })
     @ApiBody({ schema: { type: "object", additionalProperties: false, required: ["endpoint", "keys"], properties: { endpoint, keys: { type: "object", additionalProperties: false, required: ["p256dh", "auth"], properties: { p256dh: { type: "string" }, auth: { type: "string" } } } } } })
     @ApiResponse({ status: 204, description: "Subscription saved" })
-    @ApiErrors(400, 401, 409, 500)
+    @ApiErrors(400, 401, 409, 429, 500)
     subscribe(@CurrentUser() user: UserProfile, @Body(new ZodValidationPipe(pushSubscriptionSchema)) body: PushSubscriptionInput) {
         return this.push.subscribe(user.id, body);
     }

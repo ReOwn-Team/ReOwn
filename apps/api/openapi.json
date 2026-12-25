@@ -65,6 +65,10 @@
       "CreateOrderRequest": {
         "additionalProperties": false,
         "properties": {
+          "expectedPrice": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "fulfillmentMethod": {
             "default": "meetup",
             "enum": [
@@ -2220,6 +2224,10 @@
                 "nullable": true,
                 "type": "string"
               },
+              "moderationLockedAt": {
+                "nullable": true,
+                "type": "string"
+              },
               "reviewStatus": {
                 "enum": [
                   "not_required",
@@ -2237,7 +2245,8 @@
             "required": [
               "revision",
               "reviewStatus",
-              "deletedAt"
+              "deletedAt",
+              "moderationLockedAt"
             ],
             "type": "object"
           },
@@ -2912,7 +2921,39 @@
           },
           "reviews": {
             "items": {
-              "$ref": "#/components/schemas/ReviewResponse"
+              "properties": {
+                "comment": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "rating": {
+                  "maximum": 5,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "revieweeId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "reviewerName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "revieweeId",
+                "reviewerName",
+                "rating",
+                "comment",
+                "createdAt"
+              ],
+              "type": "object"
             },
             "type": "array"
           },
@@ -4559,6 +4600,100 @@
         "summary": "Admin: approve or reject; verified identity evidence is retained for authorised repayment and dispute handling",
         "tags": [
           "kyc-admin"
+        ]
+      }
+    },
+    "/api/v1/admin/moderation/products/{id}/unlock": {
+      "post": {
+        "operationId": "adminProductUnlock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid JSON or request validation failed; unknown fields are rejected."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "CSRF policy rejected the Origin or X-ReOwn-Client header; this is not a login failure."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Resource not found or not owned by the current user."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Unexpected server or database error."
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Lift the moderation lock on a listing (audited)",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -10040,7 +10175,7 @@
             "accessToken": []
           }
         ],
-        "summary": "Buyer confirms receipt and cash paid; completes the order",
+        "summary": "Buyer confirms receipt and cash paid after the seller's handover; completes the order",
         "tags": [
           "orders"
         ]
@@ -10210,6 +10345,16 @@
               }
             },
             "description": "An account with these details already exists; the conflicting field is not disclosed."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "The request was understood but the content cannot be used (for example, KYC photos that must be retaken). The body carries a machine-readable error code and reasons."
           },
           "500": {
             "content": {
@@ -12335,6 +12480,24 @@
               }
             },
             "description": "An account with these details already exists; the conflicting field is not disclosed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded. Observe Retry-After before retrying.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "500": {
             "content": {

@@ -161,6 +161,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/moderation/products/{id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lift the moderation lock on a listing (audited) */
+        post: operations["adminProductUnlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/product-reviews": {
         parameters: {
             query?: never;
@@ -1034,7 +1051,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Buyer confirms receipt and cash paid; completes the order */
+        /** Buyer confirms receipt and cash paid after the seller's handover; completes the order */
         post: operations["ordersReceive"];
         delete?: never;
         options?: never;
@@ -1562,6 +1579,7 @@ export interface components {
             newPassword: string;
         };
         CreateOrderRequest: {
+            expectedPrice?: number;
             /**
              * @default meetup
              * @enum {string}
@@ -2012,6 +2030,7 @@ export interface components {
             }[];
             product: {
                 deletedAt: string | null;
+                moderationLockedAt: string | null;
                 /** @enum {string} */
                 reviewStatus: "not_required" | "pending" | "seller_confirmation" | "approved" | "rejected";
                 revision: number;
@@ -2183,7 +2202,16 @@ export interface components {
                 reliable: boolean;
                 reviewCount: number;
             };
-            reviews: components["schemas"]["ReviewResponse"][];
+            reviews: {
+                comment: string;
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                rating: number;
+                /** Format: uuid */
+                revieweeId: string;
+                reviewerName: string;
+            }[];
             user: {
                 displayName: string;
                 /** Format: uuid */
@@ -3147,6 +3175,74 @@ export interface operations {
             };
             /** @description An account with these details already exists; the conflicting field is not disclosed. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    adminProductUnlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description CSRF policy rejected the Origin or X-ReOwn-Client header; this is not a login failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6898,6 +6994,15 @@ export interface operations {
                     "application/json": components["schemas"]["HttpError"];
                 };
             };
+            /** @description The request was understood but the content cannot be used (for example, KYC photos that must be retaken). The body carries a machine-readable error code and reasons. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
             /** @description Unexpected server or database error. */
             500: {
                 headers: {
@@ -8213,6 +8318,17 @@ export interface operations {
             /** @description An account with these details already exists; the conflicting field is not disclosed. */
             409: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Rate limit exceeded. Observe Retry-After before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds before retrying */
+                    "Retry-After"?: string;
                     [name: string]: unknown;
                 };
                 content: {
