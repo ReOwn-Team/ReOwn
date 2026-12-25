@@ -33,6 +33,7 @@ import { UsersController } from "../../../src/controllers/users.controller";
 
 const userId = "f47221b7-a23b-44bb-9c42-cfc153728910";
 const familyId = "a2400f82-d6b8-4b56-a144-83abb002d939";
+const activeWhere = { id: userId, status: "active", sessions: { some: { familyId, revokedAt: null, expiresAt: { gt: expect.any(Date) } } } };
 const session = {
     userId,
     familyId,
@@ -145,6 +146,7 @@ describe("UsersController (HTTP)", () => {
     const sessions = {
         create: jest.fn<SessionsService["create"]>(),
         assertActive: jest.fn<SessionsService["assertActive"]>(),
+        lockUser: jest.fn<SessionsService["lockUser"]>(),
     };
 
     beforeAll(async () => {
@@ -163,7 +165,10 @@ describe("UsersController (HTTP)", () => {
                 AuthCookieProvider,
                 CookieCsrfGuard,
                 HcaptchaGuard,
-                { provide: HcaptchaProvider, useValue: { verify: async () => {} } },
+                {
+                    provide: HcaptchaProvider,
+                    useValue: { verify: async () => {} },
+                },
                 AccessTokenGuard,
                 PrismaService,
                 PasswordProvider,
@@ -524,7 +529,11 @@ describe("UsersController (HTTP)", () => {
             );
             expect(response.setCookie).toContain("HttpOnly");
             expect(response.setCookie).toContain("Path=/api/v1/auth");
-            expect(sessions.create).toHaveBeenCalledWith(userId);
+            expect(sessions.create).toHaveBeenCalledWith(
+                userId,
+                expect.anything(),
+            );
+            expect(sessions.create.mock.calls[0][1]).toBe(prisma);
             expect(response.body).not.toHaveProperty("user.passwordHash");
             expect(response.body).not.toHaveProperty("user.password");
             expect(prisma.user.findUnique).toHaveBeenCalledTimes(2);
@@ -699,11 +708,9 @@ describe("UsersController (HTTP)", () => {
 
     describe("current-account authentication", () => {
         it.each(["GET", "PATCH"])(
-            "rejects a revoked family before loading the user on %s",
+            "rejects a revoked family in the profile lookup on %s",
             async (method) => {
-                sessions.assertActive.mockRejectedValue(
-                    new UnauthorizedException(),
-                );
+                prisma.user.findUnique.mockResolvedValue(null);
                 const response = await request(
                     "/me",
                     method,
@@ -712,14 +719,9 @@ describe("UsersController (HTTP)", () => {
                 );
                 expect(response.status).toBe(401);
                 expect(tokens.verify).toHaveBeenCalledWith("valid-token");
-                expect(sessions.assertActive).toHaveBeenCalledWith(
-                    userId,
-                    familyId,
-                );
-                expect(tokens.verify.mock.invocationCallOrder[0]).toBeLessThan(
-                    sessions.assertActive.mock.invocationCallOrder[0],
-                );
-                expect(prisma.user.findUnique).not.toHaveBeenCalled();
+                expect(sessions.assertActive).not.toHaveBeenCalled();
+                expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: activeWhere, select: safeSelect });
+                expect(tokens.verify.mock.invocationCallOrder[0]).toBeLessThan(prisma.user.findUnique.mock.invocationCallOrder[0]);
                 expect(prisma.user.update).not.toHaveBeenCalled();
             },
         );
@@ -831,7 +833,7 @@ describe("UsersController (HTTP)", () => {
                 expect(tokens.verify).toHaveBeenCalledWith("valid-token");
                 expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
                 expect(prisma.user.findUnique).toHaveBeenCalledWith({
-                    where: { id: userId },
+                    where: activeWhere,
                     select: safeSelect,
                 });
                 expect(prisma.user.update).not.toHaveBeenCalled();
@@ -857,19 +859,11 @@ describe("UsersController (HTTP)", () => {
             expect(response.body).not.toHaveProperty("password");
             expect(tokens.verify).toHaveBeenCalledTimes(1);
             expect(tokens.verify).toHaveBeenCalledWith("valid-token");
-            expect(sessions.assertActive).toHaveBeenCalledWith(
-                userId,
-                familyId,
-            );
-            expect(tokens.verify.mock.invocationCallOrder[0]).toBeLessThan(
-                sessions.assertActive.mock.invocationCallOrder[0],
-            );
-            expect(
-                sessions.assertActive.mock.invocationCallOrder[0],
-            ).toBeLessThan(prisma.user.findUnique.mock.invocationCallOrder[0]);
+            expect(sessions.assertActive).not.toHaveBeenCalled();
+            expect(tokens.verify.mock.invocationCallOrder[0]).toBeLessThan(prisma.user.findUnique.mock.invocationCallOrder[0]);
             expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
             expect(prisma.user.findUnique).toHaveBeenCalledWith({
-                where: { id: userId },
+                where: activeWhere,
                 select: safeSelect,
             });
             expect(prisma.user.update).not.toHaveBeenCalled();
@@ -897,19 +891,11 @@ describe("UsersController (HTTP)", () => {
             expect(response.body).not.toHaveProperty("password");
             expect(tokens.verify).toHaveBeenCalledTimes(1);
             expect(tokens.verify).toHaveBeenCalledWith("valid-token");
-            expect(sessions.assertActive).toHaveBeenCalledWith(
-                userId,
-                familyId,
-            );
-            expect(tokens.verify.mock.invocationCallOrder[0]).toBeLessThan(
-                sessions.assertActive.mock.invocationCallOrder[0],
-            );
-            expect(
-                sessions.assertActive.mock.invocationCallOrder[0],
-            ).toBeLessThan(prisma.user.findUnique.mock.invocationCallOrder[0]);
+            expect(sessions.assertActive).not.toHaveBeenCalled();
+            expect(tokens.verify.mock.invocationCallOrder[0]).toBeLessThan(prisma.user.findUnique.mock.invocationCallOrder[0]);
             expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
             expect(prisma.user.findUnique).toHaveBeenCalledWith({
-                where: { id: userId },
+                where: activeWhere,
                 select: safeSelect,
             });
             expect(prisma.user.update).toHaveBeenCalledTimes(1);

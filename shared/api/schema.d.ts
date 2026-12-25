@@ -4,6 +4,30 @@
  */
 
 export interface paths {
+    "/api/v1/admin/credit/users/{id}/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a user's credit wallet
+         * @description The wallet is persisted; financial settlement is mocked.
+         */
+        get: operations["adminCreditLimitGet"];
+        /**
+         * Set a user's credit limit (audited)
+         * @description expectedCreditLimit must match the current limit under lock or the request returns 409. After an ambiguous response, read the current wallet before deciding whether to retry. The limit cannot be reduced below outstanding principal. Financial settlement is mocked.
+         */
+        put: operations["adminCreditLimitSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/kyc": {
         parameters: {
             query?: never;
@@ -305,6 +329,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the current user's password */
+        post: operations["passwordChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a password reset */
+        post: operations["passwordResetConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a password reset code */
+        post: operations["passwordResetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -325,6 +400,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credit/installments/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate repayment of the next installment
+         * @description A successful same-key retry returns the current installment state, not a stored response snapshot. Keys are buyer-scoped; using one for another installment returns 409. Failed attempts do not reserve the key.
+         */
+        post: operations["creditInstallmentPay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read own wallet and one bounded page of plans from a single database snapshot */
+        get: operations["creditOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List own credit installment plans
+         * @description Plans are persisted; repayment settlement is mocked.
+         */
+        get: operations["creditPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/plans/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a bounded page of own repayment plans */
+        get: operations["creditPlansPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Purchase a listing using credit
+         * @description The order and installment plan are persisted, and the real listing is marked sold; financial settlement is mocked and no funds move. The server checks expectedPrice and expectedPurchaseVersion against the locked product and returns 409 on changes. Idempotency keys are buyer-scoped; retries must use identical content including both preconditions. A successful retry returns current order and installment state. Keys from purchases made before version checking cannot be verified and return 409. Failed attempts do not reserve the key.
+         */
+        post: operations["creditPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/purchases/by-key/{idempotencyKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find your committed credit purchase by idempotency key
+         * @description Returns current order and installment state. A 404 can mean a purchase is still in flight; it does not prove the purchase failed or will not commit. Keys are scoped to the authenticated buyer. Financial settlement is mocked.
+         */
+        get: operations["creditPurchaseByKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List own credit sales; seller payout is mocked in full */
+        get: operations["creditSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/sales/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read own sale summaries without recipient contact or address data */
+        get: operations["creditSalesPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read own credit wallet
+         * @description The wallet is persisted; financial settlement is mocked.
+         */
+        get: operations["creditWallet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -337,6 +580,26 @@ export interface paths {
          * @description Reports process liveness, not database readiness.
          */
         get: operations["healthCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check database and Redis readiness
+         * @description Requires Redis for OTP/session operation; does not change process liveness. Database checkout/query and Redis commands have driver deadlines.
+         */
+        get: operations["readinessCheck"];
         put?: never;
         post?: never;
         delete?: never;
@@ -380,6 +643,216 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/marketplace/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List own conversations */
+        get: operations["marketplaceConversations"];
+        put?: never;
+        /** Start or retrieve a product conversation */
+        post: operations["marketplaceConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/conversations/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recent conversation messages */
+        get: operations["marketplaceMessages"];
+        put?: never;
+        /** Send a screened, rate-limited message */
+        post: operations["marketplaceSendMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/conversations/{id}/messages/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a bounded page of conversation history */
+        get: operations["marketplaceMessagesPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a page of own conversations with public product context */
+        get: operations["marketplaceInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List own buyer and seller offers */
+        get: operations["marketplaceOffers"];
+        put?: never;
+        /** Submit an offer without reserving inventory */
+        post: operations["marketplaceCreateOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/offers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an offer as its buyer or seller
+         * @description Returns the stored offer even if the listing changed or sold; checkout independently validates its current eligibility.
+         */
+        get: operations["marketplaceOfferById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/offers/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seller accepts or rejects an offer */
+        post: operations["marketplaceDecideOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List own simulated credit orders as buyer or seller */
+        get: operations["marketplaceOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/orders/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a bounded page of own order summaries */
+        get: operations["marketplaceOrdersPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an own credit order */
+        get: operations["marketplaceOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/orders/{id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Buyer confirms delivery */
+        post: operations["marketplaceDeliver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marketplace/orders/{id}/shipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seller records manual shipment */
+        post: operations["marketplaceShip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/product-images/{id}": {
         parameters: {
             query?: never;
@@ -415,6 +888,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a filtered page of public product summaries */
+        get: operations["productsCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products/mine": {
         parameters: {
             query?: never;
@@ -424,6 +914,23 @@ export interface paths {
         };
         /** List the current seller's listings */
         get: operations["productsMine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/mine/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a filtered page of owned product summaries */
+        get: operations["productsMineCatalog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -579,6 +1086,27 @@ export interface paths {
          * @description Only displayName may be changed. IDs, email, phone, role, status, password and verification fields are rejected.
          */
         patch: operations["usersUpdateMe"];
+        trace?: never;
+    };
+    "/api/v1/users/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read my current uploaded avatar */
+        get: operations["usersGetAvatar"];
+        /**
+         * Replace my avatar
+         * @description Upload one JPEG, PNG or WebP image, up to 5 MiB. The server decodes and normalizes it to WebP; concurrent changes may return 409.
+         */
+        put: operations["usersUpdateAvatar"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/users/register": {
@@ -816,6 +1344,7 @@ export interface components {
             location: string;
             price: number;
             publishedAt: string | null;
+            purchaseVersion: number;
             rejectionReason: string | null;
             /** @enum {string} */
             reviewStatus: "not_required" | "pending" | "seller_confirmation" | "approved" | "rejected";
@@ -997,6 +1526,35 @@ export interface components {
             /** @enum {string} */
             status: "published" | "hidden" | "sold";
         };
+        ProductSummary: {
+            category: string;
+            condition: string;
+            /** Format: uuid */
+            id: string;
+            image: {
+                /** Format: uuid */
+                id: string;
+                url: string;
+            } | null;
+            imageCount: number;
+            location: string;
+            price: number;
+            publishedAt: string | null;
+            /** @enum {string} */
+            reviewStatus: "not_required" | "pending" | "seller_confirmation" | "approved" | "rejected";
+            seller: {
+                displayName: string;
+                /** Format: uuid */
+                id: string;
+            };
+            /** @enum {string} */
+            status: "published" | "hidden" | "sold";
+            title: string;
+        };
+        ProductSummaryPage: {
+            items: components["schemas"]["ProductSummary"][];
+            nextCursor: string | null;
+        };
         /** @description Name and email are trimmed before validation; email is lowercased. Phone uses E.164. Password is never trimmed. */
         RegisterUserRequest: {
             displayName: string;
@@ -1039,6 +1597,176 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adminCreditLimitGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        available: number;
+                        creditLimit: number;
+                        /** @enum {string} */
+                        currency: "VND";
+                        outstanding: number;
+                        /**
+                         * @description Financial settlement is mocked; wallet records are persisted.
+                         * @enum {boolean}
+                         */
+                        simulated: true;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Administrator role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    adminCreditLimitSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    creditLimit: number;
+                    expectedCreditLimit: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        available: number;
+                        creditLimit: number;
+                        /** @enum {string} */
+                        currency: "VND";
+                        outstanding: number;
+                        /**
+                         * @description Financial settlement is mocked; wallet records are persisted.
+                         * @enum {boolean}
+                         */
+                        simulated: true;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description CSRF policy rejected the Origin or X-ReOwn-Client header; this is not a login failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description An account with these details already exists; the conflicting field is not disclosed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
     kycReviewList: {
         parameters: {
             query?: {
@@ -1923,6 +2651,257 @@ export interface operations {
             };
         };
     };
+    passwordChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal CLIENT_ORIGIN. Browsers set this header automatically; do not override it from frontend JavaScript. */
+                Origin: string;
+                /** @description CSRF protection: send together with credentials: include and the configured Origin. */
+                "X-ReOwn-Client": "web";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currentPassword: string;
+                    newPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Password changed and refresh cookie cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description CSRF policy rejected the Origin or X-ReOwn-Client header; this is not a login failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Rate limit exceeded. Observe Retry-After before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description A required Redis or R2 storage dependency is unavailable or not configured. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    passwordResetConfirm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal CLIENT_ORIGIN. Browsers set this header automatically; do not override it from frontend JavaScript. */
+                Origin: string;
+                /** @description CSRF protection: send together with credentials: include and the configured Origin. */
+                "X-ReOwn-Client": "web";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    /** Format: email */
+                    email: string;
+                    newPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Password reset and refresh cookie cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description CSRF policy rejected the Origin or X-ReOwn-Client header; this is not a login failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Rate limit exceeded. Observe Retry-After before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description A required Redis or R2 storage dependency is unavailable or not configured. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    passwordResetRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly equal CLIENT_ORIGIN. Browsers set this header automatically; do not override it from frontend JavaScript. */
+                Origin: string;
+                /** @description CSRF protection: send together with credentials: include and the configured Origin. */
+                "X-ReOwn-Client": "web";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Request accepted without disclosing account existence. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description CSRF policy rejected the Origin or X-ReOwn-Client header; this is not a login failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Rate limit exceeded. Observe Retry-After before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description A required Redis or R2 storage dependency is unavailable or not configured. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
     authRefresh: {
         parameters: {
             query?: never;
@@ -1998,6 +2977,811 @@ export interface operations {
             };
         };
     };
+    creditInstallmentPay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amountDue: number;
+                        amountPaid: number | null;
+                        /** Format: date-time */
+                        dueAt: string;
+                        feeAmount: number;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        paidAt: string | null;
+                        /** Format: uuid */
+                        planId: string;
+                        principalAmount: number;
+                        sequenceNumber: number;
+                        status: string;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description An account with these details already exists; the conflicting field is not disclosed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    creditOverview: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        plans: {
+                            items: {
+                                /** Format: date-time */
+                                acceptedAt: string;
+                                financingFee: number;
+                                /** Format: uuid */
+                                id: string;
+                                installments: {
+                                    amountDue: number;
+                                    amountPaid: number | null;
+                                    /** Format: date-time */
+                                    dueAt: string;
+                                    feeAmount: number;
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: date-time */
+                                    paidAt: string | null;
+                                    /** Format: uuid */
+                                    planId: string;
+                                    principalAmount: number;
+                                    sequenceNumber: number;
+                                    status: string;
+                                }[];
+                                order: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    orderCode: string;
+                                    /** Format: uuid */
+                                    productId: string;
+                                    productSnapshot: {
+                                        [key: string]: unknown;
+                                    };
+                                    /** Format: uuid */
+                                    sellerId: string;
+                                    status: string;
+                                    totalPrice: number;
+                                };
+                                /** Format: uuid */
+                                orderId: string;
+                                principalAmount: number;
+                                status: number;
+                            }[];
+                            /** Format: uuid */
+                            nextBefore: string | null;
+                        };
+                        wallet: {
+                            available: number;
+                            creditLimit: number;
+                            /** @enum {string} */
+                            currency: "VND";
+                            outstanding: number;
+                            /**
+                             * @description Financial settlement is mocked; wallet records are persisted.
+                             * @enum {boolean}
+                             */
+                            simulated: true;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    creditPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        acceptedAt: string;
+                        financingFee: number;
+                        /** Format: uuid */
+                        id: string;
+                        installments: {
+                            amountDue: number;
+                            amountPaid: number | null;
+                            /** Format: date-time */
+                            dueAt: string;
+                            feeAmount: number;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            paidAt: string | null;
+                            /** Format: uuid */
+                            planId: string;
+                            principalAmount: number;
+                            sequenceNumber: number;
+                            status: string;
+                        }[];
+                        order: {
+                            /** Format: uuid */
+                            id: string;
+                            orderCode: string;
+                            /** Format: uuid */
+                            productId: string;
+                            productSnapshot: {
+                                [key: string]: unknown;
+                            };
+                            /** Format: uuid */
+                            sellerId: string;
+                            status: string;
+                            totalPrice: number;
+                        };
+                        /** Format: uuid */
+                        orderId: string;
+                        principalAmount: number;
+                        status: number;
+                    }[];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    creditPlansPage: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            acceptedAt: string;
+                            financingFee: number;
+                            /** Format: uuid */
+                            id: string;
+                            installments: {
+                                amountDue: number;
+                                amountPaid: number | null;
+                                /** Format: date-time */
+                                dueAt: string;
+                                feeAmount: number;
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                paidAt: string | null;
+                                /** Format: uuid */
+                                planId: string;
+                                principalAmount: number;
+                                sequenceNumber: number;
+                                status: string;
+                            }[];
+                            order: {
+                                /** Format: uuid */
+                                id: string;
+                                orderCode: string;
+                                /** Format: uuid */
+                                productId: string;
+                                productSnapshot: {
+                                    [key: string]: unknown;
+                                };
+                                /** Format: uuid */
+                                sellerId: string;
+                                status: string;
+                                totalPrice: number;
+                            };
+                            /** Format: uuid */
+                            orderId: string;
+                            principalAmount: number;
+                            status: number;
+                        }[];
+                        /** Format: uuid */
+                        nextBefore: string | null;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    creditPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    address: string;
+                    /** @description Previously displayed VND price; checked against the locked listing, not used as the sale price. */
+                    expectedPrice: number;
+                    /** @description purchaseVersion from the displayed product; checked while the listing is locked. */
+                    expectedPurchaseVersion: number;
+                    /** @enum {string} */
+                    fulfillment: "shipping";
+                    /** Format: uuid */
+                    idempotencyKey: string;
+                    /** @enum {integer} */
+                    installments: 3 | 6;
+                    /**
+                     * Format: uuid
+                     * @description Optional accepted offer owned by this buyer for this product and listing version.
+                     */
+                    offerId?: string;
+                    /** Format: uuid */
+                    productId: string;
+                    recipientName: string;
+                    recipientPhone: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        buyerId: string;
+                        /** Format: uuid */
+                        id: string;
+                        installmentPlans: {
+                            /** Format: date-time */
+                            acceptedAt: string;
+                            financingFee: number;
+                            /** Format: uuid */
+                            id: string;
+                            installments: {
+                                amountDue: number;
+                                amountPaid: number | null;
+                                /** Format: date-time */
+                                dueAt: string;
+                                feeAmount: number;
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                paidAt: string | null;
+                                /** Format: uuid */
+                                planId: string;
+                                principalAmount: number;
+                                sequenceNumber: number;
+                                status: string;
+                            }[];
+                            /** Format: uuid */
+                            orderId: string;
+                            principalAmount: number;
+                            status: number;
+                        }[];
+                        orderCode: string;
+                        /** Format: uuid */
+                        productId: string;
+                        /** Format: uuid */
+                        sellerId: string;
+                        /** @description Financial settlement is mocked; the order and plan are persisted. */
+                        simulated: boolean;
+                        status: string;
+                        totalPrice: number;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description An account with these details already exists; the conflicting field is not disclosed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    creditPurchaseByKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                idempotencyKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        buyerId: string;
+                        /** Format: uuid */
+                        id: string;
+                        installmentPlans: {
+                            /** Format: date-time */
+                            acceptedAt: string;
+                            financingFee: number;
+                            /** Format: uuid */
+                            id: string;
+                            installments: {
+                                amountDue: number;
+                                amountPaid: number | null;
+                                /** Format: date-time */
+                                dueAt: string;
+                                feeAmount: number;
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                paidAt: string | null;
+                                /** Format: uuid */
+                                planId: string;
+                                principalAmount: number;
+                                sequenceNumber: number;
+                                status: string;
+                            }[];
+                            /** Format: uuid */
+                            orderId: string;
+                            principalAmount: number;
+                            status: number;
+                        }[];
+                        orderCode: string;
+                        /** Format: uuid */
+                        productId: string;
+                        /** Format: uuid */
+                        sellerId: string;
+                        /** @description Financial settlement is mocked; the order and plan are persisted. */
+                        simulated: boolean;
+                        status: string;
+                        totalPrice: number;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    creditSales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        buyerId: string;
+                        deliveryAddress: {
+                            address: string;
+                        } | null;
+                        /**
+                         * @description 0 = meetup, 1 = shipping
+                         * @enum {integer}
+                         */
+                        fulfillmentMethod: 0 | 1;
+                        /** Format: uuid */
+                        id: string;
+                        meetupLocation: string | null;
+                        orderCode: string;
+                        /** Format: uuid */
+                        productId: string;
+                        recipientName: string;
+                        recipientPhone: string;
+                        /** Format: uuid */
+                        sellerId: string;
+                        /**
+                         * @description Financial settlement is mocked; the sale is persisted.
+                         * @enum {boolean}
+                         */
+                        simulated: true;
+                        /** @description Simulated seller payout; no real transfer occurred. */
+                        simulatedPayout: {
+                            amount: number;
+                            /** Format: date-time */
+                            paidAt: string;
+                            /** @enum {string} */
+                            status: "paid";
+                        } | null;
+                        status: string;
+                        totalPrice: number;
+                    }[];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    creditSalesPage: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            buyerId: string;
+                            /** Format: uuid */
+                            id: string;
+                            orderCode: string;
+                            /** Format: uuid */
+                            productId: string;
+                            /** Format: uuid */
+                            sellerId: string;
+                            /** @enum {boolean} */
+                            simulated: true;
+                            simulatedPayout: {
+                                amount: number;
+                                /** Format: date-time */
+                                paidAt: string;
+                                status: string;
+                            } | null;
+                            status: string;
+                            totalPrice: number;
+                        }[];
+                        /** Format: uuid */
+                        nextBefore: string | null;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    creditWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        available: number;
+                        creditLimit: number;
+                        /** @enum {string} */
+                        currency: "VND";
+                        outstanding: number;
+                        /**
+                         * @description Financial settlement is mocked; wallet records are persisted.
+                         * @enum {boolean}
+                         */
+                        simulated: true;
+                    };
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
     healthCheck: {
         parameters: {
             query?: never;
@@ -2013,6 +3797,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    readinessCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dependencies: {
+                            /** @enum {string} */
+                            database: "up" | "down";
+                            /** @enum {string} */
+                            redis: "up" | "down";
+                        };
+                        /** @enum {string} */
+                        status: "ready" | "not_ready";
+                    };
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dependencies: {
+                            /** @enum {string} */
+                            database: "up" | "down";
+                            /** @enum {string} */
+                            redis: "up" | "down";
+                        };
+                        /** @enum {string} */
+                        status: "ready" | "not_ready";
+                    };
                 };
             };
         };
@@ -2198,6 +4027,1182 @@ export interface operations {
             };
         };
     };
+    marketplaceConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 100 conversations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        buyerId: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        productId: string;
+                        /** Format: uuid */
+                        sellerId: string;
+                    }[];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    productId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        buyerId: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        productId: string;
+                        /** Format: uuid */
+                        sellerId: string;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 100 messages, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        body: string;
+                        /** Format: uuid */
+                        conversationId: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        senderId: string;
+                    }[];
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceSendMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                    /** Format: uuid */
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Message; id is the sender-provided idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        body: string;
+                        /** Format: uuid */
+                        conversationId: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        senderId: string;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description An account with these details already exists; the conflicting field is not disclosed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Rate limit exceeded. Observe Retry-After before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceMessagesPage: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            body: string;
+                            /** Format: uuid */
+                            conversationId: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            senderId: string;
+                        }[];
+                        /** Format: uuid */
+                        nextBefore: string | null;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceInbox: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            buyerId: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            product: {
+                                image: string | null;
+                                name: string;
+                            } | null;
+                            /** Format: uuid */
+                            productId: string;
+                            /** Format: uuid */
+                            sellerId: string;
+                        }[];
+                        /** Format: uuid */
+                        nextBefore: string | null;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceOffers: {
+        parameters: {
+            query?: {
+                /** @description Only offers for this product. */
+                productId?: string;
+                role?: "buyer" | "seller";
+                status?: "pending" | "accepted" | "rejected";
+                limit?: number;
+                /** @description Exclusive cursor: ID of the last offer in the preceding page. */
+                before?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 100 offers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amount: number;
+                        /** Format: uuid */
+                        buyerId: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        productId: string;
+                        purchaseVersion: number;
+                        /** Format: uuid */
+                        sellerId: string;
+                        /** @enum {string} */
+                        status: "pending" | "accepted" | "rejected";
+                    }[];
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceCreateOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amount: number;
+                    /** Format: uuid */
+                    id: string;
+                    /** Format: uuid */
+                    productId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Offer; id is the buyer-provided idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amount: number;
+                        /** Format: uuid */
+                        buyerId: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        productId: string;
+                        purchaseVersion: number;
+                        /** Format: uuid */
+                        sellerId: string;
+                        /** @enum {string} */
+                        status: "pending" | "accepted" | "rejected";
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description An account with these details already exists; the conflicting field is not disclosed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Rate limit exceeded. Observe Retry-After before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceOfferById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Participant's offer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amount: number;
+                        /** Format: uuid */
+                        buyerId: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        productId: string;
+                        purchaseVersion: number;
+                        /** Format: uuid */
+                        sellerId: string;
+                        /** @enum {string} */
+                        status: "pending" | "accepted" | "rejected";
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceDecideOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "accepted" | "rejected";
+                };
+            };
+        };
+        responses: {
+            /** @description Decided offer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amount: number;
+                        /** Format: uuid */
+                        buyerId: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        productId: string;
+                        purchaseVersion: number;
+                        /** Format: uuid */
+                        sellerId: string;
+                        /** @enum {string} */
+                        status: "pending" | "accepted" | "rejected";
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description An account with these details already exists; the conflicting field is not disclosed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 100 orders */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        buyerId: string;
+                        /** Format: date-time */
+                        confirmedAt: string | null;
+                        /** @enum {integer} */
+                        fulfillmentMethod: 0 | 1;
+                        /** Format: uuid */
+                        id: string;
+                        orderCode: string;
+                        /** Format: uuid */
+                        productId: string;
+                        productSnapshot: {
+                            [key: string]: unknown;
+                        };
+                        /** Format: uuid */
+                        sellerId: string;
+                        /** @enum {string|null} */
+                        shipmentStatus: "shipped" | "delivered" | null;
+                        /** @enum {boolean} */
+                        simulated: true;
+                        status: string;
+                        totalPrice: number;
+                    }[];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceOrdersPage: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            buyerId: string;
+                            /** Format: date-time */
+                            confirmedAt: string | null;
+                            /** @enum {integer} */
+                            fulfillmentMethod: 0 | 1;
+                            /** Format: uuid */
+                            id: string;
+                            orderCode: string;
+                            /** Format: uuid */
+                            productId: string;
+                            productSnapshot: {
+                                [key: string]: unknown;
+                            };
+                            /** Format: uuid */
+                            sellerId: string;
+                            /** @enum {string|null} */
+                            shipmentStatus: "shipped" | "delivered" | null;
+                            /** @enum {boolean} */
+                            simulated: true;
+                            status: string;
+                            totalPrice: number;
+                        }[];
+                        /** Format: uuid */
+                        nextBefore: string | null;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Order and shipment; settlement is simulated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        buyerId: string;
+                        carrier: string | null;
+                        /** Format: date-time */
+                        confirmedAt: string | null;
+                        /** Format: date-time */
+                        deliveredAt: string | null;
+                        deliveryAddress: {
+                            [key: string]: unknown;
+                        } | null;
+                        /** @enum {integer} */
+                        fulfillmentMethod: 0 | 1;
+                        /** Format: uuid */
+                        id: string;
+                        meetupLocation: string | null;
+                        /** Format: uuid */
+                        offerId: string | null;
+                        orderCode: string;
+                        /** Format: uuid */
+                        productId: string;
+                        productSnapshot: {
+                            [key: string]: unknown;
+                        };
+                        recipientName: string;
+                        recipientPhone: string;
+                        /** Format: uuid */
+                        sellerId: string;
+                        /** @enum {string|null} */
+                        shipmentStatus: "shipped" | "delivered" | null;
+                        /** Format: date-time */
+                        shippedAt: string | null;
+                        /** @enum {boolean} */
+                        simulated: true;
+                        status: string;
+                        totalPrice: number;
+                        trackingNumber: string | null;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceDeliver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivered shipment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        carrier: string;
+                        /** Format: date-time */
+                        deliveredAt?: string | null;
+                        /** @enum {string} */
+                        status: "shipped" | "delivered";
+                        trackingNumber: string;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description An account with these details already exists; the conflicting field is not disclosed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    marketplaceShip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    carrier: string;
+                    trackingNumber: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Shipment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        carrier: string;
+                        /** Format: date-time */
+                        deliveredAt?: string | null;
+                        /** @enum {string} */
+                        status: "shipped" | "delivered";
+                        trackingNumber: string;
+                    };
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description An account with these details already exists; the conflicting field is not disclosed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
     productImageGet: {
         parameters: {
             query?: never;
@@ -2364,6 +5369,53 @@ export interface operations {
             };
         };
     };
+    productsCatalog: {
+        parameters: {
+            query?: {
+                category?: "Laptop" | "Điện thoại" | "Phụ kiện" | "Sách" | "Đồ dùng" | "Sở thích";
+                /** @description Literal title search, 1–200 trimmed characters */
+                search?: string;
+                maxPrice?: number;
+                /** @description Default: new. All sorts use ID as a stable tie-breaker. */
+                sort?: "new" | "price_asc" | "price_desc";
+                limit?: number;
+                /** @description Opaque continuation cursor; keep filters and sort unchanged. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSummaryPage"];
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
     productsMine: {
         parameters: {
             query?: never;
@@ -2379,6 +5431,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductResponse"][];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    productsMineCatalog: {
+        parameters: {
+            query?: {
+                category?: "Laptop" | "Điện thoại" | "Phụ kiện" | "Sách" | "Đồ dùng" | "Sở thích";
+                /** @description Literal title search, 1–200 trimmed characters */
+                search?: string;
+                maxPrice?: number;
+                /** @description Default: new. All sorts use ID as a stable tie-breaker. */
+                sort?: "new" | "price_asc" | "price_desc";
+                limit?: number;
+                /** @description Opaque continuation cursor; keep filters and sort unchanged. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSummaryPage"];
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
                 };
             };
             /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
@@ -3096,6 +6204,154 @@ export interface operations {
             };
             /** @description Unexpected server or database error. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    usersGetAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Resource not found or not owned by the current user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description A required Redis or R2 storage dependency is unavailable or not configured. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+        };
+    };
+    usersUpdateAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The authenticated user's private profile; never contains password or token hashes. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            /** @description Invalid JSON or request validation failed; unknown fields are rejected. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"] | components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Invalid credentials, missing/expired token, inactive user, or expired/revoked session. Login failures do not identify which credential failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description The account or avatar changed during upload; retry. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Upload exceeds the allowed size. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Rate limit exceeded. Observe Retry-After before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description Unexpected server or database error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HttpError"];
+                };
+            };
+            /** @description A required Redis or R2 storage dependency is unavailable or not configured. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

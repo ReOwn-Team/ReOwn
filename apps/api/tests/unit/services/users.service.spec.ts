@@ -8,6 +8,7 @@ import {
     it,
     jest,
 } from "@jest/globals";
+import { createHash } from "node:crypto";
 import { Prisma } from "../../../src/generated/prisma/client";
 import { UserRoles, type UserProfile } from "../../../src/models/user.model";
 import { SessionsService } from "../../../src/services/sessions.service";
@@ -84,6 +85,15 @@ describe("UsersService", () => {
     let module: TestingModule;
     let service: UsersService;
     const prisma = {
+        $transaction:
+            jest.fn<
+                (
+                    callback: (
+                        tx: Prisma.TransactionClient,
+                    ) => Promise<unknown>,
+                    options?: unknown,
+                ) => Promise<unknown>
+            >(),
         user: {
             create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
             findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -103,10 +113,17 @@ describe("UsersService", () => {
         create: jest.fn<SessionsService["create"]>(),
         rotate: jest.fn<SessionsService["rotate"]>(),
         revoke: jest.fn<SessionsService["revoke"]>(),
+        lockUser: jest.fn<SessionsService["lockUser"]>(),
+        revokeAllForUser: jest.fn<SessionsService["revokeAllForUser"]>(),
     };
 
     beforeEach(async () => {
         jest.resetAllMocks();
+        prisma.$transaction.mockImplementation(async (callback) =>
+            callback(prisma as unknown as Prisma.TransactionClient),
+        );
+        sessions.lockUser.mockResolvedValue(undefined);
+        sessions.revokeAllForUser.mockResolvedValue(undefined);
         sessions.create.mockResolvedValue(session);
         sessions.rotate.mockResolvedValue(session);
         sessions.revoke.mockResolvedValue(undefined);
@@ -356,6 +373,100 @@ describe("UsersService", () => {
         });
     });
 
+    describe("password changes and OTP completion", () => {
+        const transaction = prisma as unknown as Prisma.TransactionClient;
+        const fingerprint = createHash("sha256")
+            .update(passwordHash)
+            .digest("hex");
+
+        it("locks before verifying the OTP fingerprint and creates the session in the transaction", async () => {
+            await expect(
+                service.completeOtpLogin(userId, profile.email, fingerprint),
+            ).resolves.toEqual(sessionResult);
+            expect(sessions.lockUser).toHaveBeenCalledWith(transaction, userId);
+            expect(sessions.lockUser.mock.invocationCallOrder[0]).toBeLessThan(
+                prisma.user.findUnique.mock.invocationCallOrder[0],
+            );
+            expect(sessions.create).toHaveBeenCalledWith(userId, transaction);
+        });
+
+        it("rejects a stale OTP fingerprint without creating a session", async () => {
+            await expect(
+                service.completeOtpLogin(userId, profile.email, "stale"),
+            ).rejects.toBeInstanceOf(UnauthorizedException);
+            expect(sessions.create).not.toHaveBeenCalled();
+            expect(prisma.user.update).not.toHaveBeenCalled();
+        });
+
+        it("changes a password and revokes all sessions in the same transaction", async () => {
+            await service.changePassword(userId, "old", "new");
+            expect(passwords.verify).toHaveBeenCalledWith("old", passwordHash);
+            expect(passwords.hash).toHaveBeenCalledWith("new");
+            expect(prisma.user.update).toHaveBeenCalledWith({
+                where: { id: userId },
+                data: { passwordHash },
+            });
+            expect(sessions.revokeAllForUser).toHaveBeenCalledWith(
+                transaction,
+                userId,
+            );
+            expect(sessions.lockUser.mock.invocationCallOrder[0]).toBeLessThan(
+                prisma.user.findUnique.mock.invocationCallOrder[0],
+            );
+        });
+
+        it("does not update or revoke when the current password is wrong", async () => {
+            passwords.verify.mockResolvedValue(false);
+            await expect(
+                service.changePassword(userId, "wrong", "new"),
+            ).rejects.toBeInstanceOf(UnauthorizedException);
+            expect(prisma.user.update).not.toHaveBeenCalled();
+            expect(sessions.revokeAllForUser).not.toHaveBeenCalled();
+        });
+
+        it("requires the reset proof's original fingerprint", async () => {
+            await expect(
+                service.resetPassword(userId, profile.email, "new", "stale"),
+            ).rejects.toBeInstanceOf(UnauthorizedException);
+            expect(prisma.user.update).not.toHaveBeenCalled();
+            await service.resetPassword(
+                userId,
+                profile.email,
+                "new",
+                fingerprint,
+            );
+            expect(sessions.revokeAllForUser).toHaveBeenCalledWith(
+                transaction,
+                userId,
+            );
+        });
+
+        it("rejects reset when the verified email no longer matches", async () => {
+            await expect(
+                service.resetPassword(
+                    userId,
+                    "old@example.com",
+                    "new",
+                    fingerprint,
+                ),
+            ).rejects.toBeInstanceOf(UnauthorizedException);
+            expect(prisma.user.update).not.toHaveBeenCalled();
+        });
+
+        it("propagates revocation failure from the transaction", async () => {
+            const error = new Error("revoke failed");
+            sessions.revokeAllForUser.mockRejectedValue(error);
+            await expect(
+                service.resetPassword(
+                    userId,
+                    profile.email,
+                    "new",
+                    fingerprint,
+                ),
+            ).rejects.toBe(error);
+        });
+    });
+
     describe("refresh", () => {
         it("rotates before loading the active profile and signs the same session family", async () => {
             prisma.user.findUnique.mockResolvedValue(profile);
@@ -433,6 +544,16 @@ describe("UsersService", () => {
     });
 
     describe("findActiveProfile", () => {
+        it("filters the live family and active account in the profile query", async () => {
+            prisma.user.findUnique.mockResolvedValue(profile);
+            await expect(service.findActiveProfile(userId, familyId)).resolves.toEqual(profile);
+            expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
+            expect(prisma.user.findUnique).toHaveBeenCalledWith({
+                where: { id: userId, status: "active", sessions: { some: { familyId, revokedAt: null, expiresAt: { gt: expect.any(Date) } } } },
+                select: safeSelect,
+            });
+        });
+
         it("looks up the current account by id with only safe profile fields", async () => {
             prisma.user.findUnique.mockResolvedValue(profile);
 

@@ -11,6 +11,7 @@ import {
     Patch,
     Post,
     Put,
+    Query,
     Res,
     UploadedFiles,
     UseGuards,
@@ -34,6 +35,8 @@ import type { UserProfile } from "../models/user.model";
 import { ZodValidationPipe } from "../pipes/zod-validation.pipe";
 import { ProductsService } from "../services/products.service";
 import { ApiErrors } from "../openapi/decorators";
+import { catalogQuerySchema, type CatalogQuery } from "../dtos/product-catalog.dto";
+import { ApiCatalogQuery } from "../openapi/catalog.decorators";
 const uploads = FilesInterceptor("files", 6, {
     limits: {
         fileSize: 5 * 1024 * 1024,
@@ -92,6 +95,27 @@ export class ProductsController {
     @ApiErrors(500)
     list() {
         return this.products.list();
+    }
+
+    @Get("catalog")
+    @ApiOperation({ operationId: "productsCatalog", summary: "Read a filtered page of public product summaries" })
+    @ApiCatalogQuery()
+    @ApiResponse({ status: 200, schema: { $ref: "#/components/schemas/ProductSummaryPage" } })
+    @ApiErrors(400, 500)
+    catalog(@Query(new ZodValidationPipe(catalogQuerySchema)) query: CatalogQuery) {
+        return this.products.catalog(query);
+    }
+
+    @Get("mine/catalog")
+    @UseGuards(AccessTokenGuard)
+    @ApiBearerAuth("accessToken")
+    @Header("Cache-Control", "no-store")
+    @ApiOperation({ operationId: "productsMineCatalog", summary: "Read a filtered page of owned product summaries" })
+    @ApiCatalogQuery()
+    @ApiResponse({ status: 200, schema: { $ref: "#/components/schemas/ProductSummaryPage" } })
+    @ApiErrors(400, 401, 500)
+    mineCatalog(@CurrentUser() user: UserProfile, @Query(new ZodValidationPipe(catalogQuerySchema)) query: CatalogQuery) {
+        return this.products.catalog(query, user.id);
     }
 
     @Get("mine")
@@ -215,7 +239,10 @@ export class ProductsController {
         @UploadedFiles() files: Express.Multer.File[],
         @CurrentUser() user: UserProfile,
     ) {
-        return this.products.save(user.id, parseData(value), files ?? []);
+        const input = parseData(value);
+        if (input.fulfillmentMethods.includes("meetup"))
+            throw new BadRequestException("New listings require shipping only");
+        return this.products.save(user.id, input, files ?? []);
     }
 
     @Put(":id")

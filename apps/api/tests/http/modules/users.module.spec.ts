@@ -160,14 +160,15 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
         });
         prisma.user.findUnique.mockImplementation(async (...args) => {
             const query = args[0] as {
-                where: Record<string, string>;
+                where: Record<string, unknown> & { sessions?: { some: SessionWhere } };
                 select: { passwordHash?: boolean };
             };
             if (
                 !savedUser ||
                 !Object.entries(query.where).every(
-                    ([key, value]) =>
-                        savedUser![key as keyof typeof user] === value,
+                    ([key, value]) => key === "sessions"
+                        ? rows.some(row => row.userId === savedUser!.id && matches(row, query.where.sessions!.some))
+                        : savedUser![key as keyof typeof user] === value,
                 )
             )
                 return null;

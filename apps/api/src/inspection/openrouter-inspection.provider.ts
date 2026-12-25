@@ -47,7 +47,12 @@ export class OpenRouterInspectionProvider implements ProductInspectionProvider {
             process.env.NODE_ENV === "test" &&
             process.env.OPENROUTER_TEST_ENDPOINT
         ) {
-            const url = new URL(process.env.OPENROUTER_TEST_ENDPOINT);
+            let url: URL;
+            try {
+                url = new URL(process.env.OPENROUTER_TEST_ENDPOINT);
+            } catch {
+                throw new InspectionFailure("AI_INVALID_ENDPOINT");
+            }
             if (
                 url.protocol !== "http:" ||
                 !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)

@@ -18,6 +18,8 @@ import { photoError } from "../inspection/photo-metadata";
 import { PrismaService } from "../prisma/prisma.service";
 import type { ProductInput } from "../dtos/product.dto";
 import type { Prisma } from "../generated/prisma/client";
+import { catalogScope, decodeCatalogCursor, type CatalogQuery } from "../dtos/product-catalog.dto";
+import { productSummary, productSummarySelect, publishedProductWhere } from "../models/product-catalog.model";
 
 const include = {
     category: { select: { name: true } },
@@ -30,6 +32,7 @@ const include = {
     },
 };
 type Row = Prisma.ProductGetPayload<{ include: typeof include }>;
+const publicInclude = { category: include.category, seller: include.seller, images: include.images };
 @Injectable()
 export class ProductsService {
     private readonly logger = new Logger(ProductsService.name);
@@ -38,7 +41,7 @@ export class ProductsService {
         private readonly storage: ProductStorageService,
         private readonly photos: ProductPhotoService,
     ) {}
-    private serialize(row: Row, owner = true) {
+    private serialize(row: Omit<Row, "reviews"> & { reviews?: Row["reviews"] }, owner = true) {
         return {
             id: row.id,
             title: row.title,
@@ -52,7 +55,8 @@ export class ProductsService {
             status: row.status,
             reviewStatus: row.reviewStatus,
             revision: row.revision,
-            rejectionReason: owner ? (row.reviews[0]?.reason ?? null) : null,
+            purchaseVersion: row.purchaseVersion,
+            rejectionReason: owner ? (row.reviews?.[0]?.reason ?? null) : null,
             seller: row.seller,
             publishedAt: row.publishedAt?.toISOString() ?? null,
             updatedAt: row.updatedAt.toISOString(),
@@ -66,6 +70,46 @@ export class ProductsService {
             })),
         };
     }
+    async catalog(query: CatalogQuery, sellerId?: string) {
+        const cursor = decodeCatalogCursor(query, sellerId);
+        const priceDirection = query.sort === "price_asc" ? "asc" : "desc";
+        const seek: Prisma.ProductWhereInput | undefined = !cursor ? undefined
+            : query.sort === "new" ? {
+                OR: [
+                    { createdAt: { lt: new Date(cursor.createdAt) } },
+                    { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } },
+                ],
+            } : {
+                OR: [
+                    { price: priceDirection === "asc" ? { gt: cursor.price } : { lt: cursor.price } },
+                    { price: cursor.price, id: { lt: cursor.id } },
+                ],
+            };
+        const rows = await this.prisma.product.findMany({
+            where: {
+                ...(sellerId ? { sellerId, deletedAt: null } : publishedProductWhere),
+                ...(query.category ? { category: { name: query.category } } : {}),
+                ...(query.search ? { title: { contains: query.search.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } } : {}),
+                ...(query.maxPrice !== undefined ? { price: { lte: query.maxPrice } } : {}),
+                ...(seek ? { AND: [seek] } : {}),
+            },
+            select: productSummarySelect,
+            orderBy: query.sort === "new" ? [{ createdAt: "desc" }, { id: "desc" }]
+                : [{ price: priceDirection }, { id: "desc" }],
+            take: query.limit + 1,
+        });
+        const page = rows.slice(0, query.limit);
+        const last = page[page.length - 1];
+        return {
+            items: page.map(row => productSummary(row, !!sellerId)),
+            nextCursor: rows.length > query.limit && last ? Buffer.from(JSON.stringify({
+                id: last.id,
+                createdAt: last.createdAt.toISOString(),
+                price: last.price,
+                scope: catalogScope(query, sellerId),
+            })).toString("base64url") : null,
+        };
+    }
     async list(sellerId?: string) {
         const rows = await this.prisma.product.findMany({
             where: {
@@ -77,7 +121,7 @@ export class ProductsService {
                           reviewStatus: { in: ["approved", "not_required"] },
                       }),
             },
-            include,
+            include: sellerId ? include : publicInclude,
             orderBy: { createdAt: "desc" },
             take: 100,
         });
@@ -95,7 +139,7 @@ export class ProductsService {
                           reviewStatus: { in: ["approved", "not_required"] },
                       }),
             },
-            include,
+            include: sellerId ? include : publicInclude,
         });
         if (!row) throw new NotFoundException("Listing not found");
         return this.serialize(row, !!sellerId);
@@ -124,6 +168,8 @@ export class ProductsService {
                 return this.serialize(previous);
             }
         }
+        if (!editingId && dto.fulfillmentMethods.includes("meetup"))
+            throw new BadRequestException("New listings require shipping only");
         const category = await this.prisma.category.findFirst({
             where: { name: dto.category, isActive: true },
             orderBy: { sortOrder: "asc" },
@@ -420,7 +466,11 @@ export class ProductsService {
                               },
                               include,
                           });
-                    return result;
+                    // Image triggers may advance the version after the nested product write.
+                    return tx.product.findUniqueOrThrow({
+                        where: { id: result.id },
+                        include,
+                    });
                 },
                 { timeout: 15000 },
             );

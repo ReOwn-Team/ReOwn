@@ -92,7 +92,7 @@ describe("SessionsService", () => {
         transactionEvents = [];
         transactionResults = [];
         prisma.session.create.mockResolvedValue({ id: familyId });
-        prisma.session.findUnique.mockResolvedValue({ familyId });
+        prisma.session.findUnique.mockResolvedValue({ familyId, userId });
         prisma.session.findFirst.mockResolvedValue({ id: familyId });
         tx.$queryRaw.mockResolvedValue([]);
         tx.session.findUnique.mockResolvedValue(activeSession());
@@ -134,9 +134,13 @@ describe("SessionsService", () => {
         });
     }
 
-    function expectParameterizedFamilyLock() {
-        expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
-        const [strings, ...parameters] = tx.$queryRaw.mock.calls[0];
+    function expectParameterizedFamilyLock(withUser = false) {
+        expect(tx.$queryRaw).toHaveBeenCalledTimes(withUser ? 2 : 1);
+        if (withUser) {
+            expect(tx.$queryRaw.mock.calls[0][1]).toBe(`user:${userId}`);
+        }
+        const [strings, ...parameters] =
+            tx.$queryRaw.mock.calls[withUser ? 1 : 0];
         expect((strings as TemplateStringsArray).join("?")).toBe(
             "SELECT pg_advisory_xact_lock(hashtextextended(?::text, 0))::text",
         );
@@ -221,7 +225,7 @@ describe("SessionsService", () => {
             ).toEqual((malformedError as UnauthorizedException).getResponse());
             expect(prisma.session.findUnique).toHaveBeenCalledWith({
                 where: { refreshTokenHash: oldHash },
-                select: { familyId: true },
+                select: { familyId: true, userId: true },
             });
             expect(prisma.$transaction).not.toHaveBeenCalled();
         });
@@ -229,7 +233,7 @@ describe("SessionsService", () => {
         it("locks and re-reads the old hash, retains the revoked row and issues an absolute-expiry successor", async () => {
             const grant = await service.rotate(oldToken);
 
-            expectParameterizedFamilyLock();
+            expectParameterizedFamilyLock(true);
             expect(tx.session.findUnique).toHaveBeenCalledWith({
                 where: { refreshTokenHash: oldHash },
                 select: {
@@ -330,7 +334,7 @@ describe("SessionsService", () => {
                     UnauthorizedException,
                 );
 
-                expectParameterizedFamilyLock();
+                expectParameterizedFamilyLock(true);
                 expectFamilyRevoked();
                 expect(transactionResults).toEqual([null]);
                 expect(transactionEvents).toEqual(["begin", "commit"]);
@@ -449,6 +453,24 @@ describe("SessionsService", () => {
         });
     });
 
+    describe("revokeAllForUser", () => {
+        it("locks the user and revokes all live sessions in the caller transaction", async () => {
+            await service.revokeAllForUser(
+                tx as unknown as Prisma.TransactionClient,
+                userId,
+            );
+            expect(tx.$queryRaw.mock.calls[0][1]).toBe(`user:${userId}`);
+            expect(tx.session.updateMany).toHaveBeenCalledWith({
+                where: { userId, revokedAt: null },
+                data: { revokedAt: now },
+            });
+            expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+                tx.session.updateMany.mock.invocationCallOrder[0],
+            );
+            expect(prisma.$transaction).not.toHaveBeenCalled();
+        });
+    });
+
     describe("assertActive", () => {
         it("requires a matching user and family with an unrevoked, strictly unexpired row", async () => {
             await expect(
@@ -487,7 +509,8 @@ describe("SessionsService", () => {
                     _strings: TemplateStringsArray,
                     lockedFamilyId: string,
                 ) => {
-                    expect(lockedFamilyId).toBe(familyId);
+                    if (lockedFamilyId === familyId) return [];
+                    expect(lockedFamilyId).toBe(`user:${userId}`);
                     const previous = lockQueue;
                     lockQueue = new Promise<void>((resolve) => {
                         release = resolve;

@@ -1,0 +1,1 @@
+`iphone7.heic` is the public HEIC/EXIF compatibility fixture `test/fixtures/heic-iphone7.heic` from https://github.com/MikeKovarik/exifr (MIT-licensed project). It is used locally for decoding/metadata tests; never sent to a live AI provider. Source archive: https://codeload.github.com/MikeKovarik/exifr/zip/refs/heads/master.

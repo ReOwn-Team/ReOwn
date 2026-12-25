@@ -40,6 +40,133 @@ import { PrismaService } from "../../src/prisma/prisma.service";
 import { AccessTokenProvider } from "../../src/providers/access-token.provider";
 
 const routes = [
+    ["get", "/api/v1/credit/overview", "creditOverview", [200, 400, 401, 404, 500]],
+    ["get", "/api/v1/credit/plans/page", "creditPlansPage", [200, 400, 401, 404, 500]],
+    ["get", "/api/v1/credit/sales/page", "creditSalesPage", [200, 400, 401, 404, 500]],
+    ["get", "/api/v1/health/ready", "readinessCheck", [200, 503]],
+    ["get", "/api/v1/marketplace/inbox", "marketplaceInbox", [200, 400, 401, 404, 500]],
+    ["get", "/api/v1/marketplace/conversations/{id}/messages/page", "marketplaceMessagesPage", [200, 400, 401, 404, 500]],
+    ["get", "/api/v1/marketplace/orders/page", "marketplaceOrdersPage", [200, 400, 401, 404, 500]],
+    ["get", "/api/v1/products/catalog", "productsCatalog", [200, 400, 500]],
+    ["get", "/api/v1/products/mine/catalog", "productsMineCatalog", [200, 400, 401, 500]],
+    [
+        "post",
+        "/api/v1/marketplace/offers",
+        "marketplaceCreateOffer",
+        [200, 400, 401, 404, 409, 429, 500],
+    ],
+    [
+        "get",
+        "/api/v1/marketplace/offers",
+        "marketplaceOffers",
+        [200, 400, 401, 404, 500],
+    ],
+    [
+        "get",
+        "/api/v1/marketplace/offers/{id}",
+        "marketplaceOfferById",
+        [200, 400, 401, 404, 500],
+    ],
+    [
+        "post",
+        "/api/v1/marketplace/offers/{id}/decision",
+        "marketplaceDecideOffer",
+        [200, 400, 401, 404, 409, 500],
+    ],
+    [
+        "post",
+        "/api/v1/marketplace/conversations",
+        "marketplaceConversation",
+        [200, 400, 401, 404, 500],
+    ],
+    [
+        "get",
+        "/api/v1/marketplace/conversations",
+        "marketplaceConversations",
+        [200, 401, 500],
+    ],
+    [
+        "get",
+        "/api/v1/marketplace/conversations/{id}/messages",
+        "marketplaceMessages",
+        [200, 400, 401, 404, 500],
+    ],
+    [
+        "post",
+        "/api/v1/marketplace/conversations/{id}/messages",
+        "marketplaceSendMessage",
+        [200, 400, 401, 404, 409, 429, 500],
+    ],
+    ["get", "/api/v1/marketplace/orders", "marketplaceOrders", [200, 401, 500]],
+    [
+        "get",
+        "/api/v1/marketplace/orders/{id}",
+        "marketplaceOrder",
+        [200, 400, 401, 404, 500],
+    ],
+    [
+        "post",
+        "/api/v1/marketplace/orders/{id}/shipment",
+        "marketplaceShip",
+        [200, 400, 401, 404, 409, 500],
+    ],
+    [
+        "post",
+        "/api/v1/marketplace/orders/{id}/delivery",
+        "marketplaceDeliver",
+        [200, 400, 401, 404, 409, 500],
+    ],
+    [
+        "get",
+        "/api/v1/credit/purchases/by-key/{idempotencyKey}",
+        "creditPurchaseByKey",
+        [200, 400, 401, 404, 500],
+    ],
+    [
+        "get",
+        "/api/v1/admin/credit/users/{id}/limit",
+        "adminCreditLimitGet",
+        [200, 400, 401, 403, 404, 500],
+    ],
+    [
+        "put",
+        "/api/v1/admin/credit/users/{id}/limit",
+        "adminCreditLimitSet",
+        [200, 400, 401, 403, 404, 409, 500],
+    ],
+    ["get", "/api/v1/credit/wallet", "creditWallet", [200, 401, 500]],
+    ["get", "/api/v1/credit/plans", "creditPlans", [200, 401, 500]],
+    ["get", "/api/v1/credit/sales", "creditSales", [200, 401, 500]],
+    [
+        "post",
+        "/api/v1/credit/purchases",
+        "creditPurchase",
+        [200, 400, 401, 409, 500],
+    ],
+    [
+        "post",
+        "/api/v1/credit/installments/{id}/pay",
+        "creditInstallmentPay",
+        [200, 400, 401, 404, 409, 500],
+    ],
+    [
+        "post",
+        "/api/v1/auth/password/change",
+        "passwordChange",
+        [204, 400, 401, 403, 429, 500, 503],
+    ],
+    [
+        "post",
+        "/api/v1/auth/password/reset/confirm",
+        "passwordResetConfirm",
+        [204, 400, 401, 403, 429, 500, 503],
+    ],
+    [
+        "post",
+        "/api/v1/auth/password/reset/request",
+        "passwordResetRequest",
+        [204, 400, 403, 429, 500, 503],
+    ],
     [
         "get",
         "/api/v1/admin/statistics",
@@ -119,8 +246,18 @@ const routes = [
         "kycReviewDecision",
         [200, 400, 401, 403, 404, 409, 500],
     ],
-    ["post", "/api/v1/push/subscriptions", "pushSubscribe", [204, 400, 401, 409, 500]],
-    ["delete", "/api/v1/push/subscriptions", "pushUnsubscribe", [204, 400, 401, 500]],
+    [
+        "post",
+        "/api/v1/push/subscriptions",
+        "pushSubscribe",
+        [204, 400, 401, 409, 500],
+    ],
+    [
+        "delete",
+        "/api/v1/push/subscriptions",
+        "pushUnsubscribe",
+        [204, 400, 401, 500],
+    ],
     ["get", "/api/v1/health", "healthCheck", [200]],
     [
         "post",
@@ -136,6 +273,18 @@ const routes = [
     ],
     ["get", "/api/v1/users/me", "usersGetMe", [200, 401, 500]],
     ["patch", "/api/v1/users/me", "usersUpdateMe", [200, 400, 401, 500]],
+    [
+        "get",
+        "/api/v1/users/me/avatar",
+        "usersGetAvatar",
+        [200, 401, 404, 500, 503],
+    ],
+    [
+        "put",
+        "/api/v1/users/me/avatar",
+        "usersUpdateAvatar",
+        [200, 400, 401, 409, 413, 429, 500, 503],
+    ],
     [
         "post",
         "/api/v1/auth/refresh",
@@ -363,6 +512,30 @@ describe("OpenAPI contract", () => {
         });
     }
 
+    it("documents authenticated multipart avatar upload and WebP download", () => {
+        const upload = operation("usersUpdateAvatar");
+        expect(upload.security).toEqual([{ accessToken: [] }]);
+        expect(upload.requestBody).toMatchObject({
+            required: true,
+            content: {
+                "multipart/form-data": {
+                    schema: {
+                        required: ["file"],
+                        properties: {
+                            file: { type: "string", format: "binary" },
+                        },
+                    },
+                },
+            },
+        });
+        expect(operation("usersGetAvatar").security).toEqual([
+            { accessToken: [] },
+        ]);
+        expect(
+            response("usersGetAvatar", 200).content?.["image/webp"],
+        ).toBeDefined();
+    });
+
     it("matches the checked-in artifact semantically and uses the exported Zod registry", () => {
         expect(serialized(document)).toEqual(artifact);
         expect(serialized(document.components?.schemas)).toEqual(
@@ -387,11 +560,89 @@ describe("OpenAPI contract", () => {
             "ProductReviewEditRequest",
             "ProductReviewSummary",
             "ProductStatusRequest",
+            "ProductSummary",
+            "ProductSummaryPage",
             "RegisterUserRequest",
             "UpdateUserRequest",
             "UserProfile",
             "ValidationError",
         ]);
+    });
+
+    it("documents participant offer lookup and product-filtered pagination", () => {
+        expect(operation("marketplaceOfferById").security).toEqual([
+            { accessToken: [] },
+        ]);
+        expect(operation("marketplaceOfferById").parameters).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    name: "id",
+                    in: "path",
+                    required: true,
+                }),
+            ]),
+        );
+        expect(operation("marketplaceOffers").parameters).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    name: "productId",
+                    in: "query",
+                    required: false,
+                    schema: { type: "string", format: "uuid" },
+                }),
+            ]),
+        );
+        expect(response("marketplaceOfferById", 200)).toMatchObject({
+            content: {
+                "application/json": {
+                    schema: {
+                        required: expect.arrayContaining([
+                            "id",
+                            "buyerId",
+                            "sellerId",
+                            "productId",
+                            "amount",
+                            "status",
+                            "purchaseVersion",
+                        ]),
+                    },
+                },
+            },
+        });
+    });
+
+    it("documents the credit limit compare-and-set and buyer lookup", () => {
+        const body = operation("adminCreditLimitSet").requestBody;
+        if (!body || "$ref" in body)
+            throw new Error("Missing limit request body");
+        expect(body.content["application/json"].schema).toMatchObject({
+            additionalProperties: false,
+            required: expect.arrayContaining([
+                "creditLimit",
+                "expectedCreditLimit",
+            ]),
+            properties: {
+                expectedCreditLimit: {
+                    type: "integer",
+                    minimum: 0,
+                    maximum: 1000000000,
+                },
+            },
+        });
+        const lookup = operation("creditPurchaseByKey");
+        expect(lookup.description).toContain("still in flight");
+        expect(lookup.security).toEqual(
+            expect.arrayContaining([{ accessToken: [] }]),
+        );
+        expect(lookup.parameters).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    name: "idempotencyKey",
+                    in: "path",
+                    required: true,
+                }),
+            ]),
+        );
     });
 
     it("exposes all versioned operations with unique, stable operationIds", () => {
@@ -629,6 +880,9 @@ describe("OpenAPI contract", () => {
                     "authLogout",
                     "authOtpVerify",
                     "authOtpResend",
+                    "passwordChange",
+                    "passwordResetConfirm",
+                    "passwordResetRequest",
                 ].includes(id)
             ) {
                 expect(headers).toEqual(
@@ -714,6 +968,10 @@ describe("OpenAPI contract", () => {
             );
             for (const status of statuses) {
                 const result = response(id, status);
+                if (id === "readinessCheck" && status === 503) {
+                    expect(result.content?.["application/json"].schema).toEqual(response(id, 200).content?.["application/json"].schema);
+                    continue;
+                }
                 if (status >= 400) {
                     expect(result.content?.["application/json"].schema).toEqual(
                         status === 400

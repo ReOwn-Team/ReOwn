@@ -8,6 +8,8 @@
         "start": "node dist/main.js",
         "test": "jest --runInBand",
         "test:db": "npm run build && node tests/integration/auth-db.integration.cjs",
+        "test:credit": "npm run build && node tests/integration/credit-local.integration.cjs",
+        "test:marketplace": "npm run build && node tests/integration/marketplace-local.integration.cjs",
         "openapi:generate": "npm run build && node scripts/export-openapi.cjs && openapi-typescript openapi.json -o ../../shared/api/schema.d.ts",
         "openapi:check": "npm run build && node scripts/export-openapi.cjs --check && openapi-typescript openapi.json -o ../../shared/api/schema.d.ts --check",
         "prisma:validate": "prisma validate",

@@ -7,23 +7,19 @@ import {
 } from "@nestjs/common";
 import { createClient, type RedisClientType } from "redis";
 import { RedisStore } from "rate-limit-redis";
+import { redisPrefix, redisUrl } from "./redis.config";
 
 export const REDIS_CONNECTION = Symbol("REDIS_CONNECTION");
 export type RedisConnection = RedisClientType | null;
 const logger = new Logger("Redis");
 
 export async function createRedisConnection(): Promise<RedisConnection> {
-    const url = process.env.REDIS_URL?.trim();
+    const url = redisUrl();
     if (!url) return null;
-    try {
-        const parsed = new URL(url);
-        if (!["redis:", "rediss:"].includes(parsed.protocol)) throw new Error();
-    } catch {
-        throw new Error("REDIS_URL must be a valid redis:// or rediss:// URL");
-    }
+
     let connected = false;
     const client = createClient({
-        url,
+        url: url.toString(),
         disableOfflineQueue: true,
         socket: {
             connectTimeout: 3000,
@@ -33,11 +29,13 @@ export async function createRedisConnection(): Promise<RedisConnection> {
                     : Math.min(100 * 2 ** Math.min(retries, 5), 2000),
         },
     });
+
     // Never log connection URLs or driver errors, which can contain credentials.
     client.on("error", () => logger.warn("Redis connection error"));
     client.on("ready", () => {
         connected = true;
     });
+
     try {
         await client.connect();
         await client.withCommandOptions({ timeout: 2000 }).ping();
@@ -55,12 +53,7 @@ export class RedisService implements OnModuleDestroy {
     constructor(
         @Inject(REDIS_CONNECTION) private readonly client: RedisConnection,
     ) {
-        const prefix = process.env.REDIS_KEY_PREFIX ?? "reown:";
-        if (!prefix || !/^[a-zA-Z0-9:_-]+$/.test(prefix))
-            throw new Error(
-                "REDIS_KEY_PREFIX must contain only letters, numbers, colon, underscore or hyphen",
-            );
-        this.prefix = prefix.endsWith(":") ? prefix : `${prefix}:`;
+        this.prefix = redisPrefix();
     }
     get enabled(): boolean {
         return this.client !== null;
@@ -127,7 +120,7 @@ export class RedisService implements OnModuleDestroy {
             await this.command(["DEL", `${this.prefix}cache:${key}`]);
     }
     createRateLimitStore(
-        bucket: "credentials" | "sessions" | "otp",
+        bucket: "credentials" | "sessions" | "otp" | "avatar",
     ): RedisStore | undefined {
         if (!this.enabled) return undefined;
         return new RedisStore({

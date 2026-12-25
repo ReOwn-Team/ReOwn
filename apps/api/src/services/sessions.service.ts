@@ -50,7 +50,7 @@ export class SessionsService {
         const refreshTokenHash = this.hash(rawToken);
         const existing = await this.prisma.session.findUnique({
             where: { refreshTokenHash },
-            select: { familyId: true },
+            select: { familyId: true, userId: true },
         });
         if (!existing) {
             throw new UnauthorizedException();
@@ -58,6 +58,7 @@ export class SessionsService {
 
         const grant = await this.prisma.$transaction(
             async (tx) => {
+                await this.lockUser(tx, existing.userId);
                 await this.lockFamily(tx, existing.familyId);
                 const session = await tx.session.findUnique({
                     where: { refreshTokenHash },
@@ -75,6 +76,7 @@ export class SessionsService {
                 if (
                     !session ||
                     session.familyId !== existing.familyId ||
+                    session.userId !== existing.userId ||
                     session.revokedAt !== null ||
                     session.expiresAt <= now ||
                     session.user.status !== ACTIVE_USER_STATUS
@@ -135,6 +137,24 @@ export class SessionsService {
             },
             { isolationLevel: "ReadCommitted" },
         );
+    }
+
+    async lockUser(
+        tx: Prisma.TransactionClient,
+        userId: string,
+    ): Promise<void> {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"user:" + userId}::text, 0))::text`;
+    }
+
+    async revokeAllForUser(
+        tx: Prisma.TransactionClient,
+        userId: string,
+    ): Promise<void> {
+        await this.lockUser(tx, userId);
+        await tx.session.updateMany({
+            where: { userId, revokedAt: null },
+            data: { revokedAt: new Date() },
+        });
     }
 
     async assertActive(userId: string, familyId: string): Promise<void> {

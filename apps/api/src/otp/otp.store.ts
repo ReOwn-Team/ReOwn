@@ -4,6 +4,7 @@ import {
     UnauthorizedException,
 } from "@nestjs/common";
 import { RedisService } from "../redis/redis.service";
+import { activateChallenge, discardChallenge } from "./challenge.scripts";
 export type OtpRecord = {
     version: string;
     digest: string;
@@ -75,7 +76,7 @@ export class OtpStore {
     }
     async activate(id: string, version: string) {
         const result = await this.redis.atomic(
-            `local raw=redis.call('GET',KEYS[1]); if not raw then return 0 end; local value=cjson.decode(raw); if value.version~=ARGV[1] then return 0 end; value.ready=true; redis.call('SET',KEYS[1],cjson.encode(value),'KEEPTTL'); return 1`,
+            activateChallenge,
             [this.key(id)],
             [version],
         );
@@ -86,7 +87,7 @@ export class OtpStore {
     }
     async discard(id: string, version: string) {
         await this.redis.atomic(
-            `local raw=redis.call('GET',KEYS[1]); if raw and cjson.decode(raw).version==ARGV[1] then return redis.call('DEL',KEYS[1]) end; return 0`,
+            discardChallenge,
             [this.key(id)],
             [version],
         );

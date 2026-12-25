@@ -41,6 +41,28 @@ describe("R2 product photo storage", () => {
             NotFoundException,
         );
     });
+    it("keeps avatar objects in a separate namespace without changing product keys", async () => {
+        const bytes = Buffer.from("avatar bytes");
+        const key = await storage.put(id, bytes, "avatars");
+        expect(key).toBe(`r2:products/avatars/${id}.webp`);
+        expect(await storage.read(key)).toEqual(bytes);
+        await storage.delete(key);
+        expect(server.objects.size).toBe(0);
+    });
+    it("supports avatar objects with the test-only local driver", async () => {
+        const directory = await mkdtemp(join(tmpdir(), "reown-avatar-"));
+        try {
+            process.env.PRODUCT_STORAGE_DRIVER = "local";
+            process.env.PRODUCT_UPLOAD_DIR = directory;
+            const key = await storage.put(id, Buffer.from("avatar"), "avatars");
+            expect(key).toBe(`local:avatars/${id}.webp`);
+            expect(await storage.read(key)).toEqual(Buffer.from("avatar"));
+            await storage.delete(key);
+            await expect(storage.read(key)).rejects.toBeInstanceOf(NotFoundException);
+        } finally {
+            await rm(directory, { recursive: true, force: true });
+        }
+    });
     it("fails closed if R2 credentials are absent", async () => {
         delete process.env.R2_SECRET_ACCESS_KEY;
         await expect(

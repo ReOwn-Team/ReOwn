@@ -47,14 +47,28 @@ function interpolate(template: string, values: TemplateValues, html: boolean) {
     );
 }
 
-export function otpEmail(code: string, purpose: "register" | "login") {
+export function otpEmail(
+    code: string,
+    purpose: "register" | "login" | "password-reset",
+) {
     if (!/^\d{6}$/.test(code)) throw new Error("Invalid OTP email code");
     const registering = purpose === "register";
-    const title = registering ? "Xác nhận email của bạn" : "Xác nhận đăng nhập";
-    const action = registering ? "xác nhận đăng ký" : "đăng nhập";
+    const resetting = purpose === "password-reset";
+    const title = registering
+        ? "Xác nhận email của bạn"
+        : resetting
+          ? "Đặt lại mật khẩu"
+          : "Xác nhận đăng nhập";
+    const action = registering
+        ? "xác nhận đăng ký"
+        : resetting
+          ? "đặt lại mật khẩu"
+          : "đăng nhập";
     const description = registering
         ? "Nhập mã sau trên ReOwn để hoàn tất đăng ký tài khoản."
-        : "Dùng mã sau để đăng nhập vào tài khoản ReOwn của bạn.";
+        : resetting
+          ? "Dùng mã sau để đặt lại mật khẩu tài khoản ReOwn của bạn."
+          : "Dùng mã sau để đăng nhập vào tài khoản ReOwn của bạn.";
     const values = { title, description, action, code };
     const templates = loadTemplates();
     return {

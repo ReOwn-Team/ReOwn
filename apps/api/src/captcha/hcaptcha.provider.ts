@@ -29,7 +29,12 @@ export class HcaptchaProvider {
       });
     let endpoint = "https://api.hcaptcha.com/siteverify";
     if (process.env.NODE_ENV === "test" && process.env.HCAPTCHA_TEST_ENDPOINT) {
-      const url = new URL(process.env.HCAPTCHA_TEST_ENDPOINT);
+      let url: URL;
+      try {
+        url = new URL(process.env.HCAPTCHA_TEST_ENDPOINT);
+      } catch {
+        throw new ServiceUnavailableException("Invalid captcha test endpoint");
+      }
       if (
         url.protocol !== "http:" ||
         !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)

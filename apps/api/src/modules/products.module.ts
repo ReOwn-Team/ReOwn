@@ -5,7 +5,7 @@ import { ProductInspectionWorker } from "../inspection/product-inspection.worker
 import { OpenRouterInspectionProvider } from "../inspection/openrouter-inspection.provider";
 import { PRODUCT_INSPECTION_PROVIDER } from "../inspection/inspection-report";
 import { AdminGuard } from "../inspection/admin.guard";
-import { ProductStorageService } from "../storage/product-storage.service";
+import { StorageModule } from "../storage/storage.module";
 import { Module } from "@nestjs/common";
 import { PrismaModule } from "../prisma/prisma.module";
 import { PushModule } from "../push/push.module";
@@ -16,7 +16,7 @@ import {
 } from "../controllers/products.controller";
 import { ProductsService } from "../services/products.service";
 @Module({
-    imports: [PrismaModule, UsersModule, PushModule],
+    imports: [PrismaModule, UsersModule, PushModule, StorageModule],
     controllers: [
         ProductsController,
         ProductImagesController,
@@ -24,7 +24,6 @@ import { ProductsService } from "../services/products.service";
     ],
     providers: [
         ProductsService,
-        ProductStorageService,
         ProductPhotoService,
         ProductReviewService,
         ProductInspectionWorker,

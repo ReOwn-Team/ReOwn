@@ -162,24 +162,102 @@ export class UsersService {
         }
     }
     async completeOtpLogin(id: string, email: string, fingerprint: string) {
-        const user = await this.prisma.user.findUnique({
-            where: { id },
-            select: { ...userProfileSelect, passwordHash: true },
-        });
-        if (
-            !user ||
-            user.status !== ACTIVE_USER_STATUS ||
-            user.email !== email ||
-            createHash("sha256").update(user.passwordHash).digest("hex") !==
-                fingerprint
-        )
-            throw new UnauthorizedException("Account credentials changed");
-        const profile = await this.prisma.user.update({
-            where: { id, status: ACTIVE_USER_STATUS },
-            data: { emailVerified: 1 },
-            select: userProfileSelect,
-        });
-        return this.authenticate(profile);
+        return this.prisma.$transaction(
+            async (tx) => {
+                await this.sessions.lockUser(tx, id);
+                const user = await tx.user.findUnique({
+                    where: { id },
+                    select: { ...userProfileSelect, passwordHash: true },
+                });
+                if (
+                    !user ||
+                    user.status !== ACTIVE_USER_STATUS ||
+                    user.email !== email ||
+                    createHash("sha256")
+                        .update(user.passwordHash)
+                        .digest("hex") !== fingerprint
+                )
+                    throw new UnauthorizedException(
+                        "Account credentials changed",
+                    );
+                const profile = await tx.user.update({
+                    where: { id, status: ACTIVE_USER_STATUS },
+                    data: { emailVerified: 1 },
+                    select: userProfileSelect,
+                });
+                return this.sessionResponse(
+                    profile,
+                    await this.sessions.create(id, tx),
+                );
+            },
+            { isolationLevel: "ReadCommitted" },
+        );
+    }
+
+    async changePassword(
+        id: string,
+        currentPassword: string,
+        newPassword: string,
+    ): Promise<void> {
+        const newHash = await this.passwords.hash(newPassword);
+        await this.prisma.$transaction(
+            async (tx) => {
+                await this.sessions.lockUser(tx, id);
+                const user = await tx.user.findUnique({
+                    where: { id },
+                    select: { passwordHash: true, status: true },
+                });
+                const valid = await this.passwords.verify(
+                    currentPassword,
+                    user?.passwordHash,
+                );
+                if (!user || user.status !== ACTIVE_USER_STATUS || !valid) {
+                    throw new UnauthorizedException("Invalid credentials");
+                }
+                await tx.user.update({
+                    where: { id },
+                    data: { passwordHash: newHash },
+                });
+                await this.sessions.revokeAllForUser(tx, id);
+            },
+            { isolationLevel: "ReadCommitted" },
+        );
+    }
+
+    async resetPassword(
+        id: string,
+        email: string,
+        newPassword: string,
+        fingerprint: string,
+    ): Promise<void> {
+        const newHash = await this.passwords.hash(newPassword);
+        await this.prisma.$transaction(
+            async (tx) => {
+                await this.sessions.lockUser(tx, id);
+                const user = await tx.user.findUnique({
+                    where: { id },
+                    select: { passwordHash: true, status: true, email: true },
+                });
+                if (
+                    !user ||
+                    user.status !== ACTIVE_USER_STATUS ||
+                    user.email !== email ||
+                    createHash("sha256")
+                        .update(user.passwordHash)
+                        .digest("hex") !== fingerprint
+                ) {
+                    throw new UnauthorizedException(
+                        "Account credentials changed",
+                    );
+                }
+                await tx.user.update({
+                    where: { id },
+                    data: { passwordHash: newHash },
+                });
+                await this.sessions.revokeAllForUser(tx, id);
+            },
+            { isolationLevel: "ReadCommitted" },
+        );
     }
 
     async refresh(refreshToken: string): Promise<AuthSessionResult> {
@@ -199,9 +277,15 @@ export class UsersService {
         return this.sessions.revoke(refreshToken);
     }
 
-    async findActiveProfile(id: string): Promise<UserProfile> {
+    async findActiveProfile(id: string, familyId?: string): Promise<UserProfile> {
         const user = await this.prisma.user.findUnique({
-            where: { id },
+            where: {
+                id,
+                ...(familyId === undefined ? {} : {
+                    status: ACTIVE_USER_STATUS,
+                    sessions: { some: { familyId, revokedAt: null, expiresAt: { gt: new Date() } } },
+                }),
+            },
             select: userProfileSelect,
         });
         if (!user || user.status !== ACTIVE_USER_STATUS) {

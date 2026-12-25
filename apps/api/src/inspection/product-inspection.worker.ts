@@ -6,6 +6,7 @@ import {
     OnModuleInit,
 } from "@nestjs/common";
 import { Queue, Worker } from "bullmq";
+import Redis from "ioredis";
 import { PrismaService } from "../prisma/prisma.service";
 import { ProductStorageService } from "../storage/product-storage.service";
 import {
@@ -14,10 +15,13 @@ import {
     type ProductInspectionProvider,
     type InspectionSnapshot,
 } from "./inspection-report";
+import { redisPrefix, redisQueueConnection, redisUrl } from "../redis/redis.config";
 @Injectable()
 export class ProductInspectionWorker implements OnModuleInit, OnModuleDestroy {
     private readonly logger = new Logger(ProductInspectionWorker.name);
     private queue?: Queue;
+    private producer?: Redis;
+    private stopping = false;
     private worker?: Worker;
     private timer?: ReturnType<typeof setInterval>;
     private scanning = false;
@@ -37,6 +41,9 @@ export class ProductInspectionWorker implements OnModuleInit, OnModuleDestroy {
                 process.env.INSPECTION_WORKER_ENABLED !== "true")
         )
             return;
+        const url = redisUrl();
+        const connection = url ? { ...redisQueueConnection(url), maxRetriesPerRequest: null } : undefined;
+        const prefix = `${redisPrefix()}inspection`;
         const cleanup = () => {
             if (this.purging) return;
             this.purging = true;
@@ -53,29 +60,27 @@ export class ProductInspectionWorker implements OnModuleInit, OnModuleDestroy {
         this.cleanupTimer = setInterval(cleanup, 60000);
         this.cleanupTimer.unref();
         cleanup();
-        if (!process.env.REDIS_URL) {
+        if (!connection) {
             this.logger.warn(
                 "Inspection queue unavailable; persisted requests remain queued",
             );
             return;
         }
-        const url = new URL(process.env.REDIS_URL);
-        const connection = {
-            host: url.hostname,
-            port: Number(url.port || 6379),
-            username: url.username
-                ? decodeURIComponent(url.username)
-                : undefined,
-            password: url.password
-                ? decodeURIComponent(url.password)
-                : undefined,
-            db: Number(url.pathname.slice(1) || 0),
-            ...(url.protocol === "rediss:" ? { tls: {} } : {}),
-            connectTimeout: 3000,
-            maxRetriesPerRequest: null,
-        };
-        const prefix = `${process.env.REDIS_KEY_PREFIX ?? "reown:"}inspection`;
-        this.queue = new Queue("product-inspection", { connection, prefix });
+
+        this.producer = new Redis({
+            ...connection,
+            maxRetriesPerRequest: 1,
+            enableOfflineQueue: false,
+            commandTimeout: 2000,
+            retryStrategy: times => Math.min(times * 100, 2000),
+        });
+        this.producer.on("error", () => this.connectionWarning());
+        this.queue = new Queue("product-inspection", {
+            connection: this.producer,
+            prefix,
+        });
+        this.producer.on("ready", () => void this.reconcile());
+        this.stopping = false;
         this.worker = new Worker(
             "product-inspection",
             (job) => this.run(String(job.data.id)),
@@ -101,7 +106,7 @@ export class ProductInspectionWorker implements OnModuleInit, OnModuleDestroy {
         }
     }
     async reconcile() {
-        if (this.scanning) return;
+        if (this.scanning || this.stopping || !this.queue || this.producer?.status !== "ready") return;
         this.scanning = true;
         try {
             await this.prisma.productInspection.updateMany({
@@ -125,8 +130,9 @@ export class ProductInspectionWorker implements OnModuleInit, OnModuleDestroy {
                 take: 50,
                 select: { id: true, attempts: true },
             });
-            for (const job of jobs)
-                await this.queue?.add(
+            for (const job of jobs) {
+                if (this.stopping || this.producer?.status !== "ready") break;
+                await this.queue.add(
                     "inspect",
                     { id: job.id },
                     {
@@ -135,6 +141,7 @@ export class ProductInspectionWorker implements OnModuleInit, OnModuleDestroy {
                         removeOnFail: true,
                     },
                 );
+            }
         } catch {
             this.logger.warn(
                 "Inspection reconciliation failed; retry scheduled",
@@ -257,9 +264,11 @@ export class ProductInspectionWorker implements OnModuleInit, OnModuleDestroy {
         }
     }
     async onModuleDestroy() {
+        this.stopping = true;
         clearInterval(this.timer);
         clearInterval(this.cleanupTimer);
-        await this.worker?.close(true);
-        await this.queue?.close();
+        // The producer is shared with Queue, so this class owns its shutdown.
+        this.producer?.disconnect();
+        await Promise.all([this.worker?.close(true), this.queue?.close()]);
     }
 }

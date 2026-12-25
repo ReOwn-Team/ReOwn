@@ -22,22 +22,93 @@ model User {
     role          String  @db.VarChar(255)
     status        String  @db.VarChar(255)
 
-    sessions               Session[]
-    verificationChallenges VerificationChallenge[]
-    products               Product[]               @relation("ProductSeller")
-    ordersAsBuyer          Order[]                 @relation("OrderBuyer")
-    ordersAsSeller         Order[]                 @relation("OrderSeller")
-    ordersCancelled        Order[]                 @relation("OrderCancelledBy")
-    reviewsWritten         Review[]                @relation("ReviewReviewer")
-    reviewsReceived        Review[]                @relation("ReviewReviewee")
-    reportsFiled           Report[]                @relation("ReportReporter")
-    reportsAgainst         Report[]                @relation("ReportReportedUser")
-    reportsAssigned        Report[]                @relation("ReportAssignedTo")
-    auditLogs              AuditLog[]
-    kycSubmissions         KycSubmission[]
-    pushSubscriptions      PushSubscription[]
+    sessions                Session[]
+    verificationChallenges  VerificationChallenge[]
+    products                Product[]                 @relation("ProductSeller")
+    ordersAsBuyer           Order[]                   @relation("OrderBuyer")
+    ordersAsSeller          Order[]                   @relation("OrderSeller")
+    ordersCancelled         Order[]                   @relation("OrderCancelledBy")
+    reviewsWritten          Review[]                  @relation("ReviewReviewer")
+    reviewsReceived         Review[]                  @relation("ReviewReviewee")
+    reportsFiled            Report[]                  @relation("ReportReporter")
+    reportsAgainst          Report[]                  @relation("ReportReportedUser")
+    reportsAssigned         Report[]                  @relation("ReportAssignedTo")
+    auditLogs               AuditLog[]
+    kycSubmissions          KycSubmission[]
+    pushSubscriptions       PushSubscription[]
+    creditWallet            CreditWallet?
+    creditPurchases         CreditPurchase[]
+    creditRepayments        CreditRepayment[]
+    marketplaceOffersBought MarketplaceOffer[]        @relation("OfferBuyer")
+    marketplaceOffersSold   MarketplaceOffer[]        @relation("OfferSeller")
+    conversationsAsBuyer    MarketplaceConversation[] @relation("ConversationBuyer")
+    conversationsAsSeller   MarketplaceConversation[] @relation("ConversationSeller")
+    marketplaceMessages     MarketplaceMessage[]
 
     @@map("users")
+}
+
+model MarketplaceOffer {
+    id              String   @id @db.Uuid
+    productId       String   @map("product_id") @db.Uuid
+    buyerId         String   @map("buyer_id") @db.Uuid
+    sellerId        String   @map("seller_id") @db.Uuid
+    amount          Int
+    purchaseVersion Int      @map("purchase_version")
+    status          String   @db.VarChar(16)
+    createdAt       DateTime @default(now()) @map("created_at") @db.Timestamp(3)
+    product         Product  @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+    buyer           User     @relation("OfferBuyer", fields: [buyerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+    seller          User     @relation("OfferSeller", fields: [sellerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+    order           Order?
+
+    @@index([buyerId, createdAt(sort: Desc)], map: "marketplace_offers_buyer_idx")
+    @@index([sellerId, createdAt(sort: Desc)], map: "marketplace_offers_seller_idx")
+    @@index([productId], map: "marketplace_offers_product_idx")
+    @@map("marketplace_offers")
+}
+
+model MarketplaceConversation {
+    id        String               @id @db.Uuid
+    productId String               @map("product_id") @db.Uuid
+    buyerId   String               @map("buyer_id") @db.Uuid
+    sellerId  String               @map("seller_id") @db.Uuid
+    createdAt DateTime             @default(now()) @map("created_at") @db.Timestamp(3)
+    product   Product              @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+    buyer     User                 @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+    seller    User                 @relation("ConversationSeller", fields: [sellerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+    messages  MarketplaceMessage[]
+
+    @@unique([productId, buyerId])
+    @@index([buyerId, createdAt(sort: Desc)], map: "marketplace_conversations_buyer_idx")
+    @@index([sellerId, createdAt(sort: Desc)], map: "marketplace_conversations_seller_idx")
+    @@map("marketplace_conversations")
+}
+
+model MarketplaceMessage {
+    id             String                  @id @db.Uuid
+    conversationId String                  @map("conversation_id") @db.Uuid
+    senderId       String                  @map("sender_id") @db.Uuid
+    body           String                  @db.VarChar(2000)
+    createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamp(3)
+    conversation   MarketplaceConversation @relation(fields: [conversationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+    sender         User                    @relation(fields: [senderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+    @@index([conversationId, createdAt, id], map: "marketplace_messages_conversation_idx")
+    @@index([senderId, createdAt(sort: Desc)], map: "marketplace_messages_sender_rate_idx")
+    @@map("marketplace_messages")
+}
+
+model MarketplaceShipment {
+    orderId        String    @id @map("order_id") @db.Uuid
+    carrier        String    @db.VarChar(100)
+    trackingNumber String    @map("tracking_number") @db.VarChar(150)
+    status         String    @db.VarChar(16)
+    shippedAt      DateTime  @default(now()) @map("shipped_at") @db.Timestamp(3)
+    deliveredAt    DateTime? @map("delivered_at") @db.Timestamp(3)
+    order          Order     @relation(fields: [orderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+    @@map("marketplace_shipments")
 }
 
 model PushSubscription {
@@ -123,15 +194,18 @@ model Product {
     createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(0)
     updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
 
-    reviewStatus String          @default("not_required") @map("review_status") @db.VarChar(30)
-    revision     Int             @default(0)
-    reviews      ProductReview[]
+    reviewStatus    String          @default("not_required") @map("review_status") @db.VarChar(30)
+    revision        Int             @default(0)
+    purchaseVersion Int             @default(0) @map("purchase_version")
+    reviews         ProductReview[]
 
-    seller   User           @relation("ProductSeller", fields: [sellerId], references: [id])
-    category Category       @relation(fields: [categoryId], references: [id])
-    images   ProductImage[]
-    orders   Order[]
-    reports  Report[]
+    seller            User                      @relation("ProductSeller", fields: [sellerId], references: [id])
+    category          Category                  @relation(fields: [categoryId], references: [id])
+    images            ProductImage[]
+    orders            Order[]
+    reports           Report[]
+    marketplaceOffers MarketplaceOffer[]
+    conversations     MarketplaceConversation[]
 
     @@index([sellerId, status], map: "products_seller_id_status_index")
     @@index([status, publishedAt], map: "products_status_published_at_index")
@@ -177,15 +251,20 @@ model Order {
     confirmedAt          DateTime? @map("confirmed_at") @db.Timestamp(0)
     cancelledById        String?   @map("cancelled_by") @db.Uuid
     cancellationReason   String?   @map("cancellation_reason")
+    marketplaceOfferId   String?   @unique @map("marketplace_offer_id") @db.Uuid
 
-    product          Product           @relation(fields: [productId], references: [id])
-    buyer            User              @relation("OrderBuyer", fields: [buyerId], references: [id])
-    seller           User              @relation("OrderSeller", fields: [sellerId], references: [id])
-    cancelledBy      User?             @relation("OrderCancelledBy", fields: [cancelledById], references: [id])
-    payments         Payment[]
-    installmentPlans InstallmentPlan[]
-    reviews          Review[]
-    reports          Report[]
+    product             Product                @relation(fields: [productId], references: [id])
+    buyer               User                   @relation("OrderBuyer", fields: [buyerId], references: [id])
+    seller              User                   @relation("OrderSeller", fields: [sellerId], references: [id])
+    cancelledBy         User?                  @relation("OrderCancelledBy", fields: [cancelledById], references: [id])
+    payments            Payment[]
+    installmentPlans    InstallmentPlan[]
+    reviews             Review[]
+    reports             Report[]
+    creditPurchase      CreditPurchase?
+    simulatedPayout     SimulatedSellerPayout?
+    marketplaceOffer    MarketplaceOffer?      @relation(fields: [marketplaceOfferId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+    marketplaceShipment MarketplaceShipment?
 
     @@map("orders")
 }
@@ -226,21 +305,67 @@ model InstallmentPlan {
 }
 
 model Installment {
-    id                    String   @id @default(uuid()) @db.Uuid
-    planId                String   @map("plan_id") @db.Uuid
-    sequenceNumber        Int      @map("sequence_number")
-    providerInstallmentId Int?     @map("provider_installment_id")
-    dueAt                 DateTime @map("due_at") @db.Timestamp(0)
-    principalAmount       Int      @map("principal_amount")
-    feeAmount             Int      @map("fee_amount")
-    amountDue             Int      @map("amount_due")
-    amountPaid            Int?     @default(0) @map("amount_paid")
-    status                String   @db.VarChar(255)
-    paidAt                DateTime @map("paid_at") @db.Timestamp(0)
+    id                    String    @id @default(uuid()) @db.Uuid
+    planId                String    @map("plan_id") @db.Uuid
+    sequenceNumber        Int       @map("sequence_number")
+    providerInstallmentId Int?      @map("provider_installment_id")
+    dueAt                 DateTime  @map("due_at") @db.Timestamp(0)
+    principalAmount       Int       @map("principal_amount")
+    feeAmount             Int       @map("fee_amount")
+    amountDue             Int       @map("amount_due")
+    amountPaid            Int?      @default(0) @map("amount_paid")
+    status                String    @db.VarChar(255)
+    paidAt                DateTime? @map("paid_at") @db.Timestamp(0)
 
-    plan InstallmentPlan @relation(fields: [planId], references: [id])
+    creditRepayment CreditRepayment?
+    plan            InstallmentPlan  @relation(fields: [planId], references: [id])
 
     @@map("installments")
+}
+
+model CreditWallet {
+    userId      String @id @map("user_id") @db.Uuid
+    creditLimit Int    @default(0) @map("credit_limit")
+    outstanding Int    @default(0)
+    user        User   @relation(fields: [userId], references: [id])
+
+    @@map("credit_wallets")
+}
+
+model CreditPurchase {
+    id             String @id @default(uuid()) @db.Uuid
+    userId         String @map("user_id") @db.Uuid
+    idempotencyKey String @map("idempotency_key") @db.Uuid
+    requestHash    String @map("request_hash") @db.VarChar(64)
+    orderId        String @unique @map("order_id") @db.Uuid
+    user           User   @relation(fields: [userId], references: [id])
+    order          Order  @relation(fields: [orderId], references: [id])
+
+    @@unique([userId, idempotencyKey])
+    @@map("credit_purchases")
+}
+
+model SimulatedSellerPayout {
+    id      String   @id @default(uuid()) @db.Uuid
+    orderId String   @unique @map("order_id") @db.Uuid
+    amount  Int
+    status  String   @db.VarChar(20)
+    paidAt  DateTime @map("paid_at") @db.Timestamp(0)
+    order   Order    @relation(fields: [orderId], references: [id])
+
+    @@map("simulated_seller_payouts")
+}
+
+model CreditRepayment {
+    id             String      @id @default(uuid()) @db.Uuid
+    userId         String      @map("user_id") @db.Uuid
+    idempotencyKey String      @map("idempotency_key") @db.Uuid
+    installmentId  String      @unique @map("installment_id") @db.Uuid
+    user           User        @relation(fields: [userId], references: [id])
+    installment    Installment @relation(fields: [installmentId], references: [id])
+
+    @@unique([userId, idempotencyKey])
+    @@map("credit_repayments")
 }
 
 model Review {

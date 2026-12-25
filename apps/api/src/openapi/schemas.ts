@@ -117,6 +117,24 @@ registry.register("ProductReviewDetail", reviewDetailSchema);
 registry.register("ProductReviewDecision", decisionResponseSchema);
 registry.register("ProductReviewEditRequest", editRequestSchema);
 registry.register("ProductReviewEdit", editResponseSchema);
+const productSummarySchema = registry.register("ProductSummary", z.object({
+    id: z.string().uuid(),
+    title: z.string(),
+    price: z.number().int(),
+    category: z.string(),
+    condition: z.string(),
+    location: z.string(),
+    status: z.enum(["published", "hidden", "sold"]),
+    reviewStatus: z.enum(["not_required", "pending", "seller_confirmation", "approved", "rejected"]),
+    seller: z.object({ id: z.string().uuid(), displayName: z.string() }).strict(),
+    publishedAt: z.string().nullable(),
+    image: z.object({ id: z.string().uuid(), url: z.string() }).strict().nullable(),
+    imageCount: z.number().int().nonnegative(),
+}).strict());
+registry.register("ProductSummaryPage", z.object({
+    items: z.array(productSummarySchema),
+    nextCursor: z.string().nullable(),
+}).strict());
 registry.register("ProductInput", productInputSchema);
 registry.register("ProductStatusRequest", productStatusSchema);
 registry.register(
@@ -140,6 +158,7 @@ registry.register(
             "rejected",
         ]),
         revision: z.number().int(),
+        purchaseVersion: z.number().int().nonnegative(),
         rejectionReason: z.string().nullable(),
         seller: z.object({ id: z.string().uuid(), displayName: z.string() }),
         publishedAt: z.string().nullable(),

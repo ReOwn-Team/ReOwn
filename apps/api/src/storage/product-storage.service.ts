@@ -85,19 +85,20 @@ export class ProductStorageService implements OnModuleDestroy {
         this.configuration = { bucket, prefix };
         return { client: this.client, ...this.configuration };
     }
-    async put(id: string, bytes: Buffer): Promise<string> {
+    async put(id: string, bytes: Buffer, namespace?: "avatars"): Promise<string> {
         if (!/^[a-f0-9-]{36}$/i.test(id))
             throw new Error("Invalid image identifier");
+        const filename = `${namespace ? `${namespace}/` : ""}${id}.webp`;
         if (this.local()) {
-            await mkdir(this.directory(), { recursive: true });
-            await writeFile(resolve(this.directory(), `${id}.webp`), bytes, {
+            await mkdir(resolve(this.directory(), namespace ?? "."), { recursive: true });
+            await writeFile(resolve(this.directory(), filename), bytes, {
                 flag: "wx",
                 mode: 0o600,
             });
-            return `local:${id}.webp`;
+            return `local:${filename}`;
         }
         const { client, bucket, prefix } = this.r2();
-        const key = `${prefix}${id}.webp`;
+        const key = `${prefix}${filename}`;
         try {
             await client.send(
                 new PutObjectCommand({
@@ -105,7 +106,7 @@ export class ProductStorageService implements OnModuleDestroy {
                     Key: key,
                     Body: bytes,
                     ContentType: "image/webp",
-                    CacheControl: "public, max-age=3600",
+                    CacheControl: namespace === "avatars" ? "private, no-store" : "public, max-age=3600",
                 }),
                 { abortSignal: AbortSignal.timeout(10000) },
             );
@@ -119,7 +120,7 @@ export class ProductStorageService implements OnModuleDestroy {
                 })
                 .catch(() => {});
             throw new ServiceUnavailableException(
-                "Cannot upload product photo to R2",
+                namespace === "avatars" ? "Cannot upload avatar to R2" : "Cannot upload product photo to R2",
             );
         }
     }
@@ -173,7 +174,7 @@ export class ProductStorageService implements OnModuleDestroy {
     }
     private legacyKey(key: string) {
         const filename = key.replace(/^local:/, "");
-        if (!/^[a-f0-9-]{36}\.(?:webp|bin)$/.test(filename))
+        if (!/^(?:avatars\/)?[a-f0-9-]{36}\.(?:webp|bin)$/.test(filename))
             throw new NotFoundException();
         return filename;
     }

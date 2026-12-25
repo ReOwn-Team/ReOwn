@@ -5,6 +5,26 @@ import { ProductStorageService } from "../../../src/storage/product-storage.serv
 import { ProductPhotoService } from "../../../src/inspection/product-photo.service";
 import type { ProductInput } from "../../../src/dtos/product.dto";
 
+it("rejects meetup for a new listing before uploading anything", async () => {
+    const prisma = {
+        product: { findUnique: jest.fn() },
+        category: { findFirst: jest.fn() },
+    };
+    const service = new ProductsService(
+        prisma as unknown as PrismaService,
+        {} as ProductStorageService,
+        {} as ProductPhotoService,
+    );
+    await expect(
+        service.save(
+            "seller",
+            { fulfillmentMethods: ["meetup"] } as ProductInput,
+            [],
+        ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(prisma.category.findFirst).not.toHaveBeenCalled();
+});
+
 it("waits for every in-flight upload before cleanup and stops scheduling after failure", async () => {
     let finishPreview!: (key: string) => void;
     let previewStarted!: () => void;
@@ -54,6 +74,7 @@ it("waits for every in-flight upload before cleanup and stops scheduling after f
     try {
         const dto = {
             category: "Laptop",
+            fulfillmentMethods: ["shipping"],
             images: [{ upload: 0 }, { upload: 1 }, { upload: 2 }],
         } as ProductInput;
         const files = [0, 1, 2].map(() => ({

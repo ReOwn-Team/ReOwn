@@ -15,7 +15,7 @@ export class OtpMailProvider {
     async send(
         email: string,
         code: string,
-        purpose: "register" | "login",
+        purpose: "register" | "login" | "password-reset",
         deliveryId: string,
     ) {
         this.assertConfigured();
@@ -24,7 +24,14 @@ export class OtpMailProvider {
             process.env.NODE_ENV === "test" &&
             process.env.RESEND_TEST_ENDPOINT
         ) {
-            const url = new URL(process.env.RESEND_TEST_ENDPOINT);
+            let url: URL;
+            try {
+                url = new URL(process.env.RESEND_TEST_ENDPOINT);
+            } catch {
+                throw new ServiceUnavailableException(
+                    "Invalid email test endpoint",
+                );
+            }
             if (
                 url.protocol !== "http:" ||
                 !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)

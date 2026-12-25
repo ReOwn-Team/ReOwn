@@ -16,7 +16,11 @@ export class PrismaService
         }
 
         super({
-            adapter: new PrismaPg({ connectionString }),
+            adapter: new PrismaPg({
+                connectionString,
+                connectionTimeoutMillis: 2000,
+                statement_timeout: 5000,
+            }),
         });
     }
 

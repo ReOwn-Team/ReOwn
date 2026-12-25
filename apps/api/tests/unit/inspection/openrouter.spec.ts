@@ -120,6 +120,40 @@ describe("OpenRouter observation adapter", () => {
         });
         expect(payload.model).toBe("fixture/vision:free");
     });
+    it.each(["not a URL", "http://example.com", "https://localhost"])(
+        "rejects invalid test endpoint %s without fetching",
+        async (endpoint) => {
+            process.env.NODE_ENV = "test";
+            process.env.OPENROUTER_TEST_ENDPOINT = endpoint;
+            const transport = jest.spyOn(globalThis, "fetch");
+            await expect(
+                new OpenRouterInspectionProvider().inspect(snapshot, []),
+            ).rejects.toMatchObject({ code: "AI_INVALID_ENDPOINT" });
+            expect(transport).not.toHaveBeenCalled();
+        },
+    );
+    it("uses an allowed loopback test endpoint", async () => {
+        process.env.NODE_ENV = "test";
+        process.env.OPENROUTER_TEST_ENDPOINT = "http://127.0.0.1:1234/api/v1";
+        const transport = jest
+            .spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(response(catalog))
+            .mockResolvedValueOnce(
+                response({
+                    model: "fixture/vision",
+                    choices: [{ message: { content: JSON.stringify(report) } }],
+                }),
+            );
+        await new OpenRouterInspectionProvider().inspect(snapshot, [
+            { id: imageId, bytes: Buffer.from("webp") },
+        ]);
+        expect(transport.mock.calls[0][0]).toBe(
+            "http://127.0.0.1:1234/api/v1/models",
+        );
+        expect(transport.mock.calls[1][0]).toBe(
+            "http://127.0.0.1:1234/api/v1/chat/completions",
+        );
+    });
     it("rejects an invalid data policy before any network call", async () => {
         process.env.OPENROUTER_DATA_COLLECTION = "typo";
         const transport = jest.spyOn(globalThis, "fetch");
