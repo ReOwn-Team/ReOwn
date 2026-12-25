@@ -11,6 +11,7 @@ import {
 import { createHash } from "node:crypto";
 import type { Prisma } from "../../../src/generated/prisma/client";
 import type { SessionGrant } from "../../../src/models/session.model";
+import { SessionEventsService } from "../../../src/redis/session-events.service";
 import { PrismaService } from "../../../src/prisma/prisma.service";
 import {
     REFRESH_TOKEN_TTL_SECONDS,
@@ -228,7 +229,7 @@ describe("SessionsService", () => {
             ).toEqual((malformedError as UnauthorizedException).getResponse());
             expect(prisma.session.findUnique).toHaveBeenCalledWith({
                 where: { refreshTokenHash: oldHash },
-                select: { familyId: true },
+                select: { familyId: true, userId: true },
             });
             expect(prisma.$transaction).not.toHaveBeenCalled();
         });
@@ -502,7 +503,7 @@ describe("SessionsService", () => {
 
             expect(prisma.session.findUnique).toHaveBeenCalledWith({
                 where: { refreshTokenHash: oldHash },
-                select: { familyId: true },
+                select: { familyId: true, userId: true },
             });
             expect(prisma.$transaction).not.toHaveBeenCalled();
             expect(prisma.session.create).not.toHaveBeenCalled();
@@ -1020,4 +1021,58 @@ describe("SessionsService", () => {
             service.assertActive(userId, familyId),
         ).rejects.toBeInstanceOf(UnauthorizedException);
     });
+
+    describe("session events", () => {
+        let published: unknown[];
+        let observed: SessionsService;
+
+        beforeEach(() => {
+            published = [];
+            prisma.session.findUnique.mockResolvedValue({ familyId, userId });
+            tx.session.findMany.mockResolvedValue([{ familyId }]);
+            observed = new SessionsService(
+                prisma as unknown as PrismaService,
+                {
+                    publish: (event: object) => {
+                        published.push(event);
+                        transactionEvents.push("publish");
+                    },
+                } as unknown as SessionEventsService,
+            );
+        });
+
+        const token = "a".repeat(43);
+
+        it("announces a revoked family after the commit", async () => {
+            await observed.revoke(token);
+            expect(published).toEqual([{ userId, familyId }]);
+            expect(transactionEvents).toEqual(["begin", "commit", "publish"]);
+        });
+
+        it("announces a family revoked while rotating, and nothing on success", async () => {
+            await observed.rotate(token);
+            expect(published).toEqual([]);
+            tx.session.findUnique.mockResolvedValue(null);
+            await expect(observed.rotate(token)).rejects.toThrow();
+            expect(published).toEqual([{ userId, familyId }]);
+        });
+
+        it("announces revokeAllForUser only when it owns the transaction", async () => {
+            await observed.revokeAllForUser(userId, "keep");
+            expect(published).toEqual([{ userId, keepFamilyId: "keep" }]);
+            await observed.revokeAllForUser(
+                userId,
+                undefined,
+                tx as unknown as Prisma.TransactionClient,
+            );
+            expect(published).toHaveLength(1);
+        });
+
+        it("stays silent when the transaction fails", async () => {
+            tx.session.updateMany.mockRejectedValue(new Error("db"));
+            await expect(observed.revoke(token)).rejects.toThrow("db");
+            expect(published).toEqual([]);
+        });
+    });
 });
+

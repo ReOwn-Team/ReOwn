@@ -49,13 +49,15 @@ export class OtpStore {
     }
     async reserve(id: string, record: OtpRecord, oldVersion = "") {
         const prefix = `${this.redis.prefix}otp:`;
+        // Each purpose has its own cooldown and hourly quota.
+        const quota = `${record.purpose}:${record.recipientKey}`;
         const result = Number(
             await this.redis.atomic(
                 reserve,
                 [
                     this.key(id),
-                    `${prefix}cooldown:${record.recipientKey}`,
-                    `${prefix}limit:${record.recipientKey}`,
+                    `${prefix}cooldown:${quota}`,
+                    `${prefix}limit:${quota}`,
                 ],
                 [JSON.stringify(record), "300", oldVersion],
             ),

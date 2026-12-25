@@ -3,6 +3,7 @@ import {
     Logger,
     OnApplicationBootstrap,
     OnModuleDestroy,
+    Optional,
     UnauthorizedException,
 } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -13,6 +14,7 @@ import {
 } from "../models/session.model";
 import { ACTIVE_USER_STATUS } from "../models/user.model";
 import { PrismaService } from "../prisma/prisma.service";
+import { SessionEventsService } from "../redis/session-events.service";
 
 export {
     REFRESH_TOKEN_TTL_SECONDS,
@@ -31,7 +33,10 @@ export class SessionsService
     private readonly logger = new Logger(SessionsService.name);
     private cleanupTimer?: NodeJS.Timeout;
 
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        @Optional() private readonly events?: SessionEventsService,
+    ) {}
 
     onApplicationBootstrap(): void {
         // Set SESSION_CLEANUP_INTERVAL_SECONDS=0 to disable the in-process job.
@@ -100,7 +105,7 @@ export class SessionsService
         const refreshTokenHash = this.hash(rawToken);
         const existing = await this.prisma.session.findUnique({
             where: { refreshTokenHash },
-            select: { familyId: true },
+            select: { familyId: true, userId: true },
         });
         if (!existing) {
             throw new UnauthorizedException();
@@ -156,6 +161,11 @@ export class SessionsService
         );
 
         if (!grant) {
+            // The transaction committed the family revocation.
+            this.events?.publish({
+                userId: existing.userId,
+                familyId: existing.familyId,
+            });
             throw new UnauthorizedException();
         }
         return grant;
@@ -189,7 +199,7 @@ export class SessionsService
 
         const existing = await this.prisma.session.findUnique({
             where: { refreshTokenHash: this.hash(rawToken) },
-            select: { familyId: true },
+            select: { familyId: true, userId: true },
         });
         if (!existing) {
             return;
@@ -202,6 +212,10 @@ export class SessionsService
             },
             { isolationLevel: "ReadCommitted" },
         );
+        this.events?.publish({
+            userId: existing.userId,
+            familyId: existing.familyId,
+        });
     }
 
     /**
@@ -209,6 +223,8 @@ export class SessionsService
      * (the caller's own). Used after password change/reset. Pass the
      * transaction client so the revocation commits atomically with the
      * password update. Rows already revoked keep their original timestamp.
+     * A caller that passes its own transaction must publish the session event
+     * itself after that transaction commits.
      *
      * Concurrency: `rotate` mints a successor while holding its family's
      * advisory lock. A plain `updateMany` here could run while such a rotation
@@ -231,10 +247,12 @@ export class SessionsService
     ): Promise<number> {
         if (!database) {
             // Advisory xact locks only hold inside a transaction.
-            return this.prisma.$transaction(
+            const count = await this.prisma.$transaction(
                 (tx) => this.revokeAllForUser(userId, keepFamilyId, tx),
                 { isolationLevel: "ReadCommitted" },
             );
+            this.events?.publish({ userId, keepFamilyId });
+            return count;
         }
         const scope = {
             userId,

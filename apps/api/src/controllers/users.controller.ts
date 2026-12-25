@@ -16,6 +16,7 @@ import {
 import type { Response } from "express";
 import { CurrentUser } from "../decorators/current-user.decorator";
 import { CookieCsrfGuard } from "../guards/cookie-csrf.guard";
+import { AuthIdentifierLimitGuard } from "../guards/auth-identifier-limit.guard";
 import { AuthCookieProvider } from "../providers/auth-cookie.provider";
 import {
     loginUserSchema,
@@ -77,7 +78,7 @@ export class UsersController {
     @ApiErrors(400, 403, 409, 429, 500, 503)
     @Post("register")
     @HttpCode(HttpStatus.ACCEPTED)
-    @UseGuards(CookieCsrfGuard, HcaptchaGuard)
+    @UseGuards(CookieCsrfGuard, HcaptchaGuard, AuthIdentifierLimitGuard)
     @Header("Cache-Control", "no-store")
     async register(
         @Body(new ZodValidationPipe(registerUserSchema)) dto: RegisterUserDto,
@@ -108,7 +109,7 @@ export class UsersController {
     })
     @ApiErrors(400, 401, 403, 429, 500, 503)
     @Post("login")
-    @UseGuards(CookieCsrfGuard, HcaptchaGuard)
+    @UseGuards(CookieCsrfGuard, HcaptchaGuard, AuthIdentifierLimitGuard)
     @HttpCode(HttpStatus.ACCEPTED)
     @Header("Cache-Control", "no-store")
     async login(
