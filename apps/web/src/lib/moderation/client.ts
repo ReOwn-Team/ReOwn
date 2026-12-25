@@ -50,7 +50,13 @@ export type AdminChatEvidence = {
     }[];
 };
 export type AdminReportDetail = AdminReport & {
-    product: { id: string; title: string; description: string; status: string } | null;
+    product: {
+        id: string;
+        title: string;
+        description: string;
+        status: string;
+        moderationLockedAt?: string | null;
+    } | null;
     reportedUser: { id: string; displayName: string; status: string } | null;
     reporter: { id: string; displayName: string };
     /** Chat thread the report was filed from, if it still exists. */
@@ -139,6 +145,9 @@ export const resolveOrderDispute = (
     id: string,
     body: { outcome: "completed" | "cancelled"; note: string },
 ) => admin(`/reports/${id}/resolve-dispute`, { method: "POST", body });
+/** Lifts the moderation lock. The listing status is left for the seller to change. */
+export const unlockProduct = (id: string) =>
+    admin(`/products/${id}/unlock`, { method: "POST" });
 export const listKeywords = () =>
     admin<{ items: BannedKeyword[] }>("/banned-keywords");
 export const addKeyword = (keyword: string) =>

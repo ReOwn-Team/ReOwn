@@ -12,6 +12,7 @@ import { Button } from "@/components/primitives/button";
 import { ListingManagePanel } from "./components/listing-manage-panel";
 import { ListingActions } from "./components/listing-actions";
 import { ListingDetailDialog } from "./components/listing-detail-dialog";
+import { ExpiredListingNotice } from "./components/expired-listing-notice";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import Image from "next/image";
 
@@ -288,6 +289,22 @@ function ListingsContent() {
                                 )}
                             </div>
                         </div>
+                        {listing.status === "Đã ẩn" && (
+                            <ExpiredListingNotice
+                                listing={listing}
+                                onRelisted={() => {
+                                    setListings((current) =>
+                                        current.map((item) =>
+                                            item.id === listing.id
+                                                ? { ...item, status: "Đang hiển thị" }
+                                                : item,
+                                        ),
+                                    );
+                                    notify("Đã gia hạn và hiện lại tin.");
+                                    focusAfterAction(listing.id);
+                                }}
+                            />
+                        )}
                         {listing.status === "Đang hiển thị" && (
                             <ListingManagePanel
                                 listing={listing}
