@@ -19,6 +19,7 @@ import {
 } from "@jest/globals";
 import type { AddressInfo } from "node:net";
 import { Prisma } from "../../../src/generated/prisma/client";
+import { AuthIdentifierLimitGuard } from "../../../src/guards/auth-identifier-limit.guard";
 import { AccessTokenGuard } from "../../../src/guards/access-token.guard";
 import { UserRoles, type UserProfile } from "../../../src/models/user.model";
 import { configureHttp } from "../../../src/config/http.config";
@@ -170,6 +171,10 @@ describe("UsersController (HTTP)", () => {
                 AccessTokenProvider,
             ],
         })
+            // Budgets are covered by the module and middleware specs; this
+            // shared app sends far more sign-ins than one client may.
+            .overrideGuard(AuthIdentifierLimitGuard)
+            .useValue({ canActivate: () => true })
             .overrideProvider(PrismaService)
             .useValue(prisma)
             .overrideProvider(PasswordProvider)

@@ -114,14 +114,18 @@ export class FavoritesService {
             select: { id: true },
         });
         if (existing) return { productId, saved: true as const };
-        const total = await this.prisma.favorite.count({ where: { userId } });
-        if (total >= MAX_FAVORITES_PER_USER)
-            throw new UnprocessableEntityException(
-                `You can save at most ${MAX_FAVORITES_PER_USER} listings`,
-            );
-        await this.prisma.favorite.createMany({
-            data: [{ userId, productId }],
-            skipDuplicates: true,
+        await this.prisma.$transaction(async (tx) => {
+            // Serializes one user's inserts so the limit holds.
+            await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+            const total = await tx.favorite.count({ where: { userId } });
+            if (total >= MAX_FAVORITES_PER_USER)
+                throw new UnprocessableEntityException(
+                    `You can save at most ${MAX_FAVORITES_PER_USER} listings`,
+                );
+            await tx.favorite.createMany({
+                data: [{ userId, productId }],
+                skipDuplicates: true,
+            });
         });
         return { productId, saved: true as const };
     }

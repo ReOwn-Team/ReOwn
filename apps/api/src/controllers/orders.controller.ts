@@ -127,7 +127,7 @@ export class OrdersController {
     @Post(":id/receive")
     @UserRateLimit(WRITE)
     @HttpCode(200)
-    @ApiOperation({ operationId: "ordersReceive", summary: "Buyer confirms receipt and cash paid; completes the order" })
+    @ApiOperation({ operationId: "ordersReceive", summary: "Buyer confirms receipt and cash paid after the seller's handover; completes the order" })
     @order(200)
     @ApiErrors(400, 401, 403, 404, 409, 500)
     @Header("Cache-Control", "no-store")

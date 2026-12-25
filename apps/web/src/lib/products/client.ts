@@ -48,6 +48,8 @@ export function asListing(product: ApiProduct): Listing {
                           : "Đã bán",
     };
 }
+export const LISTING_LOCKED_MESSAGE =
+    "Tin đang bị quản trị viên khóa nên chưa thể hiển thị, đổi giá, đẩy, gia hạn hay đánh dấu đã bán. Bạn vẫn có thể chỉnh sửa để gửi duyệt lại hoặc xóa tin.";
 export class ProductRequestError extends Error {
     constructor(
         readonly status: number,
@@ -77,7 +79,9 @@ async function request(path: string, options: RequestInit = {}) {
                 ? `Ảnh ${Number(body.imageIndex) + 1}: ${body.code === "METADATA_REQUIRED" ? "Cần ảnh gốc có giờ chụp và vị trí GPS. Bật lưu vị trí trong camera rồi chụp lại." : body.code === "ORIGINAL_REQUIRED" ? "Hãy thay bằng ảnh gốc có giờ chụp và GPS để gửi duyệt." : "Không đọc được ảnh hoặc metadata. Hãy chọn ảnh gốc khác."}`
                 : response.status === 401
                   ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
-                  : response.status === 409
+                  : body?.error === "LISTING_LOCKED"
+                    ? LISTING_LOCKED_MESSAGE
+                    : response.status === 409
                     ? "Tin đã thay đổi hoặc đã bán. Hãy tải lại trước khi tiếp tục."
                     : response.status === 404
                       ? "Không tìm thấy tin đăng của bạn."

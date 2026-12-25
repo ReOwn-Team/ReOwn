@@ -198,6 +198,6 @@ test("gallery and seller stay visible while scrolling the product details", asyn
   });
   await page.goto(`/products/${listing.slug}`);
   await page.evaluate(() => window.scrollTo(0, 500));
-  await expect.poll(async () => (await page.locator(".product-overview > .product-media").boundingBox())?.y).toBeCloseTo(20, 0);
-  await expect.poll(async () => (await page.locator(".product-overview > .product-seller").boundingBox())?.y).toBeCloseTo(20, 0);
+  await expect.poll(async () => (await page.locator(".product-overview > .product-media").filter({ visible: true }).boundingBox())?.y).toBeCloseTo(20, 0);
+  await expect.poll(async () => (await page.locator(".product-overview > .product-seller").filter({ visible: true }).boundingBox())?.y).toBeCloseTo(20, 0);
 });

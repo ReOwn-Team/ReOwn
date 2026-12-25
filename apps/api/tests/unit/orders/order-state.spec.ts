@@ -1,6 +1,5 @@
 import {
     availableActions,
-    buyerReceiveAvailableAt,
     canActorDo,
     canTransition,
     ORDER_TRANSITIONS,
@@ -37,7 +36,7 @@ describe("order state machine", () => {
             for (const from of t.from) expect(ORDER_STATUSES).toContain(from);
         }
         expect(canTransition("receive", "pending")).toBe(false);
-        // confirmed -> completed needs a confirmation time and the wait to pass
+        // completion requires the seller's handover
         expect(canTransition("receive", "confirmed")).toBe(false);
         expect(canTransition("cancel", "handed_over")).toBe(false);
         expect(canTransition("dispute", "pending")).toBe(false);
@@ -49,21 +48,18 @@ describe("order state machine", () => {
         expect(availableActions("handed_over", "buyer").sort()).toEqual(["dispute", "receive"]);
     });
 
-    it("lets the buyer receive a confirmed order only after the wait", () => {
-        const confirmedAt = new Date("2026-12-01T00:00:00Z");
-        const at = (hours: number) => new Date(confirmedAt.getTime() + hours * 3_600_000);
-        expect(canTransition("receive", "confirmed", { confirmedAt, now: at(23.9) })).toBe(false);
-        expect(canTransition("receive", "confirmed", { confirmedAt, now: at(24) })).toBe(true);
-        expect(availableActions("confirmed", "buyer", { confirmedAt, now: at(1) }).sort()).toEqual(["cancel", "dispute"]);
-        expect(availableActions("confirmed", "buyer", { confirmedAt, now: at(30) }).sort()).toEqual(["cancel", "dispute", "receive"]);
-        expect(availableActions("confirmed", "seller", { confirmedAt, now: at(30) })).not.toContain("receive");
-        expect(buyerReceiveAvailableAt(confirmedAt).toISOString()).toBe(at(24).toISOString());
-        process.env.BUYER_RECEIVE_WAIT_HOURS = "6";
-        try {
-            expect(canTransition("receive", "confirmed", { confirmedAt, now: at(6) })).toBe(true);
-        } finally {
-            delete process.env.BUYER_RECEIVE_WAIT_HOURS;
-        }
+    it("never lets the buyer receive before the handover", () => {
+        expect(availableActions("confirmed", "buyer").sort()).toEqual(["cancel", "dispute"]);
+        expect(availableActions("confirmed", "seller")).not.toContain("receive");
+    });
+
+    it("stops offering confirm once the reservation lapsed", () => {
+        const now = new Date("2026-12-01T00:00:00Z");
+        const past = new Date(now.getTime() - 1);
+        const future = new Date(now.getTime() + 1);
+        expect(canTransition("confirm", "pending", { reservationExpiresAt: past, now })).toBe(false);
+        expect(canTransition("confirm", "pending", { reservationExpiresAt: future, now })).toBe(true);
+        expect(availableActions("pending", "seller", { reservationExpiresAt: past, now })).toEqual(["cancel"]);
     });
 
     it("enables only cash and meetup", () => {

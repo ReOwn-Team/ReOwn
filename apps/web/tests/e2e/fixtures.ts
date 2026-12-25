@@ -673,3 +673,21 @@ export function accountEntry(page: Page) {
         .getByRole("button", { name: "Tài khoản Nguyễn An", exact: true })
         .or(page.getByRole("link", { name: "Tài khoản Nguyễn An", exact: true }));
 }
+
+/**
+ * Open the sign-in dialog from the header. The header may not be rendered yet,
+ * or be server-rendered and not yet hydrated (clicks are then ignored), so wait
+ * for it before choosing a layout and retry until the dialog is there.
+ */
+export async function openSignIn(page: Page) {
+    const trigger = page.getByRole("button", { name: "Đăng nhập / Đăng ký", exact: true });
+    const menu = page.getByRole("button", { name: "Mở menu điều hướng" });
+    const dialog = page.locator("dialog.auth-dialog");
+    await expect(async () => {
+        if (await dialog.isVisible()) return;
+        await expect(trigger.or(menu).first()).toBeVisible({ timeout: 2_000 });
+        if (!(await trigger.isVisible())) await menu.click({ timeout: 2_000 });
+        await trigger.click({ timeout: 2_000 });
+        await expect(dialog).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+}

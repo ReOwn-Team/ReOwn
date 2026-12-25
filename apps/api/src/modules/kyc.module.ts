@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { PrismaModule } from "../prisma/prisma.module";
 import { UsersModule } from "./users.module";
 import { AdminGuard } from "../inspection/admin.guard";
+import { UserRateLimitGuard } from "../guards/user-rate-limit.guard";
 import {
     KycAdminController,
     KycController,
@@ -20,6 +21,7 @@ import { KycService } from "../services/kyc.service";
         KycService,
         KycCryptoService,
         AdminGuard,
+        UserRateLimitGuard,
         KycAnalysisService,
         { provide: KYC_ANALYZER, useExisting: KycAnalysisService },
     ],

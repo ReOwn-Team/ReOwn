@@ -56,6 +56,31 @@ describe("R2 product photo storage", () => {
             );
         }
     });
+    it("keeps originals under random keys, in the private bucket when configured", async () => {
+        const bytes = Buffer.from("original bytes");
+        const shared = storage.originalKey();
+        expect(shared).toMatch(/^r2:products\/originals\/[a-f0-9-]{36}\.bin$/);
+        expect(storage.originalKey()).not.toBe(shared);
+
+        process.env.R2_PRIVATE_BUCKET = "private-originals";
+        const key = storage.originalKey();
+        expect(key).toMatch(/^r2p:products\/originals\//);
+        expect(await storage.putOriginal(key, bytes)).toBe(key);
+        expect(
+            [...server.objects.keys()].join(),
+        ).toContain("private-originals");
+        expect(await storage.read(key)).toEqual(bytes);
+        await storage.delete(key);
+        expect(server.objects.size).toBe(0);
+
+        delete process.env.R2_PRIVATE_BUCKET;
+        await expect(storage.read(key)).rejects.toBeInstanceOf(
+            ServiceUnavailableException,
+        );
+        await expect(storage.delete(key)).rejects.toBeInstanceOf(
+            ServiceUnavailableException,
+        );
+    });
     it("fails closed if R2 credentials are absent", async () => {
         delete process.env.R2_SECRET_ACCESS_KEY;
         await expect(

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { proxyWithSession } from "@/lib/auth/server/session";
-import { SessionFailure } from "@/lib/auth/server/store";
+import { readBodyLimited } from "@/lib/auth/server/read-body";
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 type Context = { params: Promise<{ path?: string[] }> };
@@ -41,21 +41,7 @@ async function route(request: NextRequest, context: Context) {
   let payload: Buffer | undefined;
   return proxyWithSession(request, async (session) => {
     if (method === "POST" && payload === undefined) {
-      const chunks: Uint8Array[] = [];
-      let length = 0;
-      const reader = request.body?.getReader();
-      if (!reader) throw new SessionFailure(400);
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        length += value.length;
-        if (length > limit) {
-          await reader.cancel();
-          throw new SessionFailure(413);
-        }
-        chunks.push(value);
-      }
-      payload = Buffer.concat(chunks);
+        payload = await readBodyLimited(request, limit);
     }
     return fetch(url, {
       method,

@@ -1,4 +1,4 @@
-import { completeOtp, expect, test, type Page } from "./fixtures";
+import { completeOtp, openSignIn, expect, test, type Page } from "./fixtures";
 
 // In-app notification center against an in-memory BFF mock. The real API
 // behaviour (events, cursor paging, ownership) is covered by API unit tests.
@@ -12,10 +12,7 @@ type Item = {
 };
 
 async function signIn(page: Page) {
-    const trigger = page.getByRole("button", { name: "Đăng nhập / Đăng ký", exact: true });
-    if (!(await trigger.isVisible()))
-        await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
-    await trigger.click();
+    await openSignIn(page);
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Email hoặc số điện thoại").fill("nguyenan@example.com");
     await dialog.getByLabel("Mật khẩu", { exact: true }).fill("reown-test-password-2026");

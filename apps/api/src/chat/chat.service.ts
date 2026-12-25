@@ -182,6 +182,14 @@ export class ChatService {
             update: {},
             select: conversationSelect,
         });
+        // No block remains (checked above), so a leftover status is reopened.
+        if (row.status === "blocked") {
+            await this.prisma.conversation.updateMany({
+                where: { id: row.id, status: "blocked" },
+                data: { status: "active" },
+            });
+            return this.summary({ ...row, status: "active" }, userId);
+        }
         return this.summary(row, userId);
     }
 
@@ -494,22 +502,9 @@ export class ChatService {
 
     // ---- moderation ----
 
-    private pair(conversation: { buyerId: string; sellerId: string }) {
-        return {
-            OR: [
-                { buyerId: conversation.buyerId, sellerId: conversation.sellerId },
-                { buyerId: conversation.sellerId, sellerId: conversation.buyerId },
-            ],
-        };
-    }
-
     async block(userId: string, conversationId: string) {
         const conversation = await this.mine(userId, conversationId);
         await this.moderation.block(userId, this.other(conversation, userId));
-        await this.prisma.conversation.updateMany({
-            where: this.pair(conversation),
-            data: { status: "blocked" },
-        });
         this.events.publish({
             type: "conversation.blocked",
             conversationId,
@@ -529,10 +524,6 @@ export class ChatService {
             otherId,
         );
         if (!stillBlocked) {
-            await this.prisma.conversation.updateMany({
-                where: this.pair(conversation),
-                data: { status: "active" },
-            });
             this.events.publish({
                 type: "conversation.unblocked",
                 conversationId,

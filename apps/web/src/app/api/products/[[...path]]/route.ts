@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { proxyWithSession } from "@/lib/auth/server/session";
-import { SessionFailure } from "@/lib/auth/server/store";
+import { clientIdentityHeaders } from "@/lib/auth/server/client-identity";
+import { readBodyLimited } from "@/lib/auth/server/read-body";
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 type Context = { params: Promise<{ path?: string[] }> };
 async function route(request: NextRequest, context: Context) {
@@ -46,6 +47,7 @@ async function route(request: NextRequest, context: Context) {
   if (method === "GET" && path[0] !== "mine") {
     try {
       const response = await fetch(url, {
+        headers: clientIdentityHeaders(request),
         cache: "no-store",
         signal: AbortSignal.timeout(10000),
       });
@@ -63,21 +65,10 @@ async function route(request: NextRequest, context: Context) {
   let payload: Buffer | undefined;
   return proxyWithSession(request, async (session) => {
     if (method !== "GET" && method !== "DELETE" && payload === undefined) {
-      const chunks: Uint8Array[] = [];
-      let length = 0;
-      const reader = request.body?.getReader();
-      if (!reader) throw new SessionFailure(400);
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        length += value.length;
-        if (length > (method === "PATCH" || path[0] === "mine" ? 16384 : 32 * 1024 * 1024)) {
-          await reader.cancel();
-          throw new SessionFailure(413);
-        }
-        chunks.push(value);
-      }
-      payload = Buffer.concat(chunks);
+      payload = await readBodyLimited(
+        request,
+        method === "PATCH" || path[0] === "mine" ? 16384 : 32 * 1024 * 1024,
+      );
     }
     const response = await fetch(url, {
       method,

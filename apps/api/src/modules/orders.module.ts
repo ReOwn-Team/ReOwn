@@ -11,6 +11,7 @@ import { OrdersService } from "../services/orders.service";
 import { ReviewsService } from "../services/reviews.service";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { UsersModule } from "./users.module";
+import { ExpiredReservationsJob } from "../orders/expired-reservations.job";
 
 @Module({
     imports: [PrismaModule, UsersModule, ModerationModule, NotificationsModule],
@@ -19,6 +20,11 @@ import { UsersModule } from "./users.module";
         AdminOrderDisputesController,
         ReviewsController,
     ],
-    providers: [OrdersService, ReviewsService, AdminGuard],
+    providers: [
+        OrdersService,
+        ReviewsService,
+        AdminGuard,
+        ExpiredReservationsJob,
+    ],
 })
 export class OrdersModule {}

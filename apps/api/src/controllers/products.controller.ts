@@ -29,8 +29,9 @@ import {
     ApiResponse,
     ApiTags,
 } from "@nestjs/swagger";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import type { Request, Response } from "express";
+import { authRateLimitKey } from "../middlewares/auth-rate-limit.middleware";
 import { CurrentUser } from "../decorators/current-user.decorator";
 import { productInputSchema, productStatusSchema } from "../dtos/product.dto";
 import {
@@ -74,12 +75,23 @@ const productResponse = {
     status: 200,
     schema: { $ref: "#/components/schemas/ProductResponse" },
 };
+let processSecret: string | undefined;
+function viewSecret(): string {
+    if (process.env.VIEW_HASH_SECRET) return process.env.VIEW_HASH_SECRET;
+    if (process.env.JWT_SECRET)
+        return createHmac("sha256", process.env.JWT_SECRET)
+            .update("reown-view-hash")
+            .digest("hex");
+    return (processSecret ??= randomBytes(32).toString("hex"));
+}
+
 /** Opaque per-day viewer hash: the raw IP and user agent are never stored. */
 export function viewerKey(request: Request, now = new Date()) {
     const day = now.toISOString().slice(0, 10);
-    const salt = process.env.VIEW_HASH_SECRET ?? "reown-view";
     return createHash("sha256")
-        .update(`${salt}|${day}|${request.ip ?? ""}|${request.get("user-agent") ?? ""}`)
+        .update(
+            `${viewSecret()}|${day}|${authRateLimitKey(request)}|${request.get("user-agent") ?? ""}`,
+        )
         .digest("hex");
 }
 

@@ -1,4 +1,4 @@
-import { completeOtp, expect, test, type Page } from "./fixtures";
+import { completeOtp, openSignIn, expect, test, type Page } from "./fixtures";
 
 // Purchase flows restored on top of the real orders API (module C): cash on
 // meetup only, other payment methods and shipping are "in development".
@@ -16,13 +16,7 @@ async function signInFromDialog(page: Page) {
 }
 
 async function signIn(page: Page) {
-    const trigger = page.getByRole("button", {
-        name: "Đăng nhập / Đăng ký",
-        exact: true,
-    });
-    if (!(await trigger.isVisible()))
-        await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
-    await trigger.click();
+    await openSignIn(page);
     await signInFromDialog(page);
 }
 
@@ -151,7 +145,7 @@ test("completed orders accept exactly one review", async ({
     });
 });
 
-test("a confirmed order shows when the buyer may confirm receipt without handover", async ({
+test("a confirmed order waits for the seller's handover before receipt", async ({
     page,
     authApi,
 }) => {
@@ -166,24 +160,58 @@ test("a confirmed order shows when the buyer may confirm receipt without handove
     const orderURL = page.url().split("?")[0];
     const order = authApi.market.orders.get(orderURL.split("/").at(-1)!)!;
     order.status = "confirmed";
-    order.confirmedAt = new Date().toISOString();
+    // Even long after confirmation there is no shortcut to completion.
+    order.confirmedAt = new Date(Date.now() - 25 * 3_600_000).toISOString();
     await page.goto(orderURL);
-    await expect(main.getByTestId("receive-window")).toContainText(
-        "bạn có thể tự xác nhận đã nhận từ",
+    await expect(main.getByTestId("await-handover")).toContainText(
+        "hủy đơn hoặc mở tranh chấp",
     );
     await expect(
         main.getByRole("button", { name: "Đã nhận hàng và trả tiền" }),
     ).toHaveCount(0);
+    await expect(main.getByRole("button", { name: "Hủy đơn hàng" })).toBeVisible();
+    await expect(main.getByRole("button", { name: "Báo cáo tranh chấp" })).toBeVisible();
+});
 
-    // After the wait the buyer can confirm receipt even without the handover.
-    order.confirmedAt = new Date(Date.now() - 25 * 3_600_000).toISOString();
-    await page.reload();
-    await main
-        .getByRole("button", { name: "Đã nhận hàng và trả tiền" })
-        .click();
-    await expect(
-        main.getByRole("button", { name: "Đánh giá giao dịch" }),
-    ).toBeVisible();
+test("a changed price must be accepted before the order is placed", async ({
+    page,
+    authApi,
+}) => {
+    const listing = authApi.seedListing({ price: 500_000 });
+    await page.goto(`/checkout?product=${listing.id}`);
+    await signIn(page);
+    const main = page.getByRole("main");
+    const buy = main.getByRole("button", { name: "Đặt mua (trả tiền mặt khi gặp)" });
+    await expect(buy).toBeVisible();
+    authApi.market.products.get(listing.id)!.price = 650_000;
+    await buy.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("650.000");
+    await expect(dialog).toContainText("500.000");
+    expect(authApi.market.orders.size).toBe(0);
+
+    await dialog.getByRole("button", { name: "Đồng ý giá mới và đặt mua" }).click();
+    await expect(page).toHaveURL(/\/orders\/[a-f0-9-]{36}\?created=1$/);
+    expect([...authApi.market.orders.values()].map((o) => o.itemPrice)).toEqual([650_000]);
+});
+
+test("too many pending orders are explained to the buyer", async ({
+    page,
+    authApi,
+}) => {
+    const listings = Array.from({ length: 6 }, () => authApi.seedListing());
+    await page.goto(`/checkout?product=${listings[0].id}`);
+    await signIn(page);
+    const main = page.getByRole("main");
+    const buy = main.getByRole("button", { name: "Đặt mua (trả tiền mặt khi gặp)" });
+    for (const [index, listing] of listings.entries()) {
+        if (index) await page.goto(`/checkout?product=${listing.id}`);
+        await buy.click();
+        if (index < 5)
+            await expect(page).toHaveURL(/\/orders\/[a-f0-9-]{36}\?created=1$/);
+    }
+    await expect(main.getByRole("alert")).toContainText("quá nhiều đơn chờ xác nhận");
+    expect(authApi.market.orders.size).toBe(5);
 });
 
 test("blocking a seller hides their listings and stops ordering", async ({

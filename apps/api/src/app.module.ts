@@ -12,10 +12,13 @@ import { Module } from "@nestjs/common";
 import { HealthController } from "./health.controller";
 import { PrismaModule } from "./prisma/prisma.module";
 import { UsersModule } from "./modules/users.module";
+import { RedisModule } from "./redis/redis.module";
+import { MaintenanceModule } from "./modules/maintenance.module";
 
 @Module({
     imports: [
         PrismaModule,
+        RedisModule,
         UsersModule,
         ProductsModule,
         KycModule,
@@ -26,6 +29,7 @@ import { UsersModule } from "./modules/users.module";
         ChatModule,
         NotificationsModule,
         ListingManagementModule,
+        MaintenanceModule,
     ],
     controllers: [HealthController],
     exports: [PrismaModule],

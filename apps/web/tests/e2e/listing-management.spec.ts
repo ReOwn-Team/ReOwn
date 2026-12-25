@@ -1,14 +1,8 @@
-import { completeOtp, expect, test, testPassword, testUser } from "./fixtures";
+import { completeOtp, openSignIn, expect, test, testPassword, testUser } from "./fixtures";
 import type { Page } from "./fixtures";
 
 async function login(page: Page) {
-    const trigger = page.getByRole("button", {
-        name: "Đăng nhập / Đăng ký",
-        exact: true,
-    });
-    if (!(await trigger.isVisible()))
-        await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
-    await trigger.click();
+    await openSignIn(page);
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Email hoặc số điện thoại").fill("nguyenan@example.com");
     await dialog.getByLabel("Mật khẩu", { exact: true }).fill(testPassword);
@@ -48,6 +42,34 @@ test("seller bumps (with cooldown) and edits the price of a visible listing", as
     await expect(dialog).toHaveCount(0);
     expect(authApi.market.products.get(listing.id)!.price).toBe(1_500_000);
     await expect(card).toContainText("1.500.000");
+});
+
+test("an expired hidden listing can be renewed and a locked listing says why", async ({
+    page,
+    authApi,
+}) => {
+    const seller = { id: testUser.id, displayName: testUser.displayName };
+    const expired = authApi.seedListing({ title: "Đèn bàn hết hạn", status: "hidden", seller });
+    authApi.market.expiresAt.set(expired.id, new Date(Date.now() - 86_400_000).toISOString());
+    const locked = authApi.seedListing({ title: "Ghế đang bị khóa", seller });
+    authApi.market.locked.add(locked.id);
+    await page.goto("/account");
+    await login(page);
+    await page.goto("/listings");
+
+    const lockedCard = page.locator(`#listing-${locked.id}`);
+    await lockedCard.getByRole("button", { name: "Sửa giá", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Giá mới (₫)").fill("1234000");
+    await dialog.getByRole("button", { name: "Lưu giá mới" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("quản trị viên khóa");
+    await dialog.getByRole("button", { name: "Hủy", exact: true }).click();
+
+    const card = page.locator(`#listing-${expired.id}`);
+    await expect(card.getByText("Tin đã hết hạn hiển thị", { exact: false })).toBeVisible();
+    await card.getByRole("button", { name: "Gia hạn và hiện lại" }).click();
+    await expect(card.getByRole("button", { name: "Đẩy tin", exact: true })).toBeVisible();
+    expect(authApi.market.products.get(expired.id)!.status).toBe("published");
 });
 
 test("a saved search can be created from browse, toggled and deleted", async ({

@@ -1,4 +1,5 @@
 import { authSession } from "@/lib/auth/session";
+import { LISTING_LOCKED_MESSAGE } from "./client";
 
 export type ListingStats = {
   id: string;
@@ -36,7 +37,9 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
     const next = data?.nextBumpAt ?? data?.renewableFrom;
     throw new ManagementError(
       response.status,
-      response.status === 401
+      data?.error === "LISTING_LOCKED"
+        ? LISTING_LOCKED_MESSAGE
+        : response.status === 401
         ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
         : response.status === 404
           ? "Không tìm thấy tin đăng của bạn."

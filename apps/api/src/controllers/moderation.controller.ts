@@ -162,6 +162,19 @@ export class AdminModerationController {
         return this.moderation.resolve(admin.id, id, body);
     }
 
+    @Post("moderation/products/:id/unlock")
+    @HttpCode(200)
+    @Header("Cache-Control", "no-store")
+    @ApiOperation({ operationId: "adminProductUnlock", summary: "Lift the moderation lock on a listing (audited)" })
+    @ApiResponse({ status: 200, schema: anyObject })
+    @ApiErrors(400, 401, 403, 404, 500)
+    unlockProduct(
+        @CurrentUser() admin: UserProfile,
+        @Param("id", ParseUUIDPipe) id: string,
+    ) {
+        return this.moderation.unlockProduct(admin.id, id);
+    }
+
     @Get("banned-keywords")
     @Header("Cache-Control", "no-store")
     @ApiOperation({ operationId: "adminKeywordsList", summary: "List banned keywords (audited)" })

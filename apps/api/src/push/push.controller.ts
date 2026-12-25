@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Header, HttpCode, Post, UseGuards } from "@ne
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../decorators/current-user.decorator";
 import { AccessTokenGuard } from "../guards/access-token.guard";
+import { UserRateLimit, UserRateLimitGuard } from "../guards/user-rate-limit.guard";
 import type { UserProfile } from "../models/user.model";
 import { ZodValidationPipe } from "../pipes/zod-validation.pipe";
 import { ApiErrors } from "../openapi/decorators";
@@ -17,12 +18,14 @@ export class PushController {
     constructor(private readonly push: PushService) {}
 
     @Post()
+    @UseGuards(UserRateLimitGuard)
+    @UserRateLimit({ bucket: "push-subscribe", limit: 20, windowMs: 60 * 60 * 1000 })
     @HttpCode(204)
     @Header("Cache-Control", "no-store")
     @ApiOperation({ operationId: "pushSubscribe", summary: "Register or update a push subscription (maximum 10 per user)" })
     @ApiBody({ schema: { type: "object", additionalProperties: false, required: ["endpoint", "keys"], properties: { endpoint, keys: { type: "object", additionalProperties: false, required: ["p256dh", "auth"], properties: { p256dh: { type: "string" }, auth: { type: "string" } } } } } })
     @ApiResponse({ status: 204, description: "Subscription saved" })
-    @ApiErrors(400, 401, 409, 500)
+    @ApiErrors(400, 401, 409, 429, 500)
     subscribe(@CurrentUser() user: UserProfile, @Body(new ZodValidationPipe(pushSubscriptionSchema)) body: PushSubscriptionInput) {
         return this.push.subscribe(user.id, body);
     }

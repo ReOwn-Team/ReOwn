@@ -173,6 +173,7 @@ export const reviewDetailSchema = z.object({
         revision: z.number().int(),
         reviewStatus: reviewStatusSchema,
         deletedAt: z.string().nullable(),
+        moderationLockedAt: z.string().nullable(),
     }),
 });
 

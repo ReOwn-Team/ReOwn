@@ -1,17 +1,9 @@
-import { accountEntry, completeOtp } from "./fixtures";
+import { accountEntry, completeOtp, openSignIn } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures";
 
 async function login(page: Page) {
-    const trigger = page.getByRole("button", {
-        name: "Đăng nhập / Đăng ký",
-        exact: true,
-    });
-    // On mobile some routes (e.g. checkout) hide the bottom nav; sign-in lives in the menu.
-    if (!(await trigger.isVisible())) {
-        await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
-    }
-    await trigger.click();
+    await openSignIn(page);
     const dialog = page.getByRole("dialog");
     await dialog
         .getByLabel("Email hoặc số điện thoại")

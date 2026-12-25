@@ -39,6 +39,7 @@ export type ReviewDetail = {
         reviewStatus:
             Exclude<ProductReviewStatus, "superseded"> | "not_required";
         deletedAt: string | null;
+        moderationLockedAt?: string | null;
     };
     snapshot: {
         title: string;

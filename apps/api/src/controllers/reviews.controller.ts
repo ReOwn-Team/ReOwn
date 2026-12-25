@@ -41,7 +41,7 @@ export class ReviewsController {
     })
     @ApiBody({ schema: schemaRef("CreateReviewRequest") })
     @ApiResponse({ status: 201, schema: schemaRef("ReviewResponse") })
-    @ApiErrors(400, 401, 404, 409, 500)
+    @ApiErrors(400, 401, 404, 409, 422, 500)
     @Header("Cache-Control", "no-store")
     create(
         @CurrentUser() user: UserProfile,

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIdentityHeaders } from "@/lib/auth/server/client-identity";
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 type Context = { params: Promise<{ path?: string[] }> };
@@ -15,6 +16,7 @@ export async function GET(request: NextRequest, context: Context) {
   if (limit && /^[1-9]\d{0,1}$/.test(limit)) url.searchParams.set("limit", limit);
   try {
     const response = await fetch(url, {
+      headers: clientIdentityHeaders(request),
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });

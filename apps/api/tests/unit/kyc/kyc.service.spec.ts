@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { randomBytes } from "node:crypto";
+import { ServiceUnavailableException } from "@nestjs/common";
 import { KycService } from "../../../src/services/kyc.service";
 import { KYC_CONSENT_VERSION } from "../../../src/dtos/kyc.dto";
 import { KycCryptoService } from "../../../src/kyc/security/kyc-crypto.service";
@@ -276,7 +277,9 @@ describe("KycService.submit", () => {
 
     it("rate limits attempts before spending CPU", async () => {
         const { service, prisma, analyzer } = setup(success());
-        prisma.auditLog.count.mockResolvedValue(8);
+        prisma.auditLog.count.mockImplementation(async ({ where }: any) =>
+            where.action === "kyc.attempt" ? 8 : 0,
+        );
         await expect(
             service.submit(user, { front, selfie }),
         ).rejects.toMatchObject({
@@ -345,7 +348,9 @@ describe("KycService.submit", () => {
             );
             return next;
         });
-        prisma.auditLog.count.mockImplementation(async () => attempts);
+        prisma.auditLog.count.mockImplementation(async ({ where }: any) =>
+            where.action === "kyc.attempt" ? attempts : 0,
+        );
         prisma.auditLog.create.mockImplementation(async (args: any) => {
             if (args.data.action === "kyc.attempt") attempts++;
             return {};
@@ -599,5 +604,53 @@ describe("KycService review", () => {
             reason: "internal",
         });
         expect((await ctx.service.status(user.id)).reason).toBeNull();
+    });
+});
+
+describe("KycService attempt accounting", () => {
+    const actions = (prisma: ReturnType<typeof setup>["prisma"]) =>
+        prisma.auditLog.create.mock.calls.map(
+            (call: any) => call[0].data.action,
+        );
+
+    it("refunds an attempt that failed on the server side", async () => {
+        const { service, prisma, analyzer } = setup(success());
+        analyzer.analyse.mockRejectedValueOnce(
+            new ServiceUnavailableException("busy"),
+        );
+        await expect(service.submit(user, { front, selfie })).rejects.toThrow(
+            ServiceUnavailableException,
+        );
+        expect(actions(prisma)).toEqual([
+            "kyc.attempt",
+            "kyc.attempt_refunded",
+        ]);
+    });
+
+    it("keeps counting a submission the user has to redo", async () => {
+        const { service, prisma } = setup({
+            ok: false,
+            issues: ["SELFIE_BLURRY"],
+        });
+        await expect(service.submit(user, { front, selfie })).rejects.toThrow();
+        expect(actions(prisma)).not.toContain("kyc.attempt_refunded");
+    });
+
+    it("does not count refunded attempts against the daily limit", async () => {
+        const { service, prisma } = setup(success());
+        prisma.auditLog.count.mockImplementation(async ({ where }: any) =>
+            where.action === "kyc.attempt" ? 8 : 1,
+        );
+        await expect(service.submit(user, { front, selfie })).resolves.toEqual({
+            status: "needs_review",
+        });
+    });
+
+    it("returns no queue data when the audit entry cannot be written", async () => {
+        const { service, prisma } = setup(success());
+        await service.list(admin.id);
+        expect(actions(prisma)).toEqual(["kyc.list"]);
+        prisma.auditLog.create.mockRejectedValueOnce(new Error("db"));
+        await expect(service.list(admin.id)).rejects.toThrow("db");
     });
 });

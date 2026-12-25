@@ -8,6 +8,7 @@ import {
     Optional,
     HttpException,
     NotFoundException,
+    UnauthorizedException,
 } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { makeProductSlug } from "./product-slug";
@@ -25,6 +26,8 @@ import {
 } from "../inspection/inspection-report";
 import { photoError } from "../inspection/photo-metadata";
 import { PrismaService } from "../prisma/prisma.service";
+import { ListingAlertsService } from "../notifications/listing-alerts.service";
+import { assertUnlocked, freshExpiry, renewIfLapsed } from "./listing-policy";
 import { KeywordFilterService } from "./keyword-filter.service";
 import { computeReputation, REVIEW_VISIBLE } from "./reputation";
 import type { ProductInput } from "../dtos/product.dto";
@@ -49,6 +52,7 @@ export class ProductsService {
         private readonly storage: ProductStorageService,
         private readonly photos: ProductPhotoService,
         @Optional() private readonly keywordFilter?: KeywordFilterService,
+        @Optional() private readonly alerts?: ListingAlertsService,
     ) {}
     private serialize(row: Row, owner = true) {
         return {
@@ -360,6 +364,16 @@ export class ProductsService {
                 return this.serialize(previous);
             }
         }
+        if (editingId) {
+            // Cheap refusal before any photo work; checked again under the lock.
+            const existing = await this.prisma.product.findFirst({
+                where: { id: editingId, sellerId, deletedAt: null },
+                select: { status: true },
+            });
+            if (!existing) throw new NotFoundException("Listing not found");
+            if (existing.status === "sold")
+                throw new ConflictException("Sold listings cannot be edited");
+        }
         const category = await this.prisma.category.findFirst({
             where: { name: dto.category, isActive: true },
             orderBy: { sortOrder: "asc" },
@@ -384,6 +398,7 @@ export class ProductsService {
             throw new BadRequestException("Invalid photos");
         const written: string[] = [];
         let obsolete: string[] = [];
+        let firstApproval = false;
         let stage = "photo_validation";
         try {
             const productId = editingId ?? dto.requestId ?? randomUUID();
@@ -411,6 +426,8 @@ export class ProductsService {
             const hashes = new Map<string, string>(
                 prepared.map((image) => [image.id, image.sha256]),
             );
+            // Unrelated to the public image ids; generated once and passed on.
+            const originalKeys = prepared.map(() => this.storage.originalKey());
             if (prepared.length) {
                 stage = "evidence_save";
                 // Track every original before any upload; one database round trip.
@@ -418,7 +435,7 @@ export class ProductsService {
                     data: prepared.map((image, i) => ({
                         id: image.id,
                         productId,
-                        originalKey: this.storage.originalKey(image.id),
+                        originalKey: originalKeys[i],
                         originalMime: validated[i].originalMime,
                         sha256: image.sha256,
                         metadata: validated[i].metadata,
@@ -435,7 +452,7 @@ export class ProductsService {
                         .slice(offset, offset + 2)
                         .flatMap((image, index) => {
                             const i = offset + index;
-                            written.push(this.storage.originalKey(image.id));
+                            written.push(originalKeys[i]);
                             return [
                                 this.storage
                                     .put(image.id, validated[i].bytes)
@@ -444,7 +461,7 @@ export class ProductsService {
                                         written.push(key);
                                     }),
                                 this.storage.putOriginal(
-                                    image.id,
+                                    originalKeys[i],
                                     files[i].buffer,
                                 ),
                             ];
@@ -459,6 +476,15 @@ export class ProductsService {
             const row = await this.prisma.$transaction(
                 async (tx) => {
                     let current: Row | null = null;
+                    // Lock order: user before product. Holds off account
+                    // deletion until the listing is written.
+                    const [seller] = await tx.$queryRaw<
+                        { status: string }[]
+                    >`SELECT status FROM users WHERE id = ${sellerId}::uuid FOR SHARE`;
+                    if (seller?.status !== "active")
+                        throw new UnauthorizedException(
+                            "Account is not active",
+                        );
                     if (editingId) {
                         await tx.$queryRaw`SELECT id FROM products WHERE id = ${editingId}::uuid FOR UPDATE`;
                         current = await tx.product.findFirst({
@@ -497,6 +523,8 @@ export class ProductsService {
                             const unchangedTerms =
                                 files.length === 0 &&
                                 currentReview &&
+                                !current.moderationLockedAt &&
+                                current.title === dto.title &&
                                 current.categoryId === category.id &&
                                 current.category.name === dto.category &&
                                 current.description === dto.description &&
@@ -519,14 +547,23 @@ export class ProductsService {
                                 );
                             if (unchangedTerms && currentReview) {
                                 const publishedAt = new Date();
+                                firstApproval =
+                                    !(await tx.productReview.findFirst({
+                                        where: {
+                                            productId: current.id,
+                                            status: "approved",
+                                            revision: { lt: current.revision },
+                                        },
+                                        select: { id: true },
+                                    }));
                                 await tx.product.update({
                                     where: { id: current.id },
                                     data: {
-                                        title: dto.title,
                                         price: dto.price,
                                         status: "published",
                                         reviewStatus: "approved",
                                         publishedAt,
+                                        ...freshExpiry(publishedAt),
                                     },
                                 });
                                 const approved =
@@ -667,6 +704,7 @@ export class ProductsService {
             await Promise.allSettled(
                 obsolete.map((key) => this.storage.delete(key)),
             );
+            if (firstApproval) await this.alerts?.listingApproved(row.id);
             return this.serialize(row);
         } catch (error) {
             // Expected validation errors need no log. Include service failures:
@@ -736,6 +774,7 @@ export class ProductsService {
                 );
             if (row.status === "sold" && status !== "sold")
                 throw new ConflictException("Sold listings cannot be reopened");
+            if (status !== "hidden") assertUnlocked(row);
             return this.serialize(
                 await tx.product.update({
                     where: { id },
@@ -746,6 +785,9 @@ export class ProductsService {
                             : {}),
                         ...(status === "published" && !row.publishedAt
                             ? { publishedAt: new Date() }
+                            : {}),
+                        ...(status === "published"
+                            ? renewIfLapsed(row.expiresAt)
                             : {}),
                     },
                     include,

@@ -35,6 +35,8 @@ model User {
   role          String   @db.VarChar(255)
   status        String   @db.VarChar(255)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  /// When the account was erased; retention periods are counted from here.
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   sessions               Session[]
   verificationChallenges VerificationChallenge[]
@@ -168,6 +170,9 @@ model Product {
   expiresAt    DateTime?            @map("expires_at") @db.Timestamptz(3)
   soldAt       DateTime?            @map("sold_at") @db.Timestamptz(3)
   priceHistory ProductPriceChange[]
+  /// Set by a moderation decision; only an administrator decision clears it.
+  moderationLockedAt     DateTime? @map("moderation_locked_at") @db.Timestamptz(3)
+  moderationLockReportId String?   @map("moderation_lock_report_id") @db.Uuid
   views        ProductView[]
 
   seller        User           @relation("ProductSeller", fields: [sellerId], references: [id])
@@ -643,4 +648,20 @@ model ProductView {
   @@unique([productId, viewerHash, day], map: "product_views_product_viewer_day_unique")
   @@index([day], map: "product_views_day_index")
   @@map("product_views")
+}
+
+/// Stored objects waiting to be removed. Written in the same transaction as the
+/// change that orphans them, then processed (with retries) by a background job.
+model StorageDeletion {
+  id        String    @id @default(uuid()) @db.Uuid
+  objectKey String    @unique(map: "storage_deletions_object_key_unique") @map("object_key")
+  reason    String    @db.VarChar(50)
+  notBefore DateTime  @default(now()) @map("not_before") @db.Timestamptz(3)
+  attempts  Int       @default(0)
+  lastError String?   @map("last_error") @db.VarChar(200)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([deletedAt, notBefore], map: "storage_deletions_pending_index")
+  @@map("storage_deletions")
 }

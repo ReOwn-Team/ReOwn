@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { ModerationLock } from "../products/moderation-lock";
 import {
     REASON_LABELS,
     addKeyword,
@@ -127,6 +128,13 @@ export function AdminModerationScreen() {
                     {detail.description && <p>{detail.description}</p>}
                     {detail.product && (
                         <p>Tin: <strong>{detail.product.title}</strong> ({detail.product.status})</p>
+                    )}
+                    {detail.product?.moderationLockedAt && (
+                        <ModerationLock
+                            key={detail.product.id}
+                            productId={detail.product.id}
+                            lockedAt={detail.product.moderationLockedAt}
+                        />
                     )}
                     {detail.reportedUser && (
                         <p>Người bị báo cáo: <strong>{detail.reportedUser.displayName}</strong> ({detail.reportedUser.status})</p>

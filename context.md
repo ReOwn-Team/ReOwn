@@ -1,3 +1,20 @@
+# Context: trạng thái (2026-12-25)
+
+## Đã xong
+
+- Tích hợp Phase 0 đến Phase 3 và giao diện mới (chi tiết ở các mục bên dưới).
+- Đợt sửa bổ sung: xóa tài khoản (web và API, có thời hạn giữ dữ liệu), thông báo cho tìm kiếm đã lưu, tin đăng tự hết hạn, hoàn thiện luồng đơn hàng và các job dọn dẹp.
+
+## Còn lại
+
+- [ ] Cấu hình dịch vụ bên ngoài (email, SMS, đăng nhập Google/Zalo, hosting, domain).
+- [ ] Dựng môi trường staging.
+- [ ] Phase 4: hiệu năng, giám sát lỗi, analytics, kiểm thử tải.
+- [ ] Tạo bucket R2 riêng tư thật cho ảnh gốc.
+- [ ] Chạy kiểm tra có database trong CI cho các thay đổi mới.
+
+---
+
 # Context: tích hợp Phase 0 đến Phase 3 và giao diện mới (2026-12-22)
 
 Nhánh tích hợp: `integrate/phase2b` (worktree `.claude/worktrees/integrate-phase2b`), tách từ `integrate/phase0`. **Đã push và mở PR #47 vào `main`, chưa merge.** `main` vẫn ở PR #40. Quy tắc: không tự merge hay push thẳng vào `main`; chủ dự án tự quyết merge.
@@ -44,34 +61,6 @@ Hệ thống UI chung nằm ở `apps/web/src/app/ui-system.css` (token hover/se
 - Playwright cần `NEXT_PUBLIC_HCAPTCHA_SITEKEY=10000000-ffff-ffff-ffff-000000000001` lúc build và phải build lại trước mỗi lần chạy (server là bản build). Đặt `E2E_API_PORT` và `PLAYWRIGHT_BASE_URL` trên cổng trống.
 - Tên truy cập của liên kết "Tin nhắn" có khoảng trắng trước dấu phẩy khi có huy hiệu; e2e dùng regex `\s*,`.
 - Token `gh` đã được cấp thêm scope `workflow` (2026-12-22), nên đã push được file workflow.
-
-## Việc còn dang dở
-
-**Ngay lúc này (PR #47):**
-- Job `npm-audit (apps/api)` và `secret-scan` của `security.yml` đang **fail**; chưa đọc log để biết do lỗ hổng thật hay do cấu hình (ghim phiên bản gitleaks, thêm `.gitleaks.toml`). Job `test` còn đang chạy lúc ghi.
-- Chủ dự án xem diff (74 commit) và tự quyết merge.
-- Xem trước giao diện: chưa có bản demo; đề xuất chụp 4 màn hình trên bản gộp, hoặc `npm run dev` ở `apps/web` (cổng 3001, cần API/dữ liệu), hoặc Vercel preview nếu repo nối Vercel (chưa rõ).
-- Ảnh chụp mobile 320px của agent mobile chưa xem lại sau khi chỉnh cỡ chữ 10px; ảnh dark/light trang chủ chỉ xem một phần.
-
-**Giao diện, tồn đọng nhỏ:**
-- Dọn selector cũ không còn dùng trong `globals.css`/`ui-system.css` (`.home-categories`, `.home-shortcut`, `.home-hero`, rule header desktop cũ).
-- Header mobile sticky cao khoảng 104px (hai hàng); có thể cho ô tìm kiếm cuộn đi.
-- Badge chưa đọc hiện cả ở hamburger và ô Tin nhắn của dock (trùng lặp); nút tài khoản desktop chỉ còn avatar.
-- Ngăn kéo lọc dùng `<dialog>` tự viết; thống nhất với `components/ui/dialog.tsx` cần thêm `placement="bottom"`.
-- Form ngân sách trang chủ không còn ô chọn nhu cầu nên tìm theo ngân sách không kèm danh mục; "Dưới 500k" vẫn là carousel ngang.
-- Chưa chạy detector `impeccable detect` trên CSS đã đổi.
-
-**Tính năng/hạ tầng (từ trước):**
-- Web: BFF và màn hình cài đặt cho `GET/DELETE /api/v1/users/me` (xuất, xóa dữ liệu). Xóa tài khoản chưa dọn KYC và ảnh chat trong storage.
-- Gọi `SavedSearchesService.matchNewListing` khi tin được duyệt để tạo thông báo tin mới; chưa có nơi nào gọi.
-- Chính sách hết hạn tin và job ẩn tin hết hạn (cần quyết định sản phẩm).
-- Thiếu unit test cho việc sự kiện đơn hàng, đánh giá, kiểm duyệt, giảm giá gọi `NotificationsService`; chưa có cài đặt tắt tiếng thông báo.
-- Rate limit còn là bộ nhớ trong từng tiến trình; cần Redis khi chạy nhiều instance.
-- `MockProvider`/`useMock` và IndexedDB `reown-demo-v2` còn trong web (`auth.spec.ts` kiểm tra tên DB); đổi tên là refactor riêng.
-- Lượt xem từ chính trình duyệt của người bán vẫn được tính.
-- Phase 3 còn lại: mã hóa KYC khi lưu, captcha khi bất thường, backup DB có kiểm thử khôi phục. Phase 4: next/image và CDN, Core Web Vitals, Sentry, analytics, kiểm thử tải, E2E staging.
-- Bị chặn chờ chủ dự án chọn nhà cung cấp: đăng nhập Google/Zalo, email giao dịch, OTP SMS.
-- Dọn tạm: `E:\tmp_e2e.log` (lệnh xóa bị chặn, cần xóa tay).
 
 ---
 
@@ -194,16 +183,6 @@ Gốc repo chỉ còn `vitest` để chạy test của `shared/`. `apps/web` và
 | `REFRESH_TOKEN_REUSE_GRACE_SECONDS` | 10 | Cửa sổ ân hạn khi dùng lại refresh token; `0` để tắt |
 | `SESSION_CLEANUP_INTERVAL_SECONDS` | 3600 | Chu kỳ dọn session; `0` để tắt |
 | `SESSION_CLEANUP_RETENTION_SECONDS` | 604800 | Giữ session đã hết hạn/thu hồi bao lâu trước khi xóa |
-
-## Điều cần lưu ý
-
-- **Rate limit store mặc định là in-memory**, không dùng chung giữa nhiều instance. Có hook `setAuthRateLimitStoreFactory` để cắm Redis, nhưng chưa thêm dependency.
-- **Giới hạn theo định danh** cho phép kẻ tấn công khóa tạm thời đăng nhập của một tài khoản (bucket theo email/phone).
-- **Cửa sổ ân hạn refresh token**: token bị đánh cắp rồi replay trong 10 giây đầu vẫn nhận được token mới. Test tích hợp DB đặt grace bằng `0` để kiểm tra việc thu hồi nghiêm ngặt; phần ân hạn được test bằng unit test.
-- **Migration `20261215000000_fk_indexes_session_ip_text`** xóa giá trị cũ của `sessions.ip_address` (không có code nào đọc hay ghi cột này). Đã chạy được trên Postgres của CI.
-- **CSP** dùng `'unsafe-inline'` cho script và style để trang còn tĩnh; nên siết bằng nonce khi có trang động.
-- **Chưa nâng được NestJS 12**: `@nestjs/schematics` 12 đòi TypeScript 6, nhưng `openapi-typescript` 7.13 chỉ hỗ trợ TypeScript 5 (lỗi ERESOLVE ở `npm ci`). Dependabot đang bỏ qua major của `@nestjs/*` và `typescript` cho đến khi `openapi-typescript` hỗ trợ TS 6.
-- Token `gh` chưa có scope `workflow`: không merge được PR sửa file workflow qua `gh` (đẩy bằng `git push` vẫn được).
 
 ## Chưa làm / việc còn lại
 

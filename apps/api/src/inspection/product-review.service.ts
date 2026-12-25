@@ -9,6 +9,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { ProductStorageService } from "../storage/product-storage.service";
 import { PushService } from "../push/push.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { ListingAlertsService } from "../notifications/listing-alerts.service";
+import { freshExpiry } from "../services/listing-policy";
 import {
     INSPECTION_PROMPT_VERSION,
     type InspectionSnapshot,
@@ -21,7 +23,26 @@ export class ProductReviewService {
         private readonly storage: ProductStorageService,
         private readonly push: PushService,
         @Optional() private readonly notifications?: NotificationsService,
+        @Optional() private readonly alerts?: ListingAlertsService,
     ) {}
+    /** Written before private data is returned; a failed write returns nothing. */
+    private audit(
+        adminId: string,
+        action: string,
+        reviewId: string,
+        metadata: { revision: number; imageId?: string },
+    ) {
+        return this.prisma.auditLog.create({
+            data: {
+                actorId: adminId,
+                actorType: "admin",
+                action,
+                entityType: "product_review",
+                entityId: reviewId,
+                metadata,
+            },
+        });
+    }
     async list(cursor?: string) {
         return this.prisma.productReview
             .findMany({
@@ -51,7 +72,7 @@ export class ProductReviewService {
                 rows.filter((row) => row.revision === row.product.revision),
             );
     }
-    async detail(id: string) {
+    async detail(id: string, adminId: string) {
         const row = await this.prisma.productReview.findUnique({
             where: { id },
             include: {
@@ -61,11 +82,15 @@ export class ProductReviewService {
                         revision: true,
                         reviewStatus: true,
                         deletedAt: true,
+                        moderationLockedAt: true,
                     },
                 },
             },
         });
         if (!row || row.product.deletedAt) throw new NotFoundException();
+        await this.audit(adminId, "admin.product_review.view", id, {
+            revision: row.revision,
+        });
         const snapshot = row.snapshot as unknown as InspectionSnapshot;
         const evidence = await this.prisma.productEvidence.findMany({
             where: {
@@ -94,7 +119,12 @@ export class ProductReviewService {
             evidence,
         };
     }
-    async image(reviewId: string, imageId: string, original: boolean) {
+    async image(
+        reviewId: string,
+        imageId: string,
+        original: boolean,
+        adminId: string,
+    ) {
         const review = await this.prisma.productReview.findUnique({
             where: { id: reviewId },
             include: { product: { select: { deletedAt: true } } },
@@ -121,6 +151,12 @@ export class ProductReviewService {
             throw new NotFoundException(
                 "Original photo expired or unavailable",
             );
+        await this.audit(
+            adminId,
+            "admin.product_review.original_viewed",
+            reviewId,
+            { revision: review.revision, imageId },
+        );
         return {
             bytes: await this.storage.read(evidence.originalKey),
             mime: evidence.originalMime,
@@ -165,6 +201,8 @@ export class ProductReviewService {
                 categoryId = category.id;
             }
             const { category: _category, ...metadata } = changes;
+            if (product.moderationLockedAt)
+                await this.auditUnlock(tx, adminId, product.id, id);
             const reviewedAt = new Date();
             await tx.product.update({
                 where: { id: product.id },
@@ -174,6 +212,8 @@ export class ProductReviewService {
                     status: "hidden",
                     reviewStatus: "seller_confirmation",
                     publishedAt: null,
+                    moderationLockedAt: null,
+                    moderationLockReportId: null,
                 },
             });
             const edited = await tx.productReview.update({
@@ -243,7 +283,10 @@ export class ProductReviewService {
                 );
             const status = decision === "approve" ? "approved" : "rejected";
             let droppedFrom: number | null = null;
+            let firstApproval = false;
             if (decision === "approve") {
+                if (product.moderationLockedAt)
+                    await this.auditUnlock(tx, adminId, product.id, id);
                 const earlier = await tx.productReview.findFirst({
                     where: {
                         productId: product.id,
@@ -251,10 +294,24 @@ export class ProductReviewService {
                         revision: { lt: review.revision },
                     },
                     orderBy: { revision: "desc" },
-                    select: { snapshot: true },
+                    select: { snapshot: true, reviewedAt: true },
                 });
+                firstApproval = !earlier;
+                // A later seller price change is what followers last saw.
+                const changed = earlier?.reviewedAt
+                    ? await tx.productPriceChange.findFirst({
+                          where: {
+                              productId: product.id,
+                              changedAt: { gt: earlier.reviewedAt },
+                          },
+                          orderBy: { changedAt: "desc" },
+                          select: { newPrice: true },
+                      })
+                    : null;
                 const before = Number(
-                    (earlier?.snapshot as { price?: unknown } | null)?.price,
+                    changed?.newPrice ??
+                        (earlier?.snapshot as { price?: unknown } | null)
+                            ?.price,
                 );
                 if (Number.isFinite(before) && before > product.price)
                     droppedFrom = before;
@@ -265,6 +322,13 @@ export class ProductReviewService {
                     reviewStatus: status,
                     status: decision === "approve" ? "published" : "hidden",
                     publishedAt: decision === "approve" ? new Date() : null,
+                    ...(decision === "approve"
+                        ? {
+                              ...freshExpiry(),
+                              moderationLockedAt: null,
+                              moderationLockReportId: null,
+                          }
+                        : {}),
                 },
             });
             const updated = await tx.productReview.update({
@@ -290,21 +354,23 @@ export class ProductReviewService {
                 sellerId: product.sellerId,
                 product: {
                     id: product.id,
-                    slug: product.slug,
                     title: product.title,
                     price: product.price,
                 },
                 droppedFrom,
+                firstApproval,
             };
         });
         void Promise.resolve().then(() => this.push.notifyReview(result.sellerId)).catch(() => undefined);
         await this.notifyDecision(result, decision, reason);
+        if (result.firstApproval)
+            await this.alerts?.listingApproved(result.product.id);
         return result.value;
     }
     private async notifyDecision(
         result: {
             sellerId: string;
-            product: { id: string; slug: string; title: string; price: number };
+            product: { id: string; title: string; price: number };
             droppedFrom: number | null;
         },
         decision: "approve" | "reject",
@@ -324,28 +390,29 @@ export class ProductReviewService {
             href: "/listings",
             productId: product.id,
         });
-        if (decision !== "approve" || result.droppedFrom === null) return;
-        try {
-            const fans = await this.prisma.favorite.findMany({
-                where: { productId: product.id, userId: { not: result.sellerId } },
-                select: { userId: true },
-                take: 1000,
-            });
-            await this.notifications.notifyMany(
-                fans.map((fan) => fan.userId),
-                "price_drop",
-                {
-                    title: "Tin bạn lưu vừa giảm giá",
-                    body: `"${product.title}" giảm từ ${result.droppedFrom.toLocaleString("vi-VN")}đ xuống ${product.price.toLocaleString("vi-VN")}đ.`,
-                    href: `/products/${product.slug}`,
-                    productId: product.id,
-                    oldPrice: result.droppedFrom,
-                    newPrice: product.price,
-                },
+        if (result.droppedFrom !== null)
+            await this.alerts?.priceDropped(
+                product.id,
+                result.droppedFrom,
+                product.price,
             );
-        } catch {
-            /* notifications must never fail a moderation decision */
-        }
+    }
+    private auditUnlock(
+        tx: Pick<PrismaService, "auditLog">,
+        adminId: string,
+        productId: string,
+        reviewId: string,
+    ) {
+        return tx.auditLog.create({
+            data: {
+                actorId: adminId,
+                actorType: "admin",
+                action: "admin.product.unlock",
+                entityType: "product",
+                entityId: productId,
+                metadata: { reviewId },
+            },
+        });
     }
     async retry(id: string) {
         return this.prisma.$transaction(async (tx) => {
