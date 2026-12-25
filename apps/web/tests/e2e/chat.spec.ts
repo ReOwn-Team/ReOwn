@@ -1,4 +1,4 @@
-import { completeOtp, expect, test, testUser, type Page } from "./fixtures";
+import { completeOtp, openSignIn, expect, test, testUser, type Page } from "./fixtures";
 
 // Buyer-seller chat (module E) against an in-memory BFF mock. Real WebSocket
 // delivery and the API are covered by the API gateway tests; here the realtime
@@ -19,10 +19,7 @@ type Msg = {
 };
 
 async function signIn(page: Page) {
-    const trigger = page.getByRole("button", { name: "Đăng nhập / Đăng ký", exact: true });
-    if (!(await trigger.isVisible()))
-        await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
-    await trigger.click();
+    await openSignIn(page);
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Email hoặc số điện thoại").fill("nguyenan@example.com");
     await dialog.getByLabel("Mật khẩu", { exact: true }).fill("reown-test-password-2026");

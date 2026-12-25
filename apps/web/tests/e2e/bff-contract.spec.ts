@@ -1,8 +1,12 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- see below */
 import { expect, test } from "@playwright/test";
 import { NextRequest } from "next/server";
 
 // Server modules are exercised in-process: the API and Redis are replaced by
 // in-memory fakes, so no page or running backend is involved.
+// Modules are loaded with require(), not import(): on Node 22 a dynamic import
+// goes through the ESM loader, where Playwright does not apply the "@/" path
+// alias to the imports inside the loaded files.
 function stubModule(name: string, exports: unknown) {
   const id = require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports } as NodeJS.Module;
@@ -53,7 +57,7 @@ const user = {
 };
 
 async function seedSession() {
-  const { sessionKey } = await import("../../src/lib/auth/server/store");
+  const { sessionKey } = (require("../../src/lib/auth/server/store") as typeof import("../../src/lib/auth/server/store"));
   redis.set(
     sessionKey(SESSION_ID),
     JSON.stringify({
@@ -126,9 +130,9 @@ test.afterEach(() => {
 });
 
 test("public reads carry the signed client identity", async () => {
-  const products = await import("../../src/app/api/products/[[...path]]/route");
-  const reviews = await import("../../src/app/api/reviews/[[...path]]/route");
-  const images = await import("../../src/app/api/product-images/[id]/route");
+  const products = (require("../../src/app/api/products/[[...path]]/route") as typeof import("../../src/app/api/products/[[...path]]/route"));
+  const reviews = (require("../../src/app/api/reviews/[[...path]]/route") as typeof import("../../src/app/api/reviews/[[...path]]/route"));
+  const images = (require("../../src/app/api/product-images/[id]/route") as typeof import("../../src/app/api/product-images/[id]/route"));
   await products.GET(request("/api/products"), context());
   await reviews.GET(request(`/api/reviews/users/${ID}`), context("users", ID));
   await images.GET(request(`/api/product-images/${ID}`), {
@@ -140,7 +144,7 @@ test("public reads carry the signed client identity", async () => {
 });
 
 test("server rendering signs uncached reads only", async () => {
-  const server = await import("../../src/lib/products/server");
+  const server = (require("../../src/lib/products/server") as typeof import("../../src/lib/products/server"));
   api = () => Response.json({ items: [] });
   await server.fetchProductBySlug("item");
   await server.fetchProductPage(new URLSearchParams("q=a"), 30, true);
@@ -156,7 +160,7 @@ test("server rendering signs uncached reads only", async () => {
 
 test("an order body survives a token refresh retry", async () => {
   await seedSession();
-  const orders = await import("../../src/app/api/orders/[[...path]]/route");
+  const orders = (require("../../src/app/api/orders/[[...path]]/route") as typeof import("../../src/app/api/orders/[[...path]]/route"));
   api = (call) => {
     if (call.url.endsWith("/auth/refresh")) return refreshed();
     return call.headers.get("authorization") === "Bearer access-1"
@@ -176,7 +180,7 @@ test("an order body survives a token refresh retry", async () => {
 
 test("an oversized upload stops being read at the limit", async () => {
   await seedSession();
-  const chat = await import("../../src/app/api/chat/[[...path]]/route");
+  const chat = (require("../../src/app/api/chat/[[...path]]/route") as typeof import("../../src/app/api/chat/[[...path]]/route"));
   let pulled = 0;
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
@@ -200,7 +204,7 @@ test("an oversized upload stops being read at the limit", async () => {
 
 test("a long non-ASCII chat message is still accepted", async () => {
   await seedSession();
-  const chat = await import("../../src/app/api/chat/[[...path]]/route");
+  const chat = (require("../../src/app/api/chat/[[...path]]/route") as typeof import("../../src/app/api/chat/[[...path]]/route"));
   const body = JSON.stringify({ body: "ệ".repeat(4000) });
   const response = await chat.POST(
     request("/api/chat/conversations", { method: "POST", body }),
@@ -212,7 +216,7 @@ test("a long non-ASCII chat message is still accepted", async () => {
 
 test("known order and account error codes reach the browser", async () => {
   await seedSession();
-  const orders = await import("../../src/app/api/orders/[[...path]]/route");
+  const orders = (require("../../src/app/api/orders/[[...path]]/route") as typeof import("../../src/app/api/orders/[[...path]]/route"));
   for (const error of [
     "LISTING_LOCKED",
     "PRICE_CHANGED",
@@ -240,7 +244,7 @@ test("known order and account error codes reach the browser", async () => {
 
 test("account export is served as a private download", async () => {
   await seedSession();
-  const route = await import("../../src/app/api/account/export/route");
+  const route = (require("../../src/app/api/account/export/route") as typeof import("../../src/app/api/account/export/route"));
   api = () => Response.json({ profile: {} });
   const response = await route.GET(request("/api/account/export"));
   expect(response.status).toBe(200);
@@ -255,7 +259,7 @@ test("account export is served as a private download", async () => {
 
 test("account deletion ends the web session only when it succeeds", async () => {
   const key = await seedSession();
-  const route = await import("../../src/app/api/v1/users/me/route");
+  const route = (require("../../src/app/api/v1/users/me/route") as typeof import("../../src/app/api/v1/users/me/route"));
   const remove = () =>
     route.DELETE(
       request("/api/v1/users/me", {
@@ -279,9 +283,7 @@ test("account deletion ends the web session only when it succeeds", async () => 
 
 test("administrators can unlock a listing", async () => {
   await seedSession();
-  const route = await import(
-    "../../src/app/api/admin/moderation/[[...path]]/route"
-  );
+  const route = (require("../../src/app/api/admin/moderation/[[...path]]/route") as typeof import("../../src/app/api/admin/moderation/[[...path]]/route"));
   const response = await route.POST(
     request(`/api/admin/moderation/products/${ID}/unlock`, { method: "POST" }),
     context("products", ID, "unlock"),
@@ -293,7 +295,7 @@ test("administrators can unlock a listing", async () => {
 });
 
 test("notification links stay on this site", async () => {
-  const { safeHref } = await import("../../src/lib/notifications/client");
+  const { safeHref } = (require("../../src/lib/notifications/client") as typeof import("../../src/lib/notifications/client"));
   expect(safeHref("/orders/1?tab=a#b")).toBe("/orders/1?tab=a#b");
   for (const href of [
     "//other.example",
@@ -318,7 +320,7 @@ test("signing out removes saved listing drafts", async () => {
       return result;
     },
   };
-  const { authSession } = await import("../../src/lib/auth/session");
+  const { authSession } = (require("../../src/lib/auth/session") as typeof import("../../src/lib/auth/session"));
   globalThis.fetch = async () => new Response(null, { status: 204 });
   await authSession.logout();
   expect(deleted).toEqual(["reown-listing-drafts"]);
@@ -326,7 +328,7 @@ test("signing out removes saved listing drafts", async () => {
 });
 
 test("a public deployment without client identity settings reports it", async () => {
-  const { register } = await import("../../src/instrumentation");
+  const { register } = (require("../../src/instrumentation") as typeof import("../../src/instrumentation"));
   const messages: string[] = [];
   const realError = console.error;
   console.error = (message: string) => void messages.push(message);

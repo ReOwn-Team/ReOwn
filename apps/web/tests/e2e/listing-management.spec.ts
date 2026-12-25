@@ -1,14 +1,8 @@
-import { completeOtp, expect, test, testPassword, testUser } from "./fixtures";
+import { completeOtp, openSignIn, expect, test, testPassword, testUser } from "./fixtures";
 import type { Page } from "./fixtures";
 
 async function login(page: Page) {
-    const trigger = page.getByRole("button", {
-        name: "Đăng nhập / Đăng ký",
-        exact: true,
-    });
-    if (!(await trigger.isVisible()))
-        await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
-    await trigger.click();
+    await openSignIn(page);
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Email hoặc số điện thoại").fill("nguyenan@example.com");
     await dialog.getByLabel("Mật khẩu", { exact: true }).fill(testPassword);

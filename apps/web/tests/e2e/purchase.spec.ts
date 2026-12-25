@@ -1,4 +1,4 @@
-import { completeOtp, expect, test, type Page } from "./fixtures";
+import { completeOtp, openSignIn, expect, test, type Page } from "./fixtures";
 
 // Purchase flows restored on top of the real orders API (module C): cash on
 // meetup only, other payment methods and shipping are "in development".
@@ -16,13 +16,7 @@ async function signInFromDialog(page: Page) {
 }
 
 async function signIn(page: Page) {
-    const trigger = page.getByRole("button", {
-        name: "Đăng nhập / Đăng ký",
-        exact: true,
-    });
-    if (!(await trigger.isVisible()))
-        await page.getByRole("button", { name: "Mở menu điều hướng" }).click();
-    await trigger.click();
+    await openSignIn(page);
     await signInFromDialog(page);
 }
 
