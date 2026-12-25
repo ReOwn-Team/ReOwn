@@ -92,34 +92,38 @@ describe("UsersService password operations", () => {
 
 describe("PasswordService", () => {
     type M = ReturnType<typeof mock>;
-    let attempts: Record<"assertAllowed" | "recordFailure" | "clear", M>;
+    let attempts: Record<"reserve" | "release" | "clear", M>;
     let mail: { sendPasswordChanged: M };
+    let events: { publish: M };
     let users: { changePassword: M };
     let service: PasswordService;
     const dto = { currentPassword: "current password", newPassword: "a brand new passphrase" };
     beforeEach(() => {
-        attempts = { assertAllowed: mock(async () => {}), recordFailure: mock(async () => {}), clear: mock(async () => {}) };
+        attempts = { reserve: mock(async () => {}), release: mock(async () => {}), clear: mock(async () => {}) };
+        events = { publish: mock(() => {}) };
         mail = { sendPasswordChanged: mock(async () => {}) };
         users = { changePassword: mock(async () => "alice@example.com") };
-        service = new PasswordService(users as never, mail as never, attempts as never);
+        service = new PasswordService(users as never, mail as never, attempts as never, events as never);
     });
     it("clears the failure counter and mails the notice on success", async () => {
         await service.change("u1", "fam", dto);
         expect(users.changePassword).toHaveBeenCalledWith("u1", "fam", dto.currentPassword, dto.newPassword);
         expect(attempts.clear).toHaveBeenCalledWith("u1");
+        expect(events.publish).toHaveBeenCalledWith({ userId: "u1", keepFamilyId: "fam" });
         expect(mail.sendPasswordChanged).toHaveBeenCalledWith("alice@example.com", expect.any(String));
     });
     it("counts only wrong-current-password failures", async () => {
         users.changePassword.mockRejectedValueOnce(new HttpException("x", 422));
         await expect(service.change("u1", "fam", dto)).rejects.toBeInstanceOf(HttpException);
-        expect(attempts.recordFailure).toHaveBeenCalledWith("u1");
+        expect(attempts.release).not.toHaveBeenCalled();
         users.changePassword.mockRejectedValueOnce(new UnauthorizedException());
         await expect(service.change("u1", "fam", dto)).rejects.toBeInstanceOf(UnauthorizedException);
-        expect(attempts.recordFailure).toHaveBeenCalledTimes(1);
+        expect(attempts.release).toHaveBeenCalledWith("u1");
+        expect(events.publish).not.toHaveBeenCalled();
         expect(mail.sendPasswordChanged).not.toHaveBeenCalled();
     });
     it("blocks before verifying when the account is throttled", async () => {
-        attempts.assertAllowed.mockRejectedValueOnce(new HttpException("slow down", 429));
+        attempts.reserve.mockRejectedValueOnce(new HttpException("slow down", 429));
         await expect(service.change("u1", "fam", dto)).rejects.toMatchObject({ status: 429 });
         expect(users.changePassword).not.toHaveBeenCalled();
     });
