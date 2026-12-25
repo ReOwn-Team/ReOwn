@@ -3,7 +3,9 @@ import {
     ConflictException,
     Injectable,
     NotFoundException,
+    Optional,
 } from "@nestjs/common";
+import { ListingAlertsService } from "../notifications/listing-alerts.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
     BUMP_COOLDOWN_MS,
@@ -11,6 +13,22 @@ import {
     RENEW_WINDOW_MS,
 } from "../dtos/listing-management.dto";
 import { PUBLIC_REVIEW_STATUSES } from "./product-catalog";
+import { assertUnlocked } from "./listing-policy";
+
+const ALERT_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** Hidden only because its period ran out (or was let run out while hidden). */
+function lapsed(
+    row: { status: string; reviewStatus: string; expiresAt: Date | null },
+    now: Date,
+) {
+    return (
+        row.status === "hidden" &&
+        PUBLIC_REVIEW_STATUSES.includes(row.reviewStatus) &&
+        !!row.expiresAt &&
+        row.expiresAt <= now
+    );
+}
 
 type Row = {
     id: string;
@@ -20,6 +38,7 @@ type Row = {
     bumpedAt: Date | null;
     expiresAt: Date | null;
     publishedAt: Date | null;
+    moderationLockedAt: Date | null;
 };
 
 /**
@@ -29,7 +48,10 @@ type Row = {
  */
 @Injectable()
 export class ListingManagementService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        @Optional() private readonly alerts?: ListingAlertsService,
+    ) {}
 
     private async owned(
         tx: Pick<PrismaService, "$queryRaw" | "product">,
@@ -47,6 +69,7 @@ export class ListingManagementService {
                 bumpedAt: true,
                 expiresAt: true,
                 publishedAt: true,
+                moderationLockedAt: true,
             },
         });
         if (!row) throw new NotFoundException("Listing not found");
@@ -64,6 +87,7 @@ export class ListingManagementService {
     async bump(id: string, sellerId: string, now = new Date()) {
         return this.prisma.$transaction(async (tx) => {
             const row = await this.owned(tx, id, sellerId);
+            assertUnlocked(row);
             this.requireLive(row);
             if (row.bumpedAt) {
                 const next = new Date(row.bumpedAt.getTime() + BUMP_COOLDOWN_MS);
@@ -85,11 +109,16 @@ export class ListingManagementService {
         });
     }
 
-    /** Gia hạn: only inside the renewal window (or with no expiry recorded yet). */
+    /**
+     * Gia hạn: inside the renewal window, or with no expiry recorded yet. A
+     * listing hidden after it expired becomes visible again.
+     */
     async renew(id: string, sellerId: string, now = new Date()) {
         return this.prisma.$transaction(async (tx) => {
             const row = await this.owned(tx, id, sellerId);
-            this.requireLive(row);
+            assertUnlocked(row);
+            const relist = lapsed(row, now);
+            if (!relist) this.requireLive(row);
             if (
                 row.expiresAt &&
                 row.expiresAt.getTime() - now.getTime() > RENEW_WINDOW_MS
@@ -102,7 +131,10 @@ export class ListingManagementService {
                 });
             const base = row.expiresAt && row.expiresAt > now ? row.expiresAt : now;
             const expiresAt = new Date(base.getTime() + RENEW_EXTENSION_MS);
-            await tx.product.update({ where: { id }, data: { expiresAt } });
+            await tx.product.update({
+                where: { id },
+                data: { expiresAt, ...(relist ? { status: "published" } : {}) },
+            });
             return { id, expiresAt: expiresAt.toISOString() };
         });
     }
@@ -112,6 +144,7 @@ export class ListingManagementService {
         return this.prisma.$transaction(async (tx) => {
             const row = await this.owned(tx, id, sellerId);
             if (row.status === "sold") return { id, status: "sold" as const };
+            assertUnlocked(row);
             await tx.product.update({
                 where: { id },
                 data: { status: "sold", soldAt: now },
@@ -121,19 +154,40 @@ export class ListingManagementService {
     }
 
     /** Sửa giá. Records the change so favorites can later detect a drop. */
-    async changePrice(id: string, sellerId: string, price: number) {
-        return this.prisma.$transaction(async (tx) => {
+    async changePrice(
+        id: string,
+        sellerId: string,
+        price: number,
+        now = new Date(),
+    ) {
+        let alert = false;
+        const result = await this.prisma.$transaction(async (tx) => {
             const row = await this.owned(tx, id, sellerId);
+            assertUnlocked(row);
             if (row.status === "sold")
                 throw new ConflictException("Sold listings cannot change price");
             if (row.price === price)
                 throw new BadRequestException("Price is unchanged");
+            // At most one price drop alert per listing per day. Read before
+            // this change is recorded.
+            alert =
+                price < row.price &&
+                !(
+                    await this.priceDropsSince(
+                        [id],
+                        new Date(now.getTime() - ALERT_INTERVAL_MS),
+                        tx,
+                    )
+                ).length;
             await tx.product.update({ where: { id }, data: { price } });
             await tx.productPriceChange.create({
                 data: { productId: id, oldPrice: row.price, newPrice: price },
             });
             return { id, price, previousPrice: row.price };
         });
+        if (alert)
+            await this.alerts?.priceDropped(id, result.previousPrice, price);
+        return result;
     }
 
     async priceHistory(id: string, sellerId: string) {
@@ -163,13 +217,16 @@ export class ListingManagementService {
                 viewCount: true,
                 bumpedAt: true,
                 expiresAt: true,
+                moderationLockedAt: true,
             },
         });
         if (!row) throw new NotFoundException("Listing not found");
         const favorites = await this.prisma.favorite.count({
             where: { productId: id },
         });
+        const locked = !!row.moderationLockedAt;
         const live =
+            !locked &&
             row.status === "published" &&
             PUBLIC_REVIEW_STATUSES.includes(row.reviewStatus);
         const nextBumpAt = row.bumpedAt
@@ -183,9 +240,11 @@ export class ListingManagementService {
             nextBumpAt: nextBumpAt?.toISOString() ?? null,
             canBump: live && (!nextBumpAt || nextBumpAt <= now),
             canRenew:
-                live &&
-                (!row.expiresAt ||
-                    row.expiresAt.getTime() - now.getTime() <= RENEW_WINDOW_MS),
+                (live &&
+                    (!row.expiresAt ||
+                        row.expiresAt.getTime() - now.getTime() <=
+                            RENEW_WINDOW_MS)) ||
+                (!locked && lapsed(row, now)),
         };
     }
 
@@ -201,9 +260,13 @@ export class ListingManagementService {
      * Price drops after `since`, for the favorites/notification code to call.
      * Returns the largest recorded drop per product (new < old only).
      */
-    async priceDropsSince(productIds: string[], since: Date) {
+    async priceDropsSince(
+        productIds: string[],
+        since: Date,
+        db: Pick<PrismaService, "productPriceChange"> = this.prisma,
+    ) {
         if (!productIds.length) return [];
-        const rows = await this.prisma.productPriceChange.findMany({
+        const rows = await db.productPriceChange.findMany({
             where: { productId: { in: productIds }, changedAt: { gt: since } },
             orderBy: { changedAt: "desc" },
         });

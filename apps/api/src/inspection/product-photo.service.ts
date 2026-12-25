@@ -3,6 +3,7 @@ import { Worker } from "node:worker_threads";
 import { join } from "node:path";
 import sharp, { type Sharp } from "sharp";
 import { photoError, photoMetadata } from "./photo-metadata";
+import { withImageSlot } from "../common/image-limiter";
 @Injectable()
 export class ProductPhotoService {
     private activeHeic = 0;
@@ -27,6 +28,10 @@ export class ProductPhotoService {
     async prepare(buffer: Buffer, imageIndex: number) {
         if (buffer.length > 5 * 1024 * 1024)
             throw photoError(imageIndex, "FILE_TOO_LARGE");
+        return withImageSlot(() => this.process(buffer, imageIndex));
+    }
+
+    private async process(buffer: Buffer, imageIndex: number) {
         const heic =
             buffer.length > 16 &&
             buffer.toString("ascii", 4, 8) === "ftyp" &&

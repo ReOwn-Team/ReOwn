@@ -1,5 +1,6 @@
 import {
     Injectable,
+    Logger,
     NotFoundException,
     OnModuleDestroy,
     ServiceUnavailableException,
@@ -12,6 +13,10 @@ import {
 } from "@aws-sdk/client-s3";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+
+const BUCKET_NAME = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
+let warnedSharedBucket = false;
 
 @Injectable()
 export class ProductStorageService implements OnModuleDestroy {
@@ -64,7 +69,7 @@ export class ProductStorageService implements OnModuleDestroy {
             !account ||
             !/^[a-f0-9]{32}$/i.test(account) ||
             !bucket ||
-            !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket) ||
+            !BUCKET_NAME.test(bucket) ||
             !accessKeyId ||
             !secretAccessKey ||
             !/^[a-zA-Z0-9/_-]{1,160}\/$/.test(prefix) ||
@@ -134,17 +139,38 @@ export class ProductStorageService implements OnModuleDestroy {
             );
         }
     }
-    originalKey(id: string): string {
-        if (!/^[a-f0-9-]{36}$/i.test(id))
-            throw new Error("Invalid image identifier");
-        return this.local()
-            ? `local:${id}.bin`
-            : `r2:${this.r2().prefix}originals/${id}.bin`;
+    private privateBucket(): string {
+        const bucket = process.env.R2_PRIVATE_BUCKET;
+        if (!bucket || !BUCKET_NAME.test(bucket))
+            throw new ServiceUnavailableException(
+                "R2 private storage is not configured",
+            );
+        return bucket;
     }
-    async putOriginal(id: string, bytes: Buffer): Promise<string> {
-        if (!/^[a-f0-9-]{36}$/i.test(id))
-            throw new Error("Invalid image identifier");
+    /**
+     * A new random key for an original upload, unrelated to any public image
+     * id. `r2p:` keys live in R2_PRIVATE_BUCKET when it is configured.
+     */
+    originalKey(): string {
+        const id = randomUUID();
+        if (this.local()) return `local:${id}.bin`;
+        const { prefix } = this.r2();
+        if (process.env.R2_PRIVATE_BUCKET) {
+            this.privateBucket();
+            return `r2p:${prefix}originals/${id}.bin`;
+        }
+        if (process.env.NODE_ENV === "production" && !warnedSharedBucket) {
+            warnedSharedBucket = true;
+            new Logger(ProductStorageService.name).warn(
+                "R2_PRIVATE_BUCKET is not set; originals share the photo bucket",
+            );
+        }
+        return `r2:${prefix}originals/${id}.bin`;
+    }
+    /** `originalKey` must come from originalKey(). */
+    async putOriginal(originalKey: string, bytes: Buffer): Promise<string> {
         if (this.local()) {
+            const id = this.legacyKey(originalKey).replace(/\.bin$/, "");
             await mkdir(this.directory(), { recursive: true });
             await writeFile(resolve(this.directory(), `${id}.bin`), bytes, {
                 flag: "wx",
@@ -152,8 +178,7 @@ export class ProductStorageService implements OnModuleDestroy {
             });
             return `local:${id}.bin`;
         }
-        const { client, bucket, prefix } = this.r2();
-        const key = `${prefix}originals/${id}.bin`;
+        const { client, bucket, key } = this.target(originalKey);
         try {
             await client.send(
                 new PutObjectCommand({
@@ -175,12 +200,23 @@ export class ProductStorageService implements OnModuleDestroy {
                 "Cannot store original photo",
             );
         }
-        return `r2:${key}`;
+        return originalKey;
     }
-    private objectKey(key: string) {
-        if (!/^r2:[a-zA-Z0-9/_-]+\/[a-f0-9-]{36}\.(?:webp|bin)$/.test(key))
-            throw new NotFoundException();
-        return key.slice(3);
+    private remote(key: string) {
+        return key.startsWith("r2:") || key.startsWith("r2p:");
+    }
+    private target(stored: string) {
+        const match =
+            /^(r2p?):([a-zA-Z0-9/_-]+\/[a-f0-9-]{36}\.(?:webp|bin))$/.exec(
+                stored,
+            );
+        if (!match) throw new NotFoundException();
+        const { client, bucket } = this.r2();
+        return {
+            client,
+            bucket: match[1] === "r2p" ? this.privateBucket() : bucket,
+            key: match[2],
+        };
     }
     private legacyKey(key: string) {
         const filename = key.replace(/^local:/, "");
@@ -189,7 +225,7 @@ export class ProductStorageService implements OnModuleDestroy {
         return filename;
     }
     async read(key: string): Promise<Buffer> {
-        if (!key.startsWith("r2:")) {
+        if (!this.remote(key)) {
             try {
                 return await readFile(
                     resolve(this.directory(), this.legacyKey(key)),
@@ -205,8 +241,7 @@ export class ProductStorageService implements OnModuleDestroy {
                 );
             }
         }
-        const objectKey = this.objectKey(key);
-        const { client, bucket } = this.r2();
+        const { client, bucket, key: objectKey } = this.target(key);
         try {
             const result = await client.send(
                 new GetObjectCommand({ Bucket: bucket, Key: objectKey }),
@@ -228,7 +263,7 @@ export class ProductStorageService implements OnModuleDestroy {
         }
     }
     async delete(key: string) {
-        if (!key.startsWith("r2:")) {
+        if (!this.remote(key)) {
             try {
                 await unlink(resolve(this.directory(), this.legacyKey(key)));
             } catch (error) {
@@ -237,8 +272,7 @@ export class ProductStorageService implements OnModuleDestroy {
             }
             return;
         }
-        const objectKey = this.objectKey(key);
-        const { client, bucket } = this.r2();
+        const { client, bucket, key: objectKey } = this.target(key);
         try {
             await client.send(
                 new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }),
