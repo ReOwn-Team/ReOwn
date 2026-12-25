@@ -16,7 +16,7 @@ const DELETED = "deleted";
 const OPEN_REPORTS = ["open", "in_review"];
 
 /** Verified identity evidence is kept this long after account deletion. */
-export const DELETED_KYC_RETENTION_DAYS = 90;
+export const DELETED_KYC_RETENTION_DAYS = 30;
 const DEFAULT_EVIDENCE_DAYS = 30;
 
 /** Days chat evidence is kept after a report closes (REPORT_EVIDENCE_RETENTION_DAYS). */
@@ -187,7 +187,8 @@ export async function withdrawPendingKyc(
 
 /**
  * Finishes what account deletion defers: chat evidence once its retention
- * ends, and identity evidence 90 days after deletion.
+ * ends, and identity evidence 30 days after deletion (later while a report
+ * against the account is still open).
  */
 @Injectable()
 export class AccountErasureJob implements OnModuleInit, OnModuleDestroy {
@@ -257,6 +258,23 @@ export class AccountErasureJob implements OnModuleInit, OnModuleDestroy {
         userId: string,
         now: Date,
     ) {
+        // Identity stays available while a report against the account is open.
+        const openReports = await tx.report.count({
+            where: {
+                status: { in: OPEN_REPORTS },
+                OR: [
+                    { reportedUserId: userId },
+                    { product: { sellerId: userId } },
+                    {
+                        reporterId: { not: userId },
+                        conversation: {
+                            OR: [{ buyerId: userId }, { sellerId: userId }],
+                        },
+                    },
+                ],
+            },
+        });
+        if (openReports > 0) return;
         const rows = await tx.kycSubmission.findMany({
             where: { userId },
             select: { id: true },

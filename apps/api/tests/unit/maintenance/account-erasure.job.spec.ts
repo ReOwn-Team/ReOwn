@@ -12,7 +12,10 @@ const now = new Date("2027-04-01T00:00:00Z");
 function transaction(reports: unknown[] = [], messages: unknown[] = []) {
     return {
         $queryRaw: mock(async () => []),
-        report: { findMany: mock(async () => reports) },
+        report: {
+            findMany: mock(async () => reports),
+            count: mock(async () => 0),
+        },
         message: {
             findMany: mock(async () => messages),
             updateMany: mock(async () => ({})),
@@ -87,7 +90,7 @@ describe("AccountErasureJob", () => {
         return { job: new AccountErasureJob(prisma as never), prisma, tx };
     }
 
-    it("purges identity data only after 90 days", async () => {
+    it("purges identity data only after 30 days", async () => {
         const t = setup((where) => "deletedAt" in where);
         await t.job.run(now);
         const where = t.prisma.user.findMany.mock.calls
@@ -95,7 +98,7 @@ describe("AccountErasureJob", () => {
             .find((w) => "deletedAt" in w)!;
         expect(where).toMatchObject({
             status: "deleted",
-            deletedAt: { lte: new Date("2027-01-01T00:00:00Z") },
+            deletedAt: { lte: new Date("2027-03-02T00:00:00Z") },
         });
         expect(t.tx.kycAsset.deleteMany).toHaveBeenCalledWith({
             where: { submissionId: { in: ["k1"] } },
@@ -106,6 +109,13 @@ describe("AccountErasureJob", () => {
             studentIdHmac: "",
             purgedAt: now,
         });
+    });
+    it("keeps identity data while a report against the account is open", async () => {
+        const t = setup((where) => "deletedAt" in where);
+        t.tx.report.count.mockImplementation(async () => 1);
+        await t.job.run(now);
+        expect(t.tx.kycAsset.deleteMany).not.toHaveBeenCalled();
+        expect(t.tx.kycSubmission.updateMany).not.toHaveBeenCalled();
     });
     it("starts retention now for accounts deleted without a date", async () => {
         const t = setup(() => false);

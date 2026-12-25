@@ -87,7 +87,7 @@ test("deletion states what is kept, needs a password and confirmation, then sign
     });
     await signIn(page);
     const panel = region(page, "Xoá tài khoản");
-    await expect(panel).toContainText("được giữ 90 ngày");
+    await expect(panel).toContainText("được giữ 30 ngày");
     await expect(panel).toContainText("đến khi báo cáo đóng, rồi thêm 30 ngày");
 
     await panel.getByRole("button", { name: "Xoá tài khoản" }).click();

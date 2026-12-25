@@ -90,8 +90,8 @@ export function DeleteAccount() {
                     với bạn.
                 </li>
                 <li>
-                    Hồ sơ xác minh danh tính đã được duyệt được giữ 90 ngày rồi
-                    mới xoá.
+                    Hồ sơ xác minh danh tính đã được duyệt được giữ 30 ngày rồi
+                    mới xoá, hoặc lâu hơn nếu còn báo cáo chưa đóng.
                 </li>
                 <li>
                     Tin nhắn và ảnh là bằng chứng của một báo cáo được giữ đến
