@@ -3,6 +3,7 @@ import {
     Logger,
     OnApplicationBootstrap,
     OnModuleDestroy,
+    Optional,
     UnauthorizedException,
 } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -13,6 +14,7 @@ import {
 } from "../models/session.model";
 import { ACTIVE_USER_STATUS } from "../models/user.model";
 import { PrismaService } from "../prisma/prisma.service";
+import { SessionEventsService } from "../redis/session-events.service";
 
 export {
     REFRESH_TOKEN_TTL_SECONDS,
@@ -31,7 +33,10 @@ export class SessionsService
     private readonly logger = new Logger(SessionsService.name);
     private cleanupTimer?: NodeJS.Timeout;
 
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        @Optional() private readonly events?: SessionEventsService,
+    ) {}
 
     onApplicationBootstrap(): void {
         // Set SESSION_CLEANUP_INTERVAL_SECONDS=0 to disable the in-process job.
@@ -69,14 +74,17 @@ export class SessionsService
         }
     }
 
-    async create(userId: string): Promise<SessionGrant> {
+    async create(
+        userId: string,
+        database: Pick<Prisma.TransactionClient, "session"> = this.prisma,
+    ): Promise<SessionGrant> {
         const familyId = randomUUID();
         const refreshToken = randomBytes(32).toString("base64url");
         const expiresAt = new Date(
             Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000,
         );
 
-        await this.prisma.session.create({
+        await database.session.create({
             data: {
                 id: familyId,
                 familyId,
@@ -97,7 +105,7 @@ export class SessionsService
         const refreshTokenHash = this.hash(rawToken);
         const existing = await this.prisma.session.findUnique({
             where: { refreshTokenHash },
-            select: { familyId: true },
+            select: { familyId: true, userId: true },
         });
         if (!existing) {
             throw new UnauthorizedException();
@@ -153,6 +161,11 @@ export class SessionsService
         );
 
         if (!grant) {
+            // The transaction committed the family revocation.
+            this.events?.publish({
+                userId: existing.userId,
+                familyId: existing.familyId,
+            });
             throw new UnauthorizedException();
         }
         return grant;
@@ -186,7 +199,7 @@ export class SessionsService
 
         const existing = await this.prisma.session.findUnique({
             where: { refreshTokenHash: this.hash(rawToken) },
-            select: { familyId: true },
+            select: { familyId: true, userId: true },
         });
         if (!existing) {
             return;
@@ -199,6 +212,67 @@ export class SessionsService
             },
             { isolationLevel: "ReadCommitted" },
         );
+        this.events?.publish({
+            userId: existing.userId,
+            familyId: existing.familyId,
+        });
+    }
+
+    /**
+     * Revokes every live session family of a user, optionally keeping one
+     * (the caller's own). Used after password change/reset. Pass the
+     * transaction client so the revocation commits atomically with the
+     * password update. Rows already revoked keep their original timestamp.
+     * A caller that passes its own transaction must publish the session event
+     * itself after that transaction commits.
+     *
+     * Concurrency: `rotate` mints a successor while holding its family's
+     * advisory lock. A plain `updateMany` here could run while such a rotation
+     * is in flight; under READ COMMITTED it would not see the successor row
+     * inserted by the uncommitted rotation, so a fresh refresh token would
+     * outlive the password change. To close that window we take the same
+     * family locks (sorted, to avoid lock-order deadlocks) before revoking,
+     * which serialises with every rotation of the affected families:
+     *  - a rotation that got the lock first commits its successor, and the
+     *    `updateMany` below (a new statement, so a new snapshot) revokes it;
+     *  - a rotation that waits re-reads its row after we commit, finds it
+     *    revoked without `lastUsedAt` and fails closed.
+     * Families with no live row are not locked: a rotation there can only
+     * succeed through the reuse grace path, which needs a live successor.
+     */
+    async revokeAllForUser(
+        userId: string,
+        keepFamilyId?: string,
+        database?: Pick<Prisma.TransactionClient, "session" | "$queryRaw">,
+    ): Promise<number> {
+        if (!database) {
+            // Advisory xact locks only hold inside a transaction.
+            const count = await this.prisma.$transaction(
+                (tx) => this.revokeAllForUser(userId, keepFamilyId, tx),
+                { isolationLevel: "ReadCommitted" },
+            );
+            this.events?.publish({ userId, keepFamilyId });
+            return count;
+        }
+        const scope = {
+            userId,
+            revokedAt: null,
+            ...(keepFamilyId ? { familyId: { not: keepFamilyId } } : {}),
+        };
+        const live = await database.session.findMany({
+            where: scope,
+            select: { familyId: true },
+            distinct: ["familyId"],
+        });
+        const families = [...new Set(live.map((row) => row.familyId))].sort();
+        for (const familyId of families) {
+            await this.lockFamily(database, familyId);
+        }
+        const result = await database.session.updateMany({
+            where: scope,
+            data: { revokedAt: new Date() },
+        });
+        return result.count;
     }
 
     async assertActive(userId: string, familyId: string): Promise<void> {
@@ -303,7 +377,7 @@ export class SessionsService
     }
 
     private async lockFamily(
-        tx: Prisma.TransactionClient,
+        tx: Pick<Prisma.TransactionClient, "$queryRaw">,
         familyId: string,
     ): Promise<void> {
         // Cast PostgreSQL's void result so Prisma can deserialize the raw query result.

@@ -1,77 +1,95 @@
 # ReOwn
 
-**A secondhand marketplace experience designed for students.** ReOwn brings product discovery, budget-aware recommendations, and buyer and seller trust signals into one responsive web app.
+A secondhand marketplace project for students, being rebuilt with Next.js and NestJS.
 
-> [!IMPORTANT]
-> ReOwn is under active development and is **not a production financial service**. Payments, lending, and identity checks are not processed. Treat scoring and installment flows as product demonstrations.
+> The Next.js frontend implements the ReOwn marketplace UI with real account authentication through a server-side Redis session. Marketplace transactions, payments and verification remain demo flows. The previous Vite demo is preserved in [`drafts/web-v1`](drafts/web-v1/README.md).
 
-## What you can explore
+## Current stack
 
-- Browse and search secondhand listings, then filter by category, price, condition, and seller trust.
-- Adjust income, savings, and interests to explore budget-based recommendations.
-- Walk through simulated buying, selling, messaging, notifications, and order flows.
-- Inspect buyer and seller scoring explanations and example installment schedules.
-- Use the responsive interface in light or dark mode.
+| Area                   | Implementation                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Frontend               | Next.js 16 App Router, React, TypeScript, Tailwind CSS 4                                                     |
+| Backend                | NestJS, TypeScript, PostgreSQL, Prisma                                                                       |
+| API contract           | OpenAPI plus generated types in `shared/api`                                                                 |
+| Authentication backend | Email/phone-password login, short-lived JWT, rotating HttpOnly refresh cookies                               |
+| Shared logic           | Existing JavaScript search, scoring and policy modules                                                       |
+| Tests                  | Vitest for shared logic, Playwright for the new web shell, Jest and PostgreSQL integration tests for the API |
 
-These flows demonstrate product behavior, **not** a production financial service.
+Redis supports shared API auth rate limits and JSON caching with TTL; see [Redis setup](apps/api/REDIS.md). Cloudflare R2, deployment containers and marketplace endpoints remain future integrations. Search options such as PostgreSQL full-text search, pgvector or Elasticsearch should be evaluated against real requirements. PyTorch/TensorFlow are not current dependencies; there is no selected AI provider or custom model stack.
 
-## Technology
+## Run the new frontend
 
-| Layer | Technology |
-| --- | --- |
-| Web | Next.js 16, React 19, TypeScript (`apps/web`) |
-| API | NestJS, TypeScript, Node.js (`apps/api`) |
-| Database / ORM | PostgreSQL, Prisma |
-| API contract | OpenAPI generated from the API (`apps/api/openapi.json`), typed client in `shared/api` |
-| Shared logic | Search, scoring, and policy modules with unit tests (`shared/`) |
-| Source control and CI | GitHub, GitHub Actions |
-
-Redis, Cloudflare R2, Docker, and any search or AI tooling (Elasticsearch, pgvector, PyTorch/TensorFlow) are **not implemented**; they remain evaluation candidates. PostgreSQL stays the system of record. Current scoring and recommendations are rule-based, not AI-powered.
-
-## Run locally
-
-**Requirements:** Node.js 22, npm, and PostgreSQL for the API.
-
-API (`apps/api`):
+Use Node.js 22.12+ and npm. From the repository root:
 
 ```bash
-cd apps/api
-cp .env.example .env      # fill in DATABASE_URL and JWT_SECRET
 npm ci
-npm run prisma:generate
-npm run prisma:deploy
+npm ci --prefix apps/web
 npm run dev
 ```
 
-Web (`apps/web`, served on http://localhost:3001):
+Visit **http://localhost:3001**. Each app owns its package and lockfile; this repository does not use npm workspaces. Root scripts delegate web commands to `apps/web`, while root dependencies only run shared tests.
+
+The web uses a Next.js BFF and Redis sessions. Copy `apps/web/.env.example` to `.env.local`, start Redis and the API, then run the web. Credentials stay server-side; the browser keeps an opaque HttpOnly session cookie. See [web setup](apps/web/README.md), [server session architecture](apps/web/SERVER_SESSIONS.md), [API account setup](apps/api/USERS.md) and [OpenAPI contract](apps/api/OPENAPI.md).
+
+## Run the API
+
+From the repository root:
 
 ```bash
-cd apps/web
-cp .env.example .env
-npm ci
-npm run dev
+npm ci --prefix apps/api
+npm --prefix apps/api run prisma:generate
+npm --prefix apps/api run dev
 ```
 
-## Development
+Configure `apps/api/.env` first, including PostgreSQL `DATABASE_URL`, a strong `JWT_SECRET` and origin/cookie settings. Review migrations before applying them to a database with data. The API listens on port 3000; routes use `/api/v1`, with Swagger at `/docs`. See [backend README](apps/api/README.md) for setup and limitations.
 
-| Location | Command | Description |
-| --- | --- | --- |
-| root | `npm test` | Run unit tests for `shared/`. |
-| `apps/web` | `npm run lint` / `npm run typecheck` | Lint and type-check the web app. |
-| `apps/web` | `npm run build` | Production build. |
-| `apps/web` | `npm run e2e` | Playwright tests (`npx playwright install chromium` first). |
-| `apps/api` | `npm test` | Jest unit tests. |
-| `apps/api` | `npm run openapi:check` | Verify the generated OpenAPI spec and types are current. |
-| `apps/api` | `npm run test:db` | Database integration tests (needs PostgreSQL). |
+## Development commands
 
-GitHub Actions ([.github/workflows/](.github/workflows/)) runs web and API checks on pull requests and on pushes to `main`.
+Run from the repository root:
+
+| Command             | Purpose                                                                |
+| ------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`       | Start Next.js on port 3001                                             |
+| `npm run build`     | Build the frontend into `apps/web/.next`                               |
+| `npm start`         | Serve the built frontend on port 3001                                  |
+| `npm run lint`      | ESLint for the new web app                                             |
+| `npm run typecheck` | Next route type generation and TypeScript checking                     |
+| `npm test`          | Shared unit tests, independent of frontend demo data                   |
+| `npm run e2e`       | Desktop/mobile smoke and accessibility tests against the built web app |
+
+Before running E2E locally:
+
+```bash
+npm --prefix apps/web exec -- playwright install chromium
+npm run build
+npm run e2e
+```
+
+Backend tests remain under `apps/api/tests`; run them from that app. OpenAPI changes require `npm run openapi:generate` and `npm run openapi:check` there. Do not edit generated contract files manually.
+
+GitHub Actions installs root/web dependencies separately, runs shared tests and web lint/typecheck/build/smoke tests. API quality/contract and isolated PostgreSQL jobs remain separate. Archived prototype tests are retained but are no longer gates for the new frontend.
 
 ## Repository layout
 
 ```text
 apps/
-  web/               Next.js 16 frontend
-  api/               NestJS + Prisma backend
-shared/              Search, scoring, policy logic, and generated API types (with tests)
-.github/workflows/   Automated checks
+  web/                New Next.js frontend scaffold
+  api/                NestJS API with auth/session/profile endpoints
+shared/
+  api/                Generated contract and type-only exports
+  tests/              Shared unit tests and independent fixture data
+  scoring/            Existing scoring logic
+drafts/
+  web-v1/             Complete previous Vite frontend snapshot
+  api-v1/             Archived Express/PostgreSQL backend
+docs/                 Product/architecture reference documents
+.github/workflows/    Web/shared and backend CI
 ```
+
+The frontend archive mirrors the former root layout (`apps/web`, `shared`, `e2e`, package files and Vite configuration), so it can run independently after its own `npm ci`. Its `README.previous.md` preserves the earlier root README, including uncommitted edits at archive time. Older documents may describe historical implementations rather than the current scaffold.
+
+## Deployment
+
+For the new frontend, set the Vercel project's **Root Directory to `apps/web`** and use Next.js. Its configuration is now `apps/web/vercel.json`; allow access to repository files outside the root directory for `shared/api` types. The former root Vite config is preserved only in the archive.
+
+Do not reuse the old Vite build command, `dist` output directory or demo environment setup. Configure the real API URL and HTTPS origin/cookie settings before deployment. This initialization did not deploy an app, change production data, or configure API hosting.

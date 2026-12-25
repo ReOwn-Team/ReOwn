@@ -1,298 +1,667 @@
 generator client {
-    provider     = "prisma-client"
-    output       = "../src/generated/prisma"
-    moduleFormat = "cjs"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
 }
 
 datasource db {
-    provider = "postgresql"
+  provider = "postgresql"
+}
+
+/// Payment method of an order. Only cash is enabled for now; other gateways
+/// (bank transfer, e-wallets, installments) are "in development" and will be
+/// added as new values in a later migration. Payment.provider = "cash" by default.
+enum PaymentMethod {
+  cash
+}
+
+/// How the order is handed over. Same vocabulary as Product.fulfillmentMethods.
+enum FulfillmentMethod {
+  meetup
+  shipping
 }
 
 model User {
-    id            String  @id @default(uuid()) @db.Uuid
-    displayName   String  @map("display_name")
-    avatarKey     String? @map("avatar_key")
-    phone         String  @unique(map: "users_phone_unique")
-    phoneVerified Int     @map("phone_verified")
-    email         String  @unique(map: "users_email_unique")
-    emailVerified Int     @map("email_verified")
-    passwordHash  String  @map("password_hash")
-    kycStatus     Int     @map("kyc_status")
-    role          String  @db.VarChar(255)
-    status        String  @db.VarChar(255)
+  id            String   @id @default(uuid()) @db.Uuid
+  displayName   String   @map("display_name")
+  avatarKey     String?  @map("avatar_key")
+  phone         String   @unique(map: "users_phone_unique")
+  phoneVerified Int      @map("phone_verified")
+  email         String   @unique(map: "users_email_unique")
+  emailVerified Int      @map("email_verified")
+  passwordHash  String   @map("password_hash")
+  kycStatus     Int      @map("kyc_status")
+  kycGeneration Int      @default(0) @map("kyc_generation")
+  role          String   @db.VarChar(255)
+  status        String   @db.VarChar(255)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  /// When the account was erased; retention periods are counted from here.
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-    sessions               Session[]
-    verificationChallenges VerificationChallenge[]
-    products               Product[]               @relation("ProductSeller")
-    ordersAsBuyer          Order[]                 @relation("OrderBuyer")
-    ordersAsSeller         Order[]                 @relation("OrderSeller")
-    ordersCancelled        Order[]                 @relation("OrderCancelledBy")
-    reviewsWritten         Review[]                @relation("ReviewReviewer")
-    reviewsReceived        Review[]                @relation("ReviewReviewee")
-    reportsFiled           Report[]                @relation("ReportReporter")
-    reportsAgainst         Report[]                @relation("ReportReportedUser")
-    reportsAssigned        Report[]                @relation("ReportAssignedTo")
-    auditLogs              AuditLog[]
+  sessions               Session[]
+  verificationChallenges VerificationChallenge[]
+  products               Product[]               @relation("ProductSeller")
+  ordersAsBuyer          Order[]                 @relation("OrderBuyer")
+  ordersAsSeller         Order[]                 @relation("OrderSeller")
+  ordersCancelled        Order[]                 @relation("OrderCancelledBy")
+  reviewsWritten         Review[]                @relation("ReviewReviewer")
+  reviewsReceived        Review[]                @relation("ReviewReviewee")
+  reportsFiled           Report[]                @relation("ReportReporter")
+  reportsAgainst         Report[]                @relation("ReportReportedUser")
+  reportsAssigned        Report[]                @relation("ReportAssignedTo")
+  auditLogs              AuditLog[]
+  kycSubmissions         KycSubmission[]
+  pushSubscriptions      PushSubscription[]
+  favorites              Favorite[]
+  addresses              Address[]
+  conversationsAsBuyer   Conversation[]          @relation("ConversationBuyer")
+  conversationsAsSeller  Conversation[]          @relation("ConversationSeller")
+  messagesSent           Message[]               @relation("MessageSender")
+  notifications          Notification[]
+  savedSearches          SavedSearch[]
+  blocksMade             Block[]                 @relation("BlockBlocker")
+  blocksReceived         Block[]                 @relation("BlockBlocked")
 
-    @@map("users")
+  @@map("users")
+}
+
+model PushSubscription {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  endpointHash String   @unique @map("endpoint_hash") @db.VarChar(64)
+  endpoint     String
+  p256dh       String
+  auth         String
+  createdAt    DateTime @default(now()) @map("created_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 model Session {
-    id               String    @id @default(uuid()) @db.Uuid
-    familyId         String    @map("family_id") @db.Uuid
-    userId           String    @map("user_id") @db.Uuid
-    refreshTokenHash String    @unique(map: "sessions_refresh_token_hash_unique") @map("refresh_token_hash")
-    expiresAt        DateTime  @map("expires_at") @db.Timestamp(0)
-    revokedAt        DateTime? @map("revoked_at") @db.Timestamp(0)
-    lastUsedAt       DateTime? @map("last_used_at") @db.Timestamp(0)
-    userAgent        String?   @map("user_agent")
-    ipAddress        String?   @map("ip_address")
+  id               String    @id @default(uuid()) @db.Uuid
+  familyId         String    @map("family_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @unique(map: "sessions_refresh_token_hash_unique") @map("refresh_token_hash")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamp(0)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamp(0)
+  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamp(0)
+  userAgent        String?   @map("user_agent")
+  ipAddress        String?   @map("ip_address")
 
-    user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id])
 
-    @@index([familyId], map: "sessions_family_id_index")
-    @@index([userId], map: "sessions_user_id_index")
-    @@index([expiresAt], map: "sessions_expires_at_index")
-    @@index([revokedAt], map: "sessions_revoked_at_index")
-    @@map("sessions")
+  @@index([familyId], map: "sessions_family_id_index")
+  @@index([userId], map: "sessions_user_id_index")
+  @@index([expiresAt], map: "sessions_expires_at_index")
+  @@index([revokedAt], map: "sessions_revoked_at_index")
+  @@map("sessions")
 }
 
 model VerificationChallenge {
-    id            String    @id @default(uuid()) @db.Uuid
-    userId        String    @map("user_id") @db.Uuid
-    purpose       String    @db.VarChar(255)
-    channel       String    @db.VarChar(255)
-    destination   String
-    secretHash    String?   @map("secret_hash")
-    expiresAt     DateTime  @map("expires_at") @db.Timestamp(0)
-    consumedAt    DateTime? @map("consumed_at") @db.Timestamp(0)
-    invalidatedAt DateTime? @map("invalidated_at") @db.Timestamp(0)
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  purpose       String    @db.VarChar(255)
+  channel       String    @db.VarChar(255)
+  destination   String
+  secretHash    String?   @map("secret_hash")
+  expiresAt     DateTime  @map("expires_at") @db.Timestamp(0)
+  consumedAt    DateTime? @map("consumed_at") @db.Timestamp(0)
+  invalidatedAt DateTime? @map("invalidated_at") @db.Timestamp(0)
 
-    user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id])
 
-    @@index([userId], map: "verification_challenges_user_id_index")
-    @@map("verification_challenges")
+  @@index([userId], map: "verification_challenges_user_id_index")
+  @@map("verification_challenges")
 }
 
 model Category {
-    id          String   @id @default(uuid()) @db.Uuid
-    parentId    String?  @map("parent_id") @db.Uuid
-    name        String   @db.VarChar(100)
-    slug        String   @db.VarChar(120)
-    description String?
-    sortOrder   Int?     @default(0) @map("sort_order")
-    isActive    Boolean? @default(true) @map("is_active")
+  id          String   @id @default(uuid()) @db.Uuid
+  parentId    String?  @map("parent_id") @db.Uuid
+  name        String   @db.VarChar(100)
+  slug        String   @db.VarChar(120)
+  description String?
+  sortOrder   Int?     @default(0) @map("sort_order")
+  isActive    Boolean? @default(true) @map("is_active")
 
-    parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
-    children Category[] @relation("CategoryHierarchy")
-    products Product[]
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryHierarchy")
+  products Product[]
 
-    @@index([parentId], map: "categories_parent_id_index")
-    @@map("categories")
+  @@index([parentId], map: "categories_parent_id_index")
+  @@map("categories")
 }
 
 model Product {
-    id           String    @id @default(uuid()) @db.Uuid
-    sellerId     String    @map("seller_id") @db.Uuid
-    categoryId   String    @map("category_id") @db.Uuid
-    title        String    @db.VarChar(200)
-    description  String
-    price        Int
-    amount       Int
-    condition    String    @db.VarChar(255)
-    knownDefects String?   @map("known_defects")
-    status       String    @db.VarChar(255)
-    publishedAt  DateTime? @map("published_at") @db.Timestamp(0)
-    deletedAt    DateTime? @map("deleted_at") @db.Timestamp(0)
+  requestHash  String?   @map("request_hash") @db.VarChar(64)
+  id           String    @id @default(uuid()) @db.Uuid
+  sellerId     String    @map("seller_id") @db.Uuid
+  categoryId   String    @map("category_id") @db.Uuid
+  title        String    @db.VarChar(200)
+  description  String
+  price        Int
+  amount       Int
+  condition    String    @db.VarChar(255)
+  knownDefects String?   @map("known_defects")
+  status       String    @db.VarChar(255)
+  publishedAt  DateTime? @map("published_at") @db.Timestamp(0)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamp(0)
 
-    seller   User           @relation("ProductSeller", fields: [sellerId], references: [id])
-    category Category       @relation(fields: [categoryId], references: [id])
-    images   ProductImage[]
-    orders   Order[]
-    reports  Report[]
+  location           String   @default("") @db.VarChar(200)
+  fulfillmentMethods String[] @default([]) @map("fulfillment_methods")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
 
-    @@index([sellerId], map: "products_seller_id_index")
-    @@index([categoryId], map: "products_category_id_index")
-    @@map("products")
+  /// URL slug, form `ten-tin-<shortid>`; shortid = first 8 hex chars of id.
+  slug         String                   @unique(map: "products_slug_unique") @db.VarChar(260)
+  viewCount    Int                      @default(0) @map("view_count")
+  /// Generated column (see migration 20261216000000): unaccent(title+description), 'simple' tsvector.
+  /// Never written by the app; query via raw SQL.
+  searchVector Unsupported("tsvector")? @map("search_vector")
+
+  reviewStatus String          @default("not_required") @map("review_status") @db.VarChar(30)
+  revision     Int             @default(0)
+  reviews      ProductReview[]
+
+  /// Last seller "đẩy tin" (bump); drives the cooldown. publishedAt is moved on a bump so the "new" sort follows.
+  bumpedAt     DateTime?            @map("bumped_at") @db.Timestamptz(3)
+  /// Renewal horizon set by "gia hạn"; null = never renewed (legacy listing, no expiry recorded).
+  expiresAt    DateTime?            @map("expires_at") @db.Timestamptz(3)
+  soldAt       DateTime?            @map("sold_at") @db.Timestamptz(3)
+  priceHistory ProductPriceChange[]
+  /// Set by a moderation decision; only an administrator decision clears it.
+  moderationLockedAt     DateTime? @map("moderation_locked_at") @db.Timestamptz(3)
+  moderationLockReportId String?   @map("moderation_lock_report_id") @db.Uuid
+  views        ProductView[]
+
+  seller        User           @relation("ProductSeller", fields: [sellerId], references: [id])
+  category      Category       @relation(fields: [categoryId], references: [id])
+  images        ProductImage[]
+  orders        Order[]
+  reports       Report[]
+  favorites     Favorite[]
+  conversations Conversation[]
+
+  @@index([sellerId], map: "products_seller_id_index")
+  @@index([categoryId], map: "products_category_id_index")
+  @@index([sellerId, status], map: "products_seller_id_status_index")
+  @@index([status, publishedAt], map: "products_status_published_at_index")
+  @@index([searchVector], map: "products_search_vector_gin", type: Gin)
+  @@map("products")
 }
 
 model ProductImage {
-    id        String  @id @default(uuid()) @db.Uuid
-    productId String  @map("product_id") @db.Uuid
-    objectKey String  @map("object_key")
-    sortOrder Int?    @map("sort_order")
-    altText   String? @map("alt_text")
-    mimeType  String  @map("mime_type") @db.VarChar(200)
-    sizeBytes Int     @map("size_bytes")
+  id        String  @id @default(uuid()) @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  objectKey String  @map("object_key")
+  sortOrder Int?    @map("sort_order")
+  altText   String? @map("alt_text")
+  mimeType  String  @map("mime_type") @db.VarChar(200)
+  sizeBytes Int     @map("size_bytes")
 
-    product Product @relation(fields: [productId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
 
-    @@index([productId], map: "product_images_product_id_index")
-    @@map("product_images")
+  @@index([productId], map: "product_images_product_id_index")
+  @@map("product_images")
 }
 
 model Order {
-    id                   String    @id @default(uuid()) @db.Uuid
-    orderCode            String    @unique(map: "orders_order_code_unique") @map("order_code") @db.VarChar(30)
-    idempotencyKey       String    @unique(map: "orders_idempotency_key_unique") @map("idempotency_key") @db.Uuid
-    productId            String    @map("product_id") @db.Uuid
-    buyerId              String    @map("buyer_id") @db.Uuid
-    sellerId             String    @map("seller_id") @db.Uuid
-    productSnapshot      Json      @map("product_snapshot") @db.JsonB
-    itemPrice            Int       @map("item_price")
-    shippingFee          Int?      @default(0) @map("shipping_fee")
-    platformFee          Int?      @default(0) @map("platform_fee")
-    amount               Int
-    totalPrice           Int       @map("total_price")
-    paymentMethod        Int       @map("payment_method")
-    fulfillmentMethod    Int       @map("fulfillment_method")
-    recipientName        String    @map("recipient_name") @db.VarChar(200)
-    recipientPhone       String    @map("recipient_phone") @db.VarChar(20)
-    deliveryAddress      Json?     @map("delivery_address") @db.JsonB
-    meetupLocation       String?   @map("meetup_location")
-    buyerNote            String[]  @map("buyer_note")
-    status               String    @db.VarChar(255)
-    reservationExpiresAt DateTime? @map("reservation_expires_at") @db.Timestamp(0)
-    confirmedAt          DateTime? @map("confirmed_at") @db.Timestamp(0)
-    cancelledById        String?   @map("cancelled_by") @db.Uuid
-    cancellationReason   String?   @map("cancellation_reason")
+  id                   String            @id @default(uuid()) @db.Uuid
+  orderCode            String            @unique(map: "orders_order_code_unique") @map("order_code") @db.VarChar(30)
+  idempotencyKey       String            @unique(map: "orders_idempotency_key_unique") @map("idempotency_key") @db.Uuid
+  productId            String            @map("product_id") @db.Uuid
+  buyerId              String            @map("buyer_id") @db.Uuid
+  sellerId             String            @map("seller_id") @db.Uuid
+  productSnapshot      Json              @map("product_snapshot") @db.JsonB
+  itemPrice            Int               @map("item_price")
+  shippingFee          Int?              @default(0) @map("shipping_fee")
+  platformFee          Int?              @default(0) @map("platform_fee")
+  amount               Int
+  totalPrice           Int               @map("total_price")
+  paymentMethod        PaymentMethod     @default(cash) @map("payment_method")
+  fulfillmentMethod    FulfillmentMethod @map("fulfillment_method")
+  recipientName        String            @map("recipient_name") @db.VarChar(200)
+  recipientPhone       String            @map("recipient_phone") @db.VarChar(20)
+  deliveryAddress      Json?             @map("delivery_address") @db.JsonB
+  meetupLocation       String?           @map("meetup_location")
+  buyerNote            String[]          @map("buyer_note")
+  status               String            @db.VarChar(255)
+  reservationExpiresAt DateTime?         @map("reservation_expires_at") @db.Timestamp(0)
+  confirmedAt          DateTime?         @map("confirmed_at") @db.Timestamp(0)
+  cancelledById        String?           @map("cancelled_by") @db.Uuid
+  cancellationReason   String?           @map("cancellation_reason")
+  completedAt          DateTime?         @map("completed_at") @db.Timestamp(0)
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt            DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
 
-    product          Product           @relation(fields: [productId], references: [id])
-    buyer            User              @relation("OrderBuyer", fields: [buyerId], references: [id])
-    seller           User              @relation("OrderSeller", fields: [sellerId], references: [id])
-    cancelledBy      User?             @relation("OrderCancelledBy", fields: [cancelledById], references: [id])
-    payments         Payment[]
-    installmentPlans InstallmentPlan[]
-    reviews          Review[]
-    reports          Report[]
+  product          Product           @relation(fields: [productId], references: [id])
+  buyer            User              @relation("OrderBuyer", fields: [buyerId], references: [id])
+  seller           User              @relation("OrderSeller", fields: [sellerId], references: [id])
+  cancelledBy      User?             @relation("OrderCancelledBy", fields: [cancelledById], references: [id])
+  payments         Payment[]
+  installmentPlans InstallmentPlan[]
+  reviews          Review[]
+  reports          Report[]
 
-    @@index([productId], map: "orders_product_id_index")
-    @@index([buyerId], map: "orders_buyer_id_index")
-    @@index([sellerId], map: "orders_seller_id_index")
-    @@index([cancelledById], map: "orders_cancelled_by_index")
-    @@map("orders")
+  @@index([productId], map: "orders_product_id_index")
+  @@index([buyerId], map: "orders_buyer_id_index")
+  @@index([sellerId], map: "orders_seller_id_index")
+  @@index([cancelledById], map: "orders_cancelled_by_index")
+  @@index([buyerId, createdAt], map: "orders_buyer_id_created_at_index")
+  @@index([sellerId, createdAt], map: "orders_seller_id_created_at_index")
+  @@map("orders")
 }
 
 model Payment {
-    id                String    @id @default(uuid()) @db.Uuid
-    orderId           String    @map("order_id") @db.Uuid
-    idempotencyKey    String    @unique(map: "payments_idempotency_key_unique") @map("idempotency_key") @db.Uuid
-    provider          String    @db.VarChar(200)
-    providerPaymentId String?   @map("provider_payment_id")
-    amount            Int
-    status            String    @db.VarChar(255)
-    paidAt            DateTime? @map("paid_at") @db.Timestamp(0)
-    expiresAt         DateTime? @map("expires_at") @db.Timestamp(0)
+  id                String    @id @default(uuid()) @db.Uuid
+  orderId           String    @map("order_id") @db.Uuid
+  idempotencyKey    String    @unique(map: "payments_idempotency_key_unique") @map("idempotency_key") @db.Uuid
+  provider          String    @db.VarChar(200)
+  providerPaymentId String?   @map("provider_payment_id")
+  amount            Int
+  status            String    @db.VarChar(255)
+  paidAt            DateTime? @map("paid_at") @db.Timestamp(0)
+  expiresAt         DateTime? @map("expires_at") @db.Timestamp(0)
 
-    order Order @relation(fields: [orderId], references: [id])
+  order Order @relation(fields: [orderId], references: [id])
 
-    @@index([orderId], map: "payments_order_id_index")
-    @@map("payments")
+  @@index([orderId], map: "payments_order_id_index")
+  @@map("payments")
 }
 
 model InstallmentPlan {
-    id                    String   @id @default(uuid()) @db.Uuid
-    orderId               String   @map("order_id") @db.Uuid
-    provider              String   @db.VarChar(50)
-    providerApplicationId String?  @map("provider_application_id")
-    providerContractId    String?  @map("provider_contract_id")
-    isSimulated           Boolean? @default(true) @map("is_simulated")
-    principalAmount       Int      @map("principal_amount")
-    financingFee          Int      @map("financing_fee")
-    status                Int
-    acceptedAt            DateTime @map("accepted_at") @db.Timestamp(0)
-    rejectionReason       String?  @map("rejection_reason")
+  id                    String   @id @default(uuid()) @db.Uuid
+  orderId               String   @map("order_id") @db.Uuid
+  provider              String   @db.VarChar(50)
+  providerApplicationId String?  @map("provider_application_id")
+  providerContractId    String?  @map("provider_contract_id")
+  isSimulated           Boolean? @default(true) @map("is_simulated")
+  principalAmount       Int      @map("principal_amount")
+  financingFee          Int      @map("financing_fee")
+  status                Int
+  acceptedAt            DateTime @map("accepted_at") @db.Timestamp(0)
+  rejectionReason       String?  @map("rejection_reason")
 
-    order        Order         @relation(fields: [orderId], references: [id])
-    installments Installment[]
+  order        Order         @relation(fields: [orderId], references: [id])
+  installments Installment[]
 
-    @@index([orderId], map: "installment_plans_order_id_index")
-    @@map("installment_plans")
+  @@index([orderId], map: "installment_plans_order_id_index")
+  @@map("installment_plans")
 }
 
 model Installment {
-    id                    String   @id @default(uuid()) @db.Uuid
-    planId                String   @map("plan_id") @db.Uuid
-    sequenceNumber        Int      @map("sequence_number")
-    providerInstallmentId Int?     @map("provider_installment_id")
-    dueAt                 DateTime @map("due_at") @db.Timestamp(0)
-    principalAmount       Int      @map("principal_amount")
-    feeAmount             Int      @map("fee_amount")
-    amountDue             Int      @map("amount_due")
-    amountPaid            Int?     @default(0) @map("amount_paid")
-    status                String   @db.VarChar(255)
-    paidAt                DateTime @map("paid_at") @db.Timestamp(0)
+  id                    String   @id @default(uuid()) @db.Uuid
+  planId                String   @map("plan_id") @db.Uuid
+  sequenceNumber        Int      @map("sequence_number")
+  providerInstallmentId Int?     @map("provider_installment_id")
+  dueAt                 DateTime @map("due_at") @db.Timestamp(0)
+  principalAmount       Int      @map("principal_amount")
+  feeAmount             Int      @map("fee_amount")
+  amountDue             Int      @map("amount_due")
+  amountPaid            Int?     @default(0) @map("amount_paid")
+  status                String   @db.VarChar(255)
+  paidAt                DateTime @map("paid_at") @db.Timestamp(0)
 
-    plan InstallmentPlan @relation(fields: [planId], references: [id])
+  plan InstallmentPlan @relation(fields: [planId], references: [id])
 
-    @@index([planId], map: "installments_plan_id_index")
-    @@map("installments")
+  @@index([planId], map: "installments_plan_id_index")
+  @@map("installments")
 }
 
 model Review {
-    id           String  @id @default(uuid()) @db.Uuid
-    orderId      String  @map("order_id") @db.Uuid
-    reviewerId   String  @map("reviewer_id") @db.Uuid
-    revieweeId   String  @map("reviewee_id") @db.Uuid
-    rating       Int
-    comment      String
-    status       String
-    hiddenReason String? @map("hidden_reason")
+  id           String   @id @default(uuid()) @db.Uuid
+  orderId      String   @map("order_id") @db.Uuid
+  reviewerId   String   @map("reviewer_id") @db.Uuid
+  revieweeId   String   @map("reviewee_id") @db.Uuid
+  rating       Int
+  comment      String
+  status       String
+  hiddenReason String?  @map("hidden_reason")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamp(0)
 
-    order    Order @relation(fields: [orderId], references: [id])
-    reviewer User  @relation("ReviewReviewer", fields: [reviewerId], references: [id])
-    reviewee User  @relation("ReviewReviewee", fields: [revieweeId], references: [id])
+  order    Order @relation(fields: [orderId], references: [id])
+  reviewer User  @relation("ReviewReviewer", fields: [reviewerId], references: [id])
+  reviewee User  @relation("ReviewReviewee", fields: [revieweeId], references: [id])
 
-    @@index([orderId], map: "reviews_order_id_index")
-    @@index([reviewerId], map: "reviews_reviewer_id_index")
-    @@index([revieweeId], map: "reviews_reviewee_id_index")
-    @@map("reviews")
+  @@unique([orderId, reviewerId], map: "reviews_order_id_reviewer_id_unique")
+  @@index([orderId], map: "reviews_order_id_index")
+  @@index([reviewerId], map: "reviews_reviewer_id_index")
+  @@index([revieweeId], map: "reviews_reviewee_id_index")
+  @@map("reviews")
 }
 
 model Report {
-    id             String    @id @default(uuid()) @db.Uuid
-    reporterId     String    @map("reporter_id") @db.Uuid
-    productId      String?   @map("product_id") @db.Uuid
-    orderId        String?   @map("order_id") @db.Uuid
-    reportedUserId String?   @map("reported_user_id") @db.Uuid
-    reasonCode     String    @map("reason_code") @db.VarChar(255)
-    description    String
-    status         String    @db.VarChar(255)
-    assignedToId   String?   @map("assigned_to") @db.Uuid
-    resolutionNote String?   @map("resolution_note")
-    resolvedAt     DateTime? @map("resolved_at") @db.Timestamp(0)
-    createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
-    updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamp(0)
+  id             String    @id @default(uuid()) @db.Uuid
+  reporterId     String    @map("reporter_id") @db.Uuid
+  productId      String?   @map("product_id") @db.Uuid
+  orderId        String?   @map("order_id") @db.Uuid
+  reportedUserId String?   @map("reported_user_id") @db.Uuid
+  /// Chat evidence (module E): the reported thread and, optionally, message.
+  conversationId String?   @map("conversation_id") @db.Uuid
+  messageId      String?   @map("message_id") @db.Uuid
+  reasonCode     String    @map("reason_code") @db.VarChar(255)
+  description    String
+  status         String    @db.VarChar(255)
+  assignedToId   String?   @map("assigned_to") @db.Uuid
+  resolutionNote String?   @map("resolution_note")
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamp(0)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamp(0)
 
-    reporter     User     @relation("ReportReporter", fields: [reporterId], references: [id])
-    product      Product? @relation(fields: [productId], references: [id])
-    order        Order?   @relation(fields: [orderId], references: [id])
-    reportedUser User?    @relation("ReportReportedUser", fields: [reportedUserId], references: [id])
-    assignedTo   User?    @relation("ReportAssignedTo", fields: [assignedToId], references: [id])
+  reporter     User          @relation("ReportReporter", fields: [reporterId], references: [id])
+  product      Product?      @relation(fields: [productId], references: [id])
+  order        Order?        @relation(fields: [orderId], references: [id])
+  reportedUser User?         @relation("ReportReportedUser", fields: [reportedUserId], references: [id])
+  assignedTo   User?         @relation("ReportAssignedTo", fields: [assignedToId], references: [id])
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  message      Message?      @relation(fields: [messageId], references: [id], onDelete: SetNull)
 
-    @@index([status, createdAt], map: "reports_status_created_at_index")
-    @@index([reporterId], map: "reports_reporter_id_index")
-    @@index([productId], map: "reports_product_id_index")
-    @@index([orderId], map: "reports_order_id_index")
-    @@index([reportedUserId], map: "reports_reported_user_id_index")
-    @@index([assignedToId], map: "reports_assigned_to_index")
-    @@map("reports")
+  @@index([status, createdAt], map: "reports_status_created_at_index")
+  @@index([reporterId], map: "reports_reporter_id_index")
+  @@index([productId], map: "reports_product_id_index")
+  @@index([orderId], map: "reports_order_id_index")
+  @@index([reportedUserId], map: "reports_reported_user_id_index")
+  @@index([assignedToId], map: "reports_assigned_to_index")
+  @@index([conversationId], map: "reports_conversation_id_index")
+  @@index([messageId], map: "reports_message_id_index")
+  @@map("reports")
 }
 
 model AuditLog {
-    id         String   @id @default(uuid()) @db.Uuid
-    actorId    String?  @map("actor_id") @db.Uuid
-    actorType  String   @map("actor_type") @db.VarChar(255)
-    action     String   @db.VarChar(100)
-    entityType String   @map("entity_type") @db.VarChar(50)
-    entityId   String   @map("entity_id") @db.Uuid
-    metadata   Json?    @db.JsonB
-    requestId  String?  @map("request_id") @db.VarChar(100)
-    createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  actorType  String   @map("actor_type") @db.VarChar(255)
+  action     String   @db.VarChar(100)
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String   @map("entity_id") @db.Uuid
+  metadata   Json?    @db.JsonB
+  requestId  String?  @map("request_id") @db.VarChar(100)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(0)
 
-    actor User? @relation(fields: [actorId], references: [id])
+  actor User? @relation(fields: [actorId], references: [id])
 
-    @@index([entityType, entityId, createdAt], map: "audit_logs_entity_type_entity_id_created_at_index")
-    @@index([actorId], map: "audit_logs_actor_id_index")
-    @@map("audit_logs")
+  @@index([entityType, entityId, createdAt], map: "audit_logs_entity_type_entity_id_created_at_index")
+  @@index([actorId], map: "audit_logs_actor_id_index")
+  @@map("audit_logs")
+}
+
+model ProductEvidence {
+  id           String    @id @db.Uuid
+  productId    String    @map("product_id") @db.Uuid
+  originalKey  String?   @map("original_key")
+  originalMime String    @map("original_mime")
+  sha256       String    @db.VarChar(64)
+  metadata     Json      @db.JsonB
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  purgedAt     DateTime? @map("purged_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@index([productId])
+  @@map("product_evidence")
+}
+
+model ProductReview {
+  id          String              @id @default(uuid()) @db.Uuid
+  productId   String              @map("product_id") @db.Uuid
+  revision    Int
+  status      String              @default("pending") @db.VarChar(30)
+  snapshot    Json                @db.JsonB
+  reviewedBy  String?             @map("reviewed_by") @db.Uuid
+  reason      String?
+  reviewedAt  DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  product     Product             @relation(fields: [productId], references: [id])
+  inspections ProductInspection[]
+
+  @@unique([productId, revision])
+  @@index([status, createdAt])
+  @@map("product_reviews")
+}
+
+model ProductInspection {
+  id            String        @id @default(uuid()) @db.Uuid
+  reviewId      String        @map("review_id") @db.Uuid
+  status        String        @default("queued") @db.VarChar(30)
+  attempts      Int           @default(0)
+  model         String?
+  promptVersion String        @default("v1") @map("prompt_version")
+  report        Json?         @db.JsonB
+  errorCode     String?       @map("error_code")
+  nextAttemptAt DateTime      @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  review        ProductReview @relation(fields: [reviewId], references: [id])
+
+  @@index([status, nextAttemptAt])
+  @@map("product_inspections")
+}
+
+/// Student-card KYC. Everything sensitive lives in `sealedPayload` and
+/// `KycAsset.sealed` as AES-256-GCM envelopes; only `studentIdHmac` (a keyed
+/// hash used to stop one card verifying several accounts) is queryable.
+/// Partial unique indexes (see migration) allow one active submission per user
+/// and per student card.
+model KycSubmission {
+  id             String    @id @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  status         String    @db.VarChar(20)
+  cardLayout     String    @map("card_layout") @db.VarChar(10)
+  studentIdHmac  String    @map("student_id_hmac") @db.VarChar(64)
+  faceScore      Float     @map("face_score")
+  flags          String[]
+  sealedPayload  Bytes     @map("sealed_payload")
+  consentVersion String    @map("consent_version") @db.VarChar(40)
+  consentedAt    DateTime  @map("consented_at") @db.Timestamptz(3)
+  reviewedBy     String?   @map("reviewed_by") @db.Uuid
+  reason         String?   @db.VarChar(500)
+  reviewedAt     DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  purgedAt       DateTime? @map("purged_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user   User       @relation(fields: [userId], references: [id])
+  assets KycAsset[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("kyc_submissions")
+}
+
+model KycAsset {
+  id           String   @id @default(uuid()) @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  kind         String   @db.VarChar(20)
+  sealed       Bytes
+  sha256       String   @db.VarChar(64)
+  size         Int
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  submission KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, kind])
+  @@map("kyc_assets")
+}
+
+/// A user saved (hearted) a listing.
+model Favorite {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId], map: "favorites_user_id_product_id_unique")
+  @@index([productId], map: "favorites_product_id_index")
+  @@index([userId, createdAt], map: "favorites_user_id_created_at_index")
+  @@map("favorites")
+}
+
+/// Saved delivery address of a user. At most one default per user
+/// (partial unique index in migration).
+model Address {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  label         String?  @db.VarChar(50)
+  recipientName String   @map("recipient_name") @db.VarChar(200)
+  phone         String   @db.VarChar(20)
+  province      String   @db.VarChar(100)
+  district      String   @db.VarChar(100)
+  ward          String   @db.VarChar(100)
+  line1         String   @db.VarChar(255)
+  isDefault     Boolean  @default(false) @map("is_default")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "addresses_user_id_index")
+  @@map("addresses")
+}
+
+/// Buyer-seller chat thread about one listing. One thread per (product, buyer).
+/// status: "active" | "blocked" (a participant blocked the other).
+model Conversation {
+  id            String    @id @default(uuid()) @db.Uuid
+  productId     String    @map("product_id") @db.Uuid
+  buyerId       String    @map("buyer_id") @db.Uuid
+  sellerId      String    @map("seller_id") @db.Uuid
+  status        String    @default("active") @db.VarChar(20)
+  lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product  Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  buyer    User      @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller   User      @relation("ConversationSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  messages Message[]
+  reports  Report[]
+
+  @@unique([productId, buyerId], map: "conversations_product_id_buyer_id_unique")
+  @@index([buyerId, lastMessageAt], map: "conversations_buyer_id_last_message_at_index")
+  @@index([sellerId, lastMessageAt], map: "conversations_seller_id_last_message_at_index")
+  @@map("conversations")
+}
+
+model Message {
+  id             String    @id @default(uuid()) @db.Uuid
+  conversationId String    @map("conversation_id") @db.Uuid
+  senderId       String    @map("sender_id") @db.Uuid
+  body           String    @db.VarChar(4000)
+  /// Object keys of attached images (same storage as product images).
+  imageKeys      String[]  @default([]) @map("image_keys")
+  readAt         DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  reports      Report[]
+
+  @@index([conversationId, createdAt], map: "messages_conversation_id_created_at_index")
+  @@index([senderId], map: "messages_sender_id_index")
+  @@map("messages")
+}
+
+/// In-app notification. `type` e.g. "message", "order_update", "saved_search_match".
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  type      String    @db.VarChar(50)
+  payload   Json      @db.JsonB
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt], map: "notifications_user_id_read_at_created_at_index")
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)], map: "notifications_user_id_created_at_id_index")
+  @@map("notifications")
+}
+
+/// Saved search filters; `alertEnabled` turns on new-listing notifications.
+model SavedSearch {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  name         String    @db.VarChar(100)
+  filters      Json      @db.JsonB
+  alertEnabled Boolean   @default(false) @map("alert_enabled")
+  lastAlertAt  DateTime? @map("last_alert_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "saved_searches_user_id_index")
+  @@index([alertEnabled], map: "saved_searches_alert_enabled_index")
+  @@map("saved_searches")
+}
+
+/// blocker blocks blocked (no messaging between them).
+model Block {
+  id        String   @id @default(uuid()) @db.Uuid
+  blockerId String   @map("blocker_id") @db.Uuid
+  blockedId String   @map("blocked_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  blocker User @relation("BlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId], map: "blocks_blocker_id_blocked_id_unique")
+  @@index([blockedId], map: "blocks_blocked_id_index")
+  @@map("blocks")
+}
+
+/// Keywords banned in listings/messages. Match is case/accent-insensitive on `keyword` (stored normalized).
+model BannedKeyword {
+  id        String   @id @default(uuid()) @db.Uuid
+  keyword   String   @unique(map: "banned_keywords_keyword_unique") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("banned_keywords")
+}
+
+/// One row per seller price edit; lets favorites later detect a price drop.
+model ProductPriceChange {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  oldPrice  Int      @map("old_price")
+  newPrice  Int      @map("new_price")
+  changedAt DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, changedAt], map: "product_price_changes_product_changed_index")
+  @@map("product_price_changes")
+}
+
+/// Per-day view dedupe. viewerHash = sha256(secret|day|ip|user-agent): no raw IP or UA is stored.
+model ProductView {
+  id         String   @id @default(uuid()) @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  viewerHash String   @map("viewer_hash") @db.VarChar(64)
+  day        DateTime @db.Date
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, viewerHash, day], map: "product_views_product_viewer_day_unique")
+  @@index([day], map: "product_views_day_index")
+  @@map("product_views")
+}
+
+/// Stored objects waiting to be removed. Written in the same transaction as the
+/// change that orphans them, then processed (with retries) by a background job.
+model StorageDeletion {
+  id        String    @id @default(uuid()) @db.Uuid
+  objectKey String    @unique(map: "storage_deletions_object_key_unique") @map("object_key")
+  reason    String    @db.VarChar(50)
+  notBefore DateTime  @default(now()) @map("not_before") @db.Timestamptz(3)
+  attempts  Int       @default(0)
+  lastError String?   @map("last_error") @db.VarChar(200)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([deletedAt, notBefore], map: "storage_deletions_pending_index")
+  @@map("storage_deletions")
 }

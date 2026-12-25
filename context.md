@@ -1,3 +1,130 @@
+# Context: trạng thái (2026-12-25)
+
+## Đã xong
+
+- Tích hợp Phase 0 đến Phase 3 và giao diện mới (chi tiết ở các mục bên dưới).
+- Đợt sửa bổ sung: xóa tài khoản (web và API, có thời hạn giữ dữ liệu), thông báo cho tìm kiếm đã lưu, tin đăng tự hết hạn, hoàn thiện luồng đơn hàng và các job dọn dẹp.
+
+## Còn lại
+
+- [ ] Cấu hình dịch vụ bên ngoài (email, SMS, đăng nhập Google/Zalo, hosting, domain).
+- [ ] Dựng môi trường staging.
+- [ ] Phase 4: hiệu năng, giám sát lỗi, analytics, kiểm thử tải.
+- [ ] Tạo bucket R2 riêng tư thật cho ảnh gốc.
+- [ ] Chạy kiểm tra có database trong CI cho các thay đổi mới.
+
+---
+
+# Context: tích hợp Phase 0 đến Phase 3 và giao diện mới (2026-12-22)
+
+Nhánh tích hợp: `integrate/phase2b` (worktree `.claude/worktrees/integrate-phase2b`), tách từ `integrate/phase0`. **Đã push và mở PR #47 vào `main`, chưa merge.** `main` vẫn ở PR #40. Quy tắc: không tự merge hay push thẳng vào `main`; chủ dự án tự quyết merge.
+
+## Cấu trúc nhánh
+
+| Nhánh | Nội dung | Trạng thái |
+| --- | --- | --- |
+| `integrate/phase0` | Hợp nhất MVP, module A-G (tin công khai, yêu thích, đơn hàng tiền mặt, kiểm duyệt, chat, quên/đổi mật khẩu), huy hiệu chat chưa đọc | Đã gộp |
+| `feat/mod-h-notifications` | Trung tâm thông báo: API, chuông ở header, trang `/notifications` | Đã gộp |
+| `feat/mod-i-listing-mgmt` | Đẩy tin, gia hạn, đã bán, sửa giá (có lịch sử giá), đếm lượt xem, tin tương tự, tìm kiếm đã lưu | Đã gộp |
+| `feat/mod-j-cleanup-seo` | Bỏ dữ liệu demo, `InfoNote`, `sitemap.xml`, `robots.txt`, metadata, banner offline | Đã gộp |
+| `feat/mod-k-hardening` | Rate limit, security headers, tắt `/docs` ở production, xuất/xóa dữ liệu cá nhân (API), `security.yml` | Đã gộp |
+| `feat/ui-header` | Header desktop một tầng kính 64px, dropdown danh mục (`category-menu.tsx`), icon Đã lưu/Tin nhắn, "Đội Ngũ" và "Liên hệ" xuống footer | Đã gộp |
+| `feat/ui-home` | Trang chủ gọn: một hàng chip danh mục, ô ngân sách trong banner, lưới 4 cột, bỏ cột trái, thẻ lối tắt, carousel | Đã gộp |
+| `feat/ui-browse` | Thanh chip lọc nhanh, nút "Bộ lọc · N" mở ngăn kéo `<dialog>` (`filter-drawer.tsx`), chip đang lọc có ✕, sắp xếp bằng select, lưới 4 cột | Đã gộp |
+| `feat/ui-mobile` | Dock kính nổi 5 ô có nút "+ Đăng bán" giữa, ô tìm kiếm lên đầu, bỏ header cam | Đã gộp |
+
+Hệ thống UI chung nằm ở `apps/web/src/app/ui-system.css` (token hover/selected/glass/motion, sửa lỗi nút trùng màu chữ do token thiếu). Bản vẽ bố cục đã duyệt: https://claude.ai/artifact/JS8mcX1x3TezMCJQBLxQer.
+
+## Quyết định của chủ dự án (2026-12-21)
+
+- Thanh toán tạm thời chỉ tiền mặt (gặp trực tiếp). VNPay, MoMo, ZaloPay, chuyển khoản hiện "đang phát triển". Trả góp ghi "đang phát triển", ẩn khỏi luồng thật, giữ bảng trong schema.
+- **Chưa quyết, không tự chọn:** nhà cung cấp SMS, email, Google, Zalo; hạ tầng R2, domain, host; vận chuyển; phí nền tảng.
+
+## Kết quả kiểm tra bản gộp (có giao diện mới)
+
+- API: `tsc` sạch, jest 52 suite, 814 test pass.
+- Web: typecheck, lint, `next build` sạch; Playwright 248 pass, 24 skipped, 0 fail.
+- Migration: SQL viết tay của hai migration mới khớp đúng SQL do `prisma migrate diff` sinh từ schema. CI của PR #47 (job "PostgreSQL migrations and session concurrency") đã chạy chúng trên PostgreSQL thật và đạt.
+- Máy local không có Docker/PostgreSQL; chưa tự chạy `migrate deploy` ở local.
+
+## Test e2e đã đổi vì bố cục đổi
+
+- Desktop không còn sidebar lọc luôn hiện: phải bấm "Bộ lọc" mở ngăn kéo (`flows`, `experience-controls`, `listing-management`).
+- Link danh mục nằm trong dropdown "Danh mục" (`navbar-redesign`).
+- Mobile không còn nút/hộp thoại "Mở tìm kiếm": gõ vào ô tìm kiếm đầu trang; `.mobile-tab` từ 3 thành 5.
+- Trang chủ không còn carousel mới đăng, `.home-categories`, `.home-shortcuts`.
+
+## Cách chạy test trong worktree
+
+- `npm test` của API báo "No tests found" trong worktree; chạy `npx jest --runInBand --testMatch "**/tests/**/*.spec.ts"`.
+- Cần `DATABASE_URL=postgresql://x:x@localhost:5432/x npx prisma generate` trước. Dùng `npm ci`, không dùng junction `node_modules`.
+- Playwright cần `NEXT_PUBLIC_HCAPTCHA_SITEKEY=10000000-ffff-ffff-ffff-000000000001` lúc build và phải build lại trước mỗi lần chạy (server là bản build). Đặt `E2E_API_PORT` và `PLAYWRIGHT_BASE_URL` trên cổng trống.
+- Tên truy cập của liên kết "Tin nhắn" có khoảng trắng trước dấu phẩy khi có huy hiệu; e2e dùng regex `\s*,`.
+- Token `gh` đã được cấp thêm scope `workflow` (2026-12-22), nên đã push được file workflow.
+
+---
+
+# Context: dọn giao diện cho bản public release (2026-12-16, lịch sử)
+
+Nhánh `chore/public-copy`, chỉ đụng `apps/web`. Mục tiêu: bỏ text dành cho dev/demo, ghi chú và hướng dẫn thừa, dấu gạch ngang dài trong text hiển thị, để giao diện đọc như bản chính thức. Không đổi logic hay tên export.
+
+## Nguyên tắc đã dùng
+
+- Bỏ: "Dữ liệu minh họa", "mô phỏng", "(mẫu)", "demo", nút "Đặt lại demo", nhắc đến API trong thông báo cho người dùng.
+- Thay `—` và `–` trong text hiển thị bằng dấu phẩy, "đến" hoặc `-`.
+- Giữ cảnh báo trạng thái thật (thanh toán và chia kỳ chưa kích hoạt, tính năng chưa khả dụng).
+
+## Bảng thay đổi
+
+| Khu vực | File | Thay đổi |
+| --- | --- | --- |
+| Layout | `components/layout/site-shell.tsx` | Bỏ thanh "Dữ liệu minh họa · lưu trên thiết bị" và nút "Đặt lại demo" cùng hộp thoại xác nhận ở Footer; aria-label logo "ReOwn, trang chủ" |
+| Layout | `components/ui/demo-note.tsx` | Text mặc định thành "Thanh toán chưa được kích hoạt." |
+| App | `app/error.tsx`, `app/layout.tsx`, `app/manifest.ts`, `app/help/page.tsx`, `app/team/page.tsx` | Rút gọn metadata và mô tả, bỏ ghi chú thừa |
+| App | `public/offline.html` | Tiêu đề "Không có kết nối \| ReOwn" |
+| Tài khoản | `features/account/components/installments-tab.tsx` | Bỏ "· Minh họa", gỡ import `Info` thừa |
+| Tài khoản | `.../security-tab.tsx` | "Tính năng đổi mật khẩu chưa khả dụng." (bỏ nhắc API) |
+| Tài khoản | `.../verification-dialog.tsx` | "10 đến 20 giây" |
+| Đăng nhập | `features/auth/auth-overlay.tsx` | "Tính năng khôi phục mật khẩu chưa khả dụng." |
+| Admin | `features/admin/kyc-review-screen.tsx` | `start-end` thay en dash |
+| Admin | `features/admin/products/product-review-screen.tsx` | Dọn ghi chú thừa |
+| Lib | `lib/kyc/client.ts` | "16 đến 45" |
+| Duyệt sản phẩm | `features/browse/browse-screen.tsx` | Bỏ "Dữ liệu minh họa." |
+| Sản phẩm | `features/products/product-screen.tsx` | Bỏ "Thanh toán là mô phỏng." |
+| Sản phẩm | `.../product-gallery.tsx` | ", ảnh N" thay "— ảnh N"; "Ảnh sản phẩm" |
+| Sản phẩm | `.../product-seller.tsx` | Bỏ dòng "Đánh giá và số tin là dữ liệu minh họa." |
+| Đã lưu | `features/saved/saved-screen.tsx` | Bỏ "· được lưu trên thiết bị này" |
+| Người bán | `features/sellers/seller-profile-screen.tsx` | Bỏ "Dữ liệu mẫu", "Đánh giá mẫu", "(mẫu)", "Người mua demo" thành "Người mua" |
+| Mua hàng | `features/purchase/checkout-screen.tsx`, `order-detail-screen.tsx`, `components/order-summary.tsx`, `components/payment-plan.tsx` | Bỏ ghi chú mô phỏng |
+| Mua hàng | `.../review-dialog.tsx` | Toast "Đã gửi đánh giá." |
+| Bán hàng | `features/selling/sales-screen.tsx`, `sell-screen.tsx` | Dọn ghi chú thừa |
+| Mock | `mocks/store.tsx` | Rút thông báo toast, bỏ chữ demo trong text hiển thị |
+
+## Kiểm tra
+
+- `npx tsc --noEmit` và `npm run lint` (apps/web) đều sạch.
+- Sửa lỗi phiên trước để lại: `Footer` dùng `router` sau khi bị bỏ khai báo; thêm lại `useRouter()`.
+- Chưa chạy Playwright e2e.
+
+## Còn lại, chưa đụng tới
+
+- Tên nội bộ còn chữ "demo": component `DemoNote`, class `.demo-note`, `.demo-toolbar` (globals.css, nay không còn dùng), `.auth-demo`, `.product-seller-demo`, DB IndexedDB `reown-demo-v2` (đổi sẽ mất dữ liệu đã lưu của người dùng). `resetDemo` trong `mocks/store.tsx` không còn nơi gọi.
+- `seller-profile-screen.tsx`: `sampleReviews`, "12 giao dịch", "TP. Hồ Chí Minh" và nhãn "Đã xác thực danh tính" đang là dữ liệu cứng; cần dữ liệu thật hoặc ẩn khi chạy thật.
+- `review-dialog.tsx`: nút "Thêm nhận xét gợi ý" điền sẵn câu mẫu, cân nhắc bỏ.
+- `purchase.css` dòng 31 có `content: "–"`.
+- Phần việc API, CI, Dependabot của phiên 2026-12-15 nằm ở `context.md` trên nhánh `chore/cleanup-legacy`.
+
+## Dark mode (2026-12-16)
+
+- Theme lưu ở `localStorage["reown-theme"]` (`light` | `dark`); chưa chọn thì theo `prefers-color-scheme`. Script nội tuyến trong `app/layout.tsx` đặt `data-theme` trên `<html>` trước khi vẽ để không nháy.
+- Nút đổi theme: `components/layout/theme-toggle.tsx`, đặt đầu `.header-actions` trong `site-shell.tsx`.
+- Token tối: khối `:root[data-theme="dark"]` trong `app/globals.css`. Token mới (đủ cả hai theme): `--on-foreground`, `--on-brand`, `--search-border`, `--placeholder`, `--skeleton`, `--success-soft`, `--danger-soft`, `--overlay`, `--shadow-dialog`, `--shadow-hover`, `--nav-link`, `--muted-strong`.
+- Màu cứng trong CSS của home, products, browse, account, admin, auth, purchase, selling đã đổi sang token hoặc `color-mix`.
+- Đã kiểm tra: `tsc` và `eslint` sạch. `next build` không chạy được trên máy này (thiếu `@next/swc-win32-x64-msvc`, lỗi `__dirname` ở `next.config.ts`), nên chưa xem bằng mắt ở theme tối và chưa đo tương phản.
+- Còn lại: logo dạng ảnh nếu là chữ đen cần bản sáng; `.hackathon-card` giữ nền trắng; toast "đã lưu" giữ màu tối cố định; `#ff3b30` (giá) giữ nguyên.
+
+---
+
 # Context: những gì đã làm ngày 2026-12-15
 
 Tài liệu này ghi lại phiên làm việc rà soát PR, review code và sửa lỗi của repo ReOwn, để người sau (hoặc agent sau) nắm được bối cảnh mà không phải đọc lại lịch sử.
@@ -56,16 +183,6 @@ Gốc repo chỉ còn `vitest` để chạy test của `shared/`. `apps/web` và
 | `REFRESH_TOKEN_REUSE_GRACE_SECONDS` | 10 | Cửa sổ ân hạn khi dùng lại refresh token; `0` để tắt |
 | `SESSION_CLEANUP_INTERVAL_SECONDS` | 3600 | Chu kỳ dọn session; `0` để tắt |
 | `SESSION_CLEANUP_RETENTION_SECONDS` | 604800 | Giữ session đã hết hạn/thu hồi bao lâu trước khi xóa |
-
-## Điều cần lưu ý
-
-- **Rate limit store mặc định là in-memory**, không dùng chung giữa nhiều instance. Có hook `setAuthRateLimitStoreFactory` để cắm Redis, nhưng chưa thêm dependency.
-- **Giới hạn theo định danh** cho phép kẻ tấn công khóa tạm thời đăng nhập của một tài khoản (bucket theo email/phone).
-- **Cửa sổ ân hạn refresh token**: token bị đánh cắp rồi replay trong 10 giây đầu vẫn nhận được token mới. Test tích hợp DB đặt grace bằng `0` để kiểm tra việc thu hồi nghiêm ngặt; phần ân hạn được test bằng unit test.
-- **Migration `20261215000000_fk_indexes_session_ip_text`** xóa giá trị cũ của `sessions.ip_address` (không có code nào đọc hay ghi cột này). Đã chạy được trên Postgres của CI.
-- **CSP** dùng `'unsafe-inline'` cho script và style để trang còn tĩnh; nên siết bằng nonce khi có trang động.
-- **Chưa nâng được NestJS 12**: `@nestjs/schematics` 12 đòi TypeScript 6, nhưng `openapi-typescript` 7.13 chỉ hỗ trợ TypeScript 5 (lỗi ERESOLVE ở `npm ci`). Dependabot đang bỏ qua major của `@nestjs/*` và `typescript` cho đến khi `openapi-typescript` hỗ trợ TS 6.
-- Token `gh` chưa có scope `workflow`: không merge được PR sửa file workflow qua `gh` (đẩy bằng `git push` vẫn được).
 
 ## Chưa làm / việc còn lại
 

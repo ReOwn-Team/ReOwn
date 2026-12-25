@@ -1,4 +1,9 @@
-import type { INestApplication } from "@nestjs/common";
+import { HcaptchaProvider } from "../../../src/captcha/hcaptcha.provider";
+import { HcaptchaGuard } from "../../../src/captcha/hcaptcha.guard";
+import { OtpStore } from "../../../src/otp/otp.store";
+import { OtpMailProvider } from "../../../src/otp/otp-mail.provider";
+import { MemoryOtpStore, MemoryOtpMail } from "../../helpers/otp-memory.store";
+import { ForbiddenException, type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import {
     afterEach,
@@ -8,13 +13,17 @@ import {
     it,
     jest,
 } from "@jest/globals";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { decode, sign } from "jsonwebtoken";
 import { configureHttp } from "../../../src/config/http.config";
 import { UserRoles } from "../../../src/models/user.model";
 import { PrismaService } from "../../../src/prisma/prisma.service";
 import { UsersModule } from "../../../src/modules/users.module";
+import {
+    SessionEventsService,
+    type SessionEvent,
+} from "../../../src/redis/session-events.service";
 
 const userId = "62b396d8-6381-4890-aee0-59a486f325c0";
 const clientOrigin = "http://localhost:5173";
@@ -27,11 +36,23 @@ const user = {
     email: "test@example.com",
     phone: "+84901234567",
     phoneVerified: 0,
-    emailVerified: 0,
+    emailVerified: 1,
     kycStatus: 0,
     role: UserRoles.USER,
     status: "active",
 };
+const bffSecret = "users-module-bff-secret-at-least-32-characters";
+function fromClient(letter: string) {
+    const client = letter.repeat(64);
+    const time = String(Math.floor(Date.now() / 1000));
+    return {
+        "X-ReOwn-BFF-Client": client,
+        "X-ReOwn-BFF-Time": time,
+        "X-ReOwn-BFF-Signature": createHmac("sha256", bffSecret)
+            .update(`${client}:${time}`)
+            .digest("hex"),
+    };
+}
 const registration = {
     displayName: user.displayName,
     email: user.email,
@@ -89,6 +110,7 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
         "CLIENT_ORIGIN",
         "COOKIE_SECURE",
         "COOKIE_SAMESITE",
+        "BFF_SHARED_SECRET",
     ] as const;
     const previousEnv = Object.fromEntries(
         envKeys.map((key) => [key, process.env[key]]),
@@ -98,8 +120,13 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
     let savedPasswordHash: string;
     let savedUser: typeof user | null;
     let rows: SessionRow[];
+    let captchaPasses: boolean;
+    let events: SessionEvent[];
+    const otpStore = new MemoryOtpStore(),
+        otpMail = new MemoryOtpMail();
     const prisma = {
         user: {
+            findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
             create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
             findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
             update: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -136,8 +163,14 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
             CLIENT_ORIGIN: clientOrigin,
             COOKIE_SECURE: "true",
             COOKIE_SAMESITE: "lax",
+            BFF_SHARED_SECRET: bffSecret,
         });
+        captchaPasses = true;
+        events = [];
         jest.resetAllMocks();
+        otpStore.reset();
+        otpMail.sent = [];
+        prisma.user.findFirst.mockResolvedValue(null);
         savedPasswordHash = "";
         savedUser = null;
         rows = [];
@@ -166,7 +199,7 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
         });
         prisma.user.update.mockImplementation(async (...args) => {
             const query = args[0] as { data: { displayName: string } };
-            savedUser = { ...savedUser!, displayName: query.data.displayName };
+            savedUser = { ...savedUser!, ...query.data };
             return { ...savedUser };
         });
         prisma.session.create.mockImplementation(async (...args) => {
@@ -213,9 +246,22 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
         const module = await Test.createTestingModule({
             imports: [UsersModule],
         })
+            .overrideProvider(HcaptchaProvider)
+            .useValue({
+                verify: async () => {
+                    if (!captchaPasses) throw new ForbiddenException();
+                },
+            })
+            .overrideProvider(OtpStore)
+            .useValue(otpStore)
+            .overrideProvider(OtpMailProvider)
+            .useValue(otpMail)
             .overrideProvider(PrismaService)
             .useValue(prisma)
             .compile();
+        module
+            .get(SessionEventsService)
+            .subscribe((event) => events.push(event));
         app = module.createNestApplication({ logger: false });
         configureHttp(app);
         await app.listen(0, "127.0.0.1");
@@ -267,8 +313,19 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
     }
 
     async function register() {
-        const response = await request("/users/register", "POST", registration);
-        expect(response.status).toBe(201);
+        const challenge = await request(
+            "/users/register",
+            "POST",
+            registration,
+        );
+        expect(challenge.status).toBe(202);
+        expect(challenge.headers.get("set-cookie")).toBeNull();
+        const body = (await challenge.json()) as { challengeId: string };
+        const response = await request("/auth/otp/verify", "POST", {
+            challengeId: body.challengeId,
+            code: otpMail.sent.at(-1)!.code,
+        });
+        expect(response.status).toBe(200);
         return {
             auth: (await response.json()) as AuthBody,
             cookie: refreshCookie(response),
@@ -277,9 +334,16 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
     }
 
     async function login(identifier = user.email) {
-        const response = await request("/users/login", "POST", {
+        const challenge = await request("/users/login", "POST", {
             identifier,
             password: registration.password,
+        });
+        expect(challenge.status).toBe(202);
+        expect(challenge.headers.get("set-cookie")).toBeNull();
+        const value = (await challenge.json()) as { challengeId: string };
+        const response = await request("/auth/otp/verify", "POST", {
+            challengeId: value.challengeId,
+            code: otpMail.sent.at(-1)!.code,
         });
         expect(response.status).toBe(200);
         return {
@@ -440,6 +504,9 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
             expect(await response.text()).toBe("");
             expect(response.headers.get("cache-control")).toBe("no-store");
             expectClearedCookie(response);
+            expect(events).toEqual([
+                { userId, familyId: rows[0].familyId },
+            ]);
             for (const token of [first.auth.accessToken, auth.accessToken]) {
                 expect(
                     (await request("/users/me", "GET", undefined, { token }))
@@ -700,5 +767,62 @@ describe("UsersModule (HTTP integration, in-memory Prisma)", () => {
         }
         expect((await request("/users/login", "POST", {})).status).toBe(400);
         expect((await request("/users/me")).status).toBe(401);
+    });
+
+    describe("per-identifier budgets", () => {
+        const credentials = {
+            identifier: user.email,
+            password: "wrong-password",
+        };
+        const forgot = { email: user.email };
+        const send = (path: string, body: unknown, client: string) =>
+            request(path, "POST", body, { headers: fromClient(client) });
+
+        it.each([
+            ["/users/login", credentials, 401, 10],
+            ["/auth/password/forgot", forgot, 202, 5],
+        ] as const)(
+            "%s counts only requests that passed CSRF and captcha, per client",
+            async (path, body, accepted, limit) => {
+                const previous = process.env.PASSWORD_RESET_MIN_MS;
+                process.env.PASSWORD_RESET_MIN_MS = "0";
+                try {
+                    // Rejected checks come from several clients so that the
+                    // per-client request limiter is not what is measured.
+                    captchaPasses = false;
+                    for (const client of ["a", "b"])
+                        for (let i = 0; i < 6; i++)
+                            expect((await send(path, body, client)).status).toBe(403);
+                    captchaPasses = true;
+                    for (let i = 0; i < 4; i++)
+                        expect(
+                            (
+                                await request(path, "POST", body, {
+                                    headers: {
+                                        ...fromClient("c"),
+                                        "X-ReOwn-Client": undefined,
+                                    },
+                                })
+                            ).status,
+                        ).toBe(403);
+                    for (let i = 0; i < limit; i++)
+                        expect((await send(path, body, "d")).status).toBe(accepted);
+                    const blocked = await send(path, body, "d");
+                    expect(blocked.status).toBe(429);
+                    expect(await blocked.json()).toMatchObject({
+                        statusCode: 429,
+                        message:
+                            "Too many authentication attempts; try again later",
+                    });
+                    expect((await send(path, body, "e")).status).toBe(accepted);
+                } finally {
+                    if (previous === undefined)
+                        delete process.env.PASSWORD_RESET_MIN_MS;
+                    else process.env.PASSWORD_RESET_MIN_MS = previous;
+                }
+            },
+            // Each accepted sign-in does a real password hash.
+            30_000,
+        );
     });
 });

@@ -1,0 +1,9 @@
+# Keeps the default gitleaks rules.
+[extend]
+useDefault = true
+
+# Fixed placeholder value used by a unit test; matched exactly.
+[allowlist]
+description = "Test placeholder"
+regexTarget = "secret"
+regexes = ['''^isolated-bff-test-secret-at-least-32-characters$''']

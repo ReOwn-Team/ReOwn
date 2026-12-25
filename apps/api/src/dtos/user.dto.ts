@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const emailSchema = z
+export const emailSchema = z
     .string()
     .trim()
     .email()
@@ -13,7 +13,7 @@ const phoneSchema = z
         /^\+[1-9]\d{7,14}$/,
         "Use international phone format, for example +84901234567",
     );
-const passwordSchema = z.string().min(12).max(128);
+export const passwordSchema = z.string().min(12).max(128);
 const loginPasswordSchema = z.string().min(1).max(128);
 
 export const registerUserSchema = z

@@ -1,0 +1,23 @@
+.saved-searches-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-3);
+}
+.saved-searches-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-bottom: 1px solid var(--border);
+}
+.saved-searches-list p {
+    margin: var(--space-1) 0 0;
+}
+.save-search {
+    display: grid;
+    gap: var(--space-1);
+}

@@ -1,0 +1,273 @@
+/*
+ * ReOwn interaction and surface system. Loaded after every feature stylesheet.
+ *
+ * 1. Tokens that older rules referenced but never defined (the cause of
+ *    "button colour equals text colour": var(--on-foreground) was invalid, so
+ *    selected chips, tabs, toasts and the skip link kept dark text on dark fills).
+ * 2. One hover / press / selected language for every control.
+ * 3. A restrained "liquid glass" material for floating surfaces only
+ *    (menus, dialogs, toasts, badges on photos, the mobile dock).
+ */
+
+:root {
+    --on-foreground: #fff;
+    --overlay: rgb(29 29 31 / 38%);
+    --shadow-dialog: 0 24px 64px rgb(29 29 31 / 22%), 0 2px 8px rgb(29 29 31 / 8%);
+    --shadow-hover: 0 12px 28px rgb(29 29 31 / 12%), 0 2px 6px rgb(29 29 31 / 6%);
+    --skeleton: #ebe9e5;
+    --placeholder: #6e6e73;
+    --search-border: transparent;
+    --nav-link: #1d1d1f;
+    --muted-strong: #4b4b50;
+    --danger-soft: #fdeceb;
+    --success-soft: #e9f4ee;
+
+    --state-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --state-press: color-mix(in srgb, var(--foreground) 11%, transparent);
+    --selected-bg: var(--brand-soft);
+    --selected-fg: var(--brand-strong);
+    --selected-line: color-mix(in srgb, var(--brand) 55%, var(--border));
+
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+    --dur-fast: 140ms;
+    --dur-base: 220ms;
+
+    --glass-bg: color-mix(in srgb, var(--surface) 68%, transparent);
+    --glass-bg-solid: color-mix(in srgb, var(--surface) 96%, transparent);
+    --glass-line: color-mix(in srgb, #fff 55%, rgb(29 29 31 / 12%));
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 70%);
+    --glass-shadow: 0 10px 30px rgb(29 29 31 / 14%), 0 1px 3px rgb(29 29 31 / 8%);
+    --glass-filter: blur(22px) saturate(1.7);
+}
+:root[data-theme="dark"] {
+    --on-foreground: #121214;
+    --overlay: rgb(0 0 0 / 55%);
+    --shadow-dialog: 0 24px 64px rgb(0 0 0 / 60%), 0 2px 8px rgb(0 0 0 / 40%);
+    --shadow-hover: 0 12px 28px rgb(0 0 0 / 50%), 0 2px 6px rgb(0 0 0 / 35%);
+    --skeleton: #2c2c31;
+    --placeholder: #a1a1a8;
+    --nav-link: #f2f2f4;
+    --muted-strong: #c9c9d0;
+    --danger-soft: #3b1f1d;
+    --success-soft: #16301f;
+
+    --glass-bg: color-mix(in srgb, var(--surface) 62%, transparent);
+    --glass-bg-solid: color-mix(in srgb, var(--surface) 96%, transparent);
+    --glass-line: rgb(255 255 255 / 14%);
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 12%);
+    --glass-shadow: 0 12px 34px rgb(0 0 0 / 50%), 0 1px 3px rgb(0 0 0 / 40%);
+}
+
+/* Browser surfaces */
+html {
+    accent-color: var(--brand);
+    scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+input,
+textarea {
+    caret-color: var(--brand);
+}
+h1,
+h2 {
+    text-wrap: balance;
+}
+.skip-link:not(:focus) {
+    pointer-events: none;
+}
+
+/* Text on brand fills must be the dark "on-brand" ink in both themes */
+.home-banner-copy > a,
+.button.primary,
+.header-sell.primary {
+    color: var(--on-brand);
+}
+
+/* ---------- Selected state: one language everywhere ---------- */
+.chip[aria-pressed="true"],
+.chip.active,
+.tabs [aria-selected="true"],
+.tabs .active,
+.tabs [aria-pressed="true"],
+.status-filters [data-slot="toggle-group-item"][data-state="on"],
+.status-filters [data-slot="toggle-group-item"][aria-pressed="true"] {
+    background: var(--selected-bg);
+    color: var(--selected-fg);
+    border-color: var(--selected-line);
+    font-weight: 600;
+}
+
+/* ---------- Hover and press: neutral, soft, same for all controls ---------- */
+@media (hover: hover) and (pointer: fine) {
+    .chip:not([aria-pressed="true"], .active):hover,
+    .tabs button:not([aria-pressed="true"], [aria-selected="true"]):hover,
+    .tabs a:not(.active, [aria-selected="true"]):hover,
+    .browse-filter-button:hover,
+    .button.secondary:hover:not(:disabled),
+    .status-filters [data-slot="toggle-group-item"]:not([data-state="on"], [aria-pressed="true"]):hover,
+    .header-community-item:hover:not(:disabled),
+    .plain-button:hover {
+        background: color-mix(in srgb, var(--surface) 100%, transparent);
+        background-image: linear-gradient(var(--state-hover), var(--state-hover));
+        border-color: var(--control-border);
+        color: var(--foreground);
+    }
+    .button.primary:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--brand), black 9%);
+    }
+    .button.danger:hover:not(:disabled) {
+        background: var(--danger-soft);
+    }
+    .text-link:hover {
+        color: color-mix(in srgb, var(--brand-strong), var(--foreground) 25%);
+        text-decoration: underline;
+    }
+}
+.header-account-menu :is(a, .header-account-menu__logout)[data-highlighted] {
+    background: var(--state-hover);
+    color: var(--foreground);
+}
+.header-account-menu :is(a, .header-account-menu__logout)[data-highlighted] svg {
+    color: var(--brand-strong);
+}
+
+.button,
+.chip,
+.tabs button,
+.tabs a,
+.browse-filter-button,
+.header-community-item,
+button[data-slot] {
+    transition:
+        background-color var(--dur-fast) ease,
+        background-image var(--dur-fast) ease,
+        border-color var(--dur-fast) ease,
+        color var(--dur-fast) ease,
+        box-shadow var(--dur-base) var(--ease-out),
+        transform var(--dur-fast) var(--ease-out);
+}
+.button:active:not(:disabled),
+.chip:active:not(:disabled),
+.tabs button:active,
+.browse-filter-button:active,
+button[data-slot]:active:not(:disabled) {
+    transform: scale(0.97);
+    background-image: linear-gradient(var(--state-press), var(--state-press));
+}
+.button.primary:active:not(:disabled) {
+    background-image: none;
+    background: color-mix(in srgb, var(--brand), black 14%);
+}
+:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: inherit;
+}
+
+/* ---------- Liquid glass: floating surfaces only ---------- */
+.header-account-menu,
+dialog.dialog,
+.live-region,
+.product-card .product-condition,
+.product-card .product-photo-count {
+    background: var(--glass-bg-solid);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .header-account-menu,
+    dialog.dialog,
+    .product-card .product-condition,
+    .product-card .product-photo-count {
+        background: var(--glass-bg);
+        -webkit-backdrop-filter: var(--glass-filter);
+        backdrop-filter: var(--glass-filter);
+    }
+    .live-region {
+        background: color-mix(in srgb, var(--foreground) 82%, transparent);
+        -webkit-backdrop-filter: blur(14px) saturate(1.4);
+        backdrop-filter: blur(14px) saturate(1.4);
+        border-color: rgb(255 255 255 / 14%);
+    }
+    dialog.dialog::backdrop {
+        background: var(--overlay);
+        -webkit-backdrop-filter: blur(6px);
+        backdrop-filter: blur(6px);
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .header-account-menu,
+    dialog.dialog,
+    .product-card .product-condition,
+    .product-card .product-photo-count,
+    .live-region {
+        background: var(--surface);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+    .live-region {
+        background: var(--foreground);
+    }
+    dialog.dialog::backdrop {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+/* Menus and dialogs open with a soft scale from their anchor */
+@media (prefers-reduced-motion: no-preference) {
+    .header-account-menu[data-state="open"] {
+        animation: ui-pop var(--dur-base) var(--ease-out);
+        transform-origin: var(--radix-dropdown-menu-content-transform-origin, top right);
+    }
+}
+@keyframes ui-pop {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.97);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .button:active:not(:disabled),
+    .chip:active:not(:disabled),
+    .tabs button:active,
+    .browse-filter-button:active,
+    button[data-slot]:active:not(:disabled) {
+        transform: none;
+    }
+}
+
+/* Legible photo badges */
+.product-card .product-condition {
+    font-size: 11px;
+    border-radius: 8px;
+    padding: 4px 9px;
+}
+
+/* Logo artwork has black lettering: invert lightness in dark mode, keep the orange */
+:root[data-theme="dark"] .footer-logo,
+:root[data-theme="dark"] .logo-tile img {
+    filter: invert(1) hue-rotate(180deg);
+}
+@media (max-width: 767px) {
+    :root[data-theme="dark"] .logo-tile img {
+        filter: none;
+    }
+}
+
+/* Category / filter toggles built on the toggle-group primitive */
+[data-slot="toggle-group-item"][data-state="on"],
+[data-slot="toggle-group-item"][aria-pressed="true"],
+[data-slot="toggle-group-item"][aria-checked="true"] {
+    background: var(--selected-bg);
+    color: var(--selected-fg);
+    border-color: var(--selected-line);
+}
+@media (hover: hover) and (pointer: fine) {
+    [data-slot="toggle-group-item"]:not([data-state="on"], [aria-pressed="true"], [aria-checked="true"], :disabled):hover {
+        background: var(--surface);
+        background-image: linear-gradient(var(--state-hover), var(--state-hover));
+        border-color: var(--control-border);
+        color: var(--foreground);
+    }
+}
