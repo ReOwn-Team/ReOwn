@@ -41,6 +41,7 @@ function setup() {
         },
         product: {
             findFirst: jest.fn(),
+            findUnique: jest.fn().mockResolvedValue({ status: "published" }),
             update: jest.fn(),
         },
         user: { findUnique: jest.fn() },
@@ -57,7 +58,11 @@ function setup() {
             deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         auditLog: { create: jest.fn() },
-        conversation: { findUnique: jest.fn().mockResolvedValue(null) },
+        conversation: {
+            findUnique: jest.fn().mockResolvedValue(null),
+            updateMany: jest.fn(),
+        },
+        $queryRaw: jest.fn().mockResolvedValue([]),
         message: {
             findFirst: jest.fn().mockResolvedValue(null),
             findMany: jest.fn().mockResolvedValue([]),
@@ -186,7 +191,11 @@ describe("admin queue", () => {
         expect(result.productHidden).toBe(true);
         expect(prisma.product.update).toHaveBeenCalledWith({
             where: { id: P1 },
-            data: { status: "hidden" },
+            data: {
+                status: "hidden",
+                moderationLockedAt: expect.any(Date),
+                moderationLockReportId: R1,
+            },
         });
         const actions = prisma.auditLog.create.mock.calls.map(
             (c: any) => c[0].data.action,
@@ -315,5 +324,115 @@ describe("banned keywords", () => {
             NotFoundException,
         );
         expect(prisma.auditLog.create).not.toHaveBeenCalled();
+    });
+});
+
+describe("moderation lock", () => {
+    const decide = { decision: "resolved" as const, note: "n", hideProduct: true };
+    const report = { reporterId: U1, productId: P1, product: null };
+
+    it.each([
+        ["published", true],
+        ["sold", false],
+    ])("locks a %s listing", async (status, hidden) => {
+        const { prisma, service } = setup();
+        prisma.report.findUnique.mockResolvedValue(report);
+        prisma.product.findUnique.mockResolvedValue({ status });
+        await expect(service.resolve(U2, R1, decide)).resolves.toMatchObject({
+            productHidden: hidden,
+            productLocked: true,
+        });
+        const { data } = prisma.product.update.mock.calls[0][0];
+        expect(data.moderationLockedAt).toBeInstanceOf(Date);
+        expect(data.moderationLockReportId).toBe(R1);
+        expect(data.status).toBe(hidden ? "hidden" : undefined);
+        expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+            prisma.report.updateMany.mock.invocationCallOrder[0],
+        );
+    });
+
+    it("unlocks once, audits and keeps the status", async () => {
+        const { prisma, service } = setup();
+        prisma.product.findUnique.mockResolvedValue({
+            sellerId: U1,
+            title: "t",
+            status: "hidden",
+            moderationLockedAt: new Date(),
+            moderationLockReportId: R1,
+        });
+        await expect(service.unlockProduct(U2, P1)).resolves.toEqual({
+            id: P1,
+            status: "hidden",
+            moderationLockedAt: null,
+        });
+        expect(prisma.product.update.mock.calls[0][0].data).toEqual({
+            moderationLockedAt: null,
+            moderationLockReportId: null,
+        });
+        expect(prisma.auditLog.create.mock.calls[0][0].data.action).toBe(
+            "admin.product.unlock",
+        );
+    });
+
+    it("does nothing for an unlocked listing and 404s an unknown one", async () => {
+        const { prisma, service } = setup();
+        prisma.product.findUnique.mockResolvedValue({
+            sellerId: U1,
+            status: "published",
+            moderationLockedAt: null,
+        });
+        await service.unlockProduct(U2, P1);
+        expect(prisma.product.update).not.toHaveBeenCalled();
+        expect(prisma.auditLog.create).not.toHaveBeenCalled();
+        prisma.product.findUnique.mockResolvedValue(null);
+        await expect(service.unlockProduct(U2, P1)).rejects.toThrow(
+            NotFoundException,
+        );
+    });
+});
+
+describe("block changes and conversations", () => {
+    it("blocks the conversations of the pair in both directions", async () => {
+        const { prisma, service } = setup();
+        prisma.user.findUnique.mockResolvedValue({ id: U2 });
+        await service.block(U1, U2);
+        expect(prisma.conversation.updateMany).toHaveBeenCalledWith({
+            where: {
+                OR: [
+                    { buyerId: U1, sellerId: U2 },
+                    { buyerId: U2, sellerId: U1 },
+                ],
+            },
+            data: { status: "blocked" },
+        });
+    });
+
+    it("reopens only when neither side still blocks", async () => {
+        const { prisma, service } = setup();
+        prisma.block.count.mockResolvedValueOnce(1);
+        await service.unblock(U1, U2);
+        expect(prisma.conversation.updateMany).not.toHaveBeenCalled();
+        prisma.block.count.mockResolvedValueOnce(0);
+        await service.unblock(U1, U2);
+        expect(prisma.conversation.updateMany.mock.calls[0][0].data).toEqual({
+            status: "active",
+        });
+    });
+});
+
+describe("report limits", () => {
+    it("counts and creates under the reporter's row lock", async () => {
+        const { prisma, service } = setup();
+        prisma.product.findFirst.mockResolvedValue({ sellerId: U2 });
+        await service.createReport(U1, {
+            targetType: "product",
+            targetId: P1,
+            reasonCode: "scam",
+            description: "",
+        });
+        expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+        expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+            prisma.report.count.mock.invocationCallOrder[0],
+        );
     });
 });

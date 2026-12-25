@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from "@nestjs/common";
+import * as limiter from "../../../src/common/image-limiter";
 import "reflect-metadata";
 import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";
 import sharp from "sharp";
@@ -84,5 +86,17 @@ describe("ChatImageService", () => {
         storage.delete.mockRejectedValueOnce(new Error("R2 down"));
         await expect(service.discard(["r2:chat/a.webp", "r2:chat/b.webp"])).resolves.toBe(1);
         expect(storage.delete).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe("ChatImageService under load", () => {
+    it("reports a full image queue as 503, not as a broken image", async () => {
+        jest.spyOn(limiter, "withImageSlot").mockRejectedValueOnce(
+            new ServiceUnavailableException("busy"),
+        );
+        const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x00]);
+        await expect(
+            new ChatImageService({} as never).prepare(jpeg),
+        ).rejects.toThrow(ServiceUnavailableException);
     });
 });

@@ -18,8 +18,10 @@ function setup() {
     const productModel = {
         findFirst: jest.fn<(args: unknown) => Promise<unknown>>().mockResolvedValue({ id: product }),
     };
-    const service = new FavoritesService({ favorite, product: productModel } as unknown as PrismaService);
-    return { favorite, productModel, service };
+    const $queryRaw = jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue([]);
+    const $transaction = async (fn: (tx: unknown) => Promise<unknown>) => fn({ favorite, $queryRaw });
+    const service = new FavoritesService({ favorite, product: productModel, $transaction } as unknown as PrismaService);
+    return { favorite, productModel, service, $queryRaw };
 }
 
 describe("FavoritesService", () => {
@@ -58,6 +60,14 @@ describe("FavoritesService", () => {
         favorite.count.mockResolvedValueOnce(500);
         await expect(service.save(alice, product)).rejects.toBeInstanceOf(UnprocessableEntityException);
         expect(favorite.createMany).not.toHaveBeenCalled();
+    });
+
+    it("counts and inserts under the user's row lock", async () => {
+        const { favorite, service, $queryRaw } = setup();
+        await service.save(alice, product);
+        expect($queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+            favorite.count.mock.invocationCallOrder[0],
+        );
     });
 
     it("pages with a next cursor only when more rows exist", async () => {

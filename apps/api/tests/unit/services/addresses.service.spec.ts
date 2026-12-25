@@ -78,12 +78,17 @@ function fakePrisma() {
             return { count: hit.length };
         },
     };
+    const locks: string[] = [];
+    const $queryRaw = async (sql: TemplateStringsArray) => {
+        locks.push(sql.join("?"));
+        return [];
+    };
     const prisma = {
         address,
         $transaction: async <T>(fn: (tx: unknown) => Promise<T>) =>
-            fn({ address }),
+            fn({ address, $queryRaw }),
     };
-    return { rows, service: new AddressesService(prisma as unknown as PrismaService) };
+    return { rows, locks, service: new AddressesService(prisma as unknown as PrismaService) };
 }
 
 const alice = "11111111-1111-4111-8111-111111111111";
@@ -98,6 +103,14 @@ const input = {
 };
 
 describe("AddressesService", () => {
+    it("locks the user row before counting and inserting", async () => {
+        const { service, locks } = fakePrisma();
+        await service.create(alice, input);
+        expect(locks).toHaveLength(1);
+        expect(locks[0]).toContain("FROM users");
+        expect(locks[0]).toContain("FOR NO KEY UPDATE");
+    });
+
     it("makes the first address the default and moves the default on request", async () => {
         const { service } = fakePrisma();
         const first = await service.create(alice, input);

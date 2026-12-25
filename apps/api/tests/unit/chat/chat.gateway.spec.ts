@@ -5,6 +5,7 @@ import { WebSocket } from "ws";
 import { ChatEventsService } from "../../../src/chat/chat-events.service";
 import { CHAT_WS_PATH, ChatGateway } from "../../../src/chat/chat.gateway";
 import { ChatTicketProvider } from "../../../src/chat/chat-ticket.provider";
+import { SessionEventsService } from "../../../src/redis/session-events.service";
 import { realtimeUrl } from "../../../src/controllers/chat.controller";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -18,6 +19,7 @@ let gateway: ChatGateway;
 let events: ChatEventsService;
 let tickets: ChatTicketProvider;
 let sessions: { assertActive: jest.Mock };
+let sessionEvents: SessionEventsService;
 let port: number;
 const sockets: WebSocket[] = [];
 
@@ -29,12 +31,14 @@ beforeAll(async () => {
     events = new ChatEventsService({ enabled: false } as any);
     tickets = new ChatTicketProvider();
     sessions = { assertActive: jest.fn().mockResolvedValue(undefined) };
+    sessionEvents = new SessionEventsService({ enabled: false } as any);
     gateway = new ChatGateway(
         { httpAdapter: { getHttpServer: () => server } } as any,
         tickets,
         sessions as any,
         { clientOrigin: ORIGIN } as any,
         events,
+        sessionEvents,
     );
     gateway.onModuleInit();
 });
@@ -150,6 +154,29 @@ describe("ChatGateway", () => {
         expect(["ignored", "no-handler"]).toContain(await other);
         const res = await fetch(`http://127.0.0.1:${port}/`);
         expect(await res.text()).toBe("ok");
+    });
+});
+
+describe("ChatGateway session revocation", () => {
+    const OTHER = "88888888-8888-4888-8888-888888888888";
+    it.each([
+        ["one session", { familyId: FAMILY }, [4401, null]],
+        ["all but one", { keepFamilyId: FAMILY }, [null, 4401]],
+        ["all sessions", {}, [4401, 4401]],
+    ])("closes sockets for %s", async (_name, scope, expected) => {
+        await wait();
+        const first = await connect(tickets.issue(C, FAMILY));
+        const second = await connect(tickets.issue(C, OTHER));
+        const bystander = await connect(tickets.issue(B, FAMILY));
+        const codes: (number | null)[] = [null, null];
+        first.ws.on("close", (code) => (codes[0] = code));
+        second.ws.on("close", (code) => (codes[1] = code));
+        sessionEvents.publish({ userId: C, ...scope });
+        await wait(150);
+        expect(codes).toEqual(expected);
+        expect(bystander.ws.readyState).toBe(WebSocket.OPEN);
+        for (const s of [first, second, bystander]) s.ws.close();
+        await wait();
     });
 });
 

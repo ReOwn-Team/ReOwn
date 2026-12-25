@@ -32,11 +32,17 @@ import { CurrentUser } from "../decorators/current-user.decorator";
 import { kycConsentSchema, kycDecisionSchema } from "../dtos/kyc.dto";
 import type { KycDecision } from "../dtos/kyc.dto";
 import { AccessTokenGuard } from "../guards/access-token.guard";
+import {
+    UserRateLimit,
+    UserRateLimitGuard,
+} from "../guards/user-rate-limit.guard";
 import { AdminGuard } from "../inspection/admin.guard";
 import type { UserProfile } from "../models/user.model";
 import { ApiErrors } from "../openapi/decorators";
 import { ZodValidationPipe } from "../pipes/zod-validation.pipe";
 import { KycService } from "../services/kyc.service";
+
+const SUBMIT = { bucket: "kyc-submit", limit: 10, windowMs: 3_600_000 };
 
 const uploads = FileFieldsInterceptor(
     [
@@ -100,6 +106,9 @@ export class KycController {
 
     @Post("submissions")
     @Header("Cache-Control", "no-store")
+    // Guards run before the upload interceptor buffers any file.
+    @UseGuards(UserRateLimitGuard)
+    @UserRateLimit(SUBMIT)
     @UseInterceptors(uploads)
     @ApiOperation({
         operationId: "kycSubmit",
@@ -159,10 +168,11 @@ export class KycAdminController {
     @ApiResponse({ status: 200, description: "Pending submissions" })
     @ApiErrors(401, 403, 500)
     list(
+        @CurrentUser() admin: UserProfile,
         @Query("cursor", new ZodValidationPipe(z.string().uuid().optional()))
         cursor?: string,
     ) {
-        return this.kyc.list(cursor);
+        return this.kyc.list(admin.id, cursor);
     }
 
     @Get(":id")

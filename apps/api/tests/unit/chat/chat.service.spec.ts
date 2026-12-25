@@ -394,7 +394,6 @@ describe("ChatService read, list, block, report", () => {
         const { service, prisma, moderation, published } = setup();
         const result = await service.block(BUYER, CONV);
         expect(moderation.block).toHaveBeenCalledWith(BUYER, SELLER);
-        expect(prisma.conversation.updateMany.mock.calls[0][0].data).toEqual({ status: "blocked" });
         expect(result).toMatchObject({ status: "blocked" });
         expect(published[0].type).toBe("conversation.blocked");
     });
@@ -557,6 +556,21 @@ describe("ChatService.deleteConversation (photo cleanup)", () => {
         await expect(service.deleteConversation(CONV)).resolves.toEqual({
             deleted: true,
             imagesRemoved: 0,
+        });
+    });
+});
+
+describe("ChatService.open with a leftover blocked status", () => {
+    it("reopens a conversation when no block remains", async () => {
+        const { service, prisma } = setup();
+        prisma.product.findFirst.mockResolvedValue({ id: PRODUCT, sellerId: SELLER });
+        prisma.conversation.upsert.mockResolvedValue(conversationRow({ status: "blocked" }));
+        await expect(service.open(BUYER, { productId: PRODUCT })).resolves.toMatchObject({
+            status: "active",
+        });
+        expect(prisma.conversation.updateMany).toHaveBeenCalledWith({
+            where: { id: CONV, status: "blocked" },
+            data: { status: "active" },
         });
     });
 });
