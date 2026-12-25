@@ -26,6 +26,8 @@ export const createOrderSchema = z
             .optional(),
         meetupLocation: z.string().trim().min(1).max(500).optional(),
         note: z.string().trim().max(500).optional(),
+        /** Price the buyer saw; the order is refused if the listing now differs. */
+        expectedPrice: z.number().int().min(0).optional(),
     })
     .strict();
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;

@@ -9,11 +9,13 @@ import type { UserProfile } from "../models/user.model";
 import type { CreateReviewInput } from "../dtos/review.dto";
 import { NotificationsService } from "../notifications/notifications.service";
 import { computeReputation, REVIEW_VISIBLE as VISIBLE } from "./reputation";
+import { KeywordFilterService } from "./keyword-filter.service";
 
 @Injectable()
 export class ReviewsService {
     constructor(
         private readonly prisma: PrismaService,
+        private readonly keywords: KeywordFilterService,
         @Optional() private readonly notifications?: NotificationsService,
     ) {}
 
@@ -33,6 +35,7 @@ export class ReviewsService {
                 error: "ORDER_NOT_COMPLETED",
                 message: "Chỉ đánh giá được sau khi giao dịch hoàn tất.",
             });
+        await this.keywords.assertAllowed(input.comment);
         const revieweeId =
             order.buyerId === user.id ? order.sellerId : order.buyerId;
         try {
@@ -132,9 +135,14 @@ export class ReviewsService {
                 kycStatus: user.kycStatus,
                 ratings: ratings.map((r) => r.rating),
             }),
-            reviews: rows.map((r) =>
-                this.serialize(r, r.reviewer.displayName),
-            ),
+            // Order and reviewer ids are only returned to the two participants.
+            reviews: rows.map((r) => {
+                const { orderId, reviewerId, ...review } = this.serialize(
+                    r,
+                    r.reviewer.displayName,
+                );
+                return review;
+            }),
         };
     }
 }
