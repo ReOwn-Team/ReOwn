@@ -13,6 +13,7 @@ import {
     type ReviewDetail,
     type ReviewSummary,
 } from "@/lib/admin/products";
+import { ModerationLock } from "./moderation-lock";
 import styles from "./product-review.module.css";
 
 const date = (value: string) => new Date(value).toLocaleString("vi-VN");
@@ -353,6 +354,12 @@ function Detail({
                     Hồ sơ không còn là phiên bản chờ duyệt hiện tại. Tải lại
                     danh sách trước khi tiếp tục.
                 </p>
+            )}
+            {detail.product.moderationLockedAt && (
+                <ModerationLock
+                    productId={detail.productId}
+                    lockedAt={detail.product.moderationLockedAt}
+                />
             )}
             <dl className={styles.facts}>
                 <div>

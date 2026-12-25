@@ -105,6 +105,10 @@ export type MarketState = {
     reports: { targetType: string; targetId: string; reasonCode: string }[];
     savedSearches: { id: string; name: string; filters: Record<string, unknown>; alertEnabled: boolean; lastAlertAt: null; createdAt: string }[];
     bumped: Map<string, number>;
+    /** Listings locked by moderators (LISTING_LOCKED). */
+    locked: Set<string>;
+    /** Listing expiry by product id; absent means none recorded. */
+    expiresAt: Map<string, string>;
 };
 
 export function createMarketState(
@@ -123,6 +127,8 @@ export function createMarketState(
         reports: [],
         savedSearches: [],
         bumped: new Map(),
+        locked: new Set(),
+        expiresAt: new Map(),
     };
     for (const product of baselineProducts()) seedListing(state, product);
     return state;
@@ -355,15 +361,9 @@ function orderView(
     void _key;
     const role = order.buyerId === viewerId ? "buyer" : "seller";
     const actions: Order["actions"] = [];
-    const confirmedAt = order.confirmedAt ? Date.parse(order.confirmedAt) : 0;
-    const canReceiveAt = confirmedAt + 24 * 3_600_000;
     if (role === "buyer") {
         if (["pending", "confirmed"].includes(order.status)) actions.push("cancel");
-        if (
-            order.status === "handed_over" ||
-            (order.status === "confirmed" && confirmedAt && Date.now() >= canReceiveAt)
-        )
-            actions.push("receive");
+        if (order.status === "handed_over") actions.push("receive");
         if (["confirmed", "handed_over"].includes(order.status))
             actions.push("dispute");
     } else {
@@ -375,10 +375,7 @@ function orderView(
     return {
         ...rest,
         role,
-        buyerCanReceiveAt:
-            order.status === "confirmed" && confirmedAt
-                ? new Date(canReceiveAt).toISOString()
-                : null,
+        buyerCanReceiveAt: null,
         reviewed: _reviewedBy.includes(viewerId),
         actions,
     };
@@ -401,17 +398,27 @@ export async function handleListingManagement(
         if (!product || product.seller.id !== user.id)
             return await reply(404), true;
         const nextBump = (state.bumped.get(product.id) ?? 0) + 24 * 3600_000;
-        const canBump = nextBump <= Date.now();
+        const locked = state.locked.has(product.id);
+        const expiresAt = state.expiresAt.get(product.id) ?? null;
+        const canBump = !locked && nextBump <= Date.now();
+        if (locked && mine[2] !== "stats") {
+            await reply(409, { error: "LISTING_LOCKED" });
+            return true;
+        }
         if (mine[2] === "stats")
-            await reply(200, { id: product.id, viewCount: 12, favoriteCount: 3, expiresAt: null, nextBumpAt: state.bumped.has(product.id) ? new Date(nextBump).toISOString() : null, canBump, canRenew: true });
+            await reply(200, { id: product.id, viewCount: 12, favoriteCount: 3, expiresAt, nextBumpAt: state.bumped.has(product.id) ? new Date(nextBump).toISOString() : null, canBump, canRenew: !locked });
         else if (mine[2] === "bump") {
             if (!canBump) await reply(409, { nextBumpAt: new Date(nextBump).toISOString() });
             else {
                 state.bumped.set(product.id, Date.now());
                 await reply(200, { id: product.id, bumpedAt: new Date().toISOString(), nextBumpAt: new Date(Date.now() + 24 * 3600_000).toISOString() });
             }
-        } else if (mine[2] === "renew")
-            await reply(200, { id: product.id, expiresAt: new Date(Date.now() + 30 * 24 * 3600_000).toISOString() });
+        } else if (mine[2] === "renew") {
+            const next = new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
+            state.expiresAt.set(product.id, next);
+            product.status = "published";
+            await reply(200, { id: product.id, expiresAt: next });
+        }
         else if (typeof body.price === "number" && body.price !== product.price) {
             const previousPrice = product.price;
             product.price = body.price;
@@ -610,6 +617,20 @@ export async function handleMarketRoute(
             await reply(403, { error: "USER_BLOCKED" });
             return true;
         }
+        if (
+            typeof body.expectedPrice === "number" &&
+            body.expectedPrice !== product.price
+        ) {
+            await reply(409, { error: "PRICE_CHANGED", currentPrice: product.price });
+            return true;
+        }
+        const pending = [...state.orders.values()].filter(
+            (o) => o.buyerId === user.id && o.status === "pending",
+        ).length;
+        if (pending >= 5) {
+            await reply(409, { error: "TOO_MANY_PENDING_ORDERS" });
+            return true;
+        }
         const holding = [...state.orders.values()].some(
             (o) =>
                 o.productId === product.id &&
@@ -718,6 +739,10 @@ export async function handleMarketRoute(
         return true;
     }
     const action = parts[1] as Order["actions"][number];
+    if (action === "receive" && order.status === "confirmed") {
+        await reply(409, { error: "RECEIVE_NOT_YET_ALLOWED" });
+        return true;
+    }
     if (method !== "POST" || !orderView(order, user.id).actions.includes(action)) {
         await reply(409, { error: "INVALID_ORDER_STATE" });
         return true;

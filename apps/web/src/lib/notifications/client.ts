@@ -5,7 +5,8 @@ export type NotificationType =
   | "order_update"
   | "review_received"
   | "moderation"
-  | "price_drop";
+  | "price_drop"
+  | "saved_search_match";
 
 export type NotificationItem = {
   id: string;

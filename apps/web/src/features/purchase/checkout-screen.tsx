@@ -10,7 +10,8 @@ import { useMock } from "@/mocks/store";
 import { InfoNote } from "@/components/ui/info-note";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { EmptyState } from "@/components/ui/empty-state";
-import { placeOrder } from "@/lib/orders/client";
+import { OrderRequestError, placeOrder } from "@/lib/orders/client";
+import { Dialog } from "@/components/ui/dialog";
 import { productHref } from "@/lib/products/public";
 import { PriceLines } from "@/features/purchase/components/order-summary";
 import { IN_DEVELOPMENT, PAYMENT_OPTIONS } from "@/features/purchase/order-format";
@@ -29,6 +30,7 @@ export function CheckoutScreen() {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [priceChange, setPriceChange] = useState<{ from: number; to: number } | null>(null);
   const touched = useRef(false);
   // One key per checkout attempt: a double click or retry can never create two orders.
   const idempotencyKey = useRef(crypto.randomUUID());
@@ -78,8 +80,11 @@ export function CheckoutScreen() {
   const current = product;
   const meetupOnly = current.deliveryModes?.includes("meetup") ?? true;
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
+    order(current.price);
+  }
+  function order(expectedPrice: number) {
     if (submitting) return;
     setError("");
     if (current.sold) {
@@ -107,10 +112,22 @@ export function CheckoutScreen() {
           recipientPhone,
           meetupLocation: place.trim(),
           note: note.trim(),
+          expectedPrice,
         });
         store.notify("Đã gửi đơn cho người bán.");
         router.push(`/orders/${order.id}?created=1`);
       } catch (cause) {
+        if (cause instanceof OrderRequestError && cause.code === "PRICE_CHANGED") {
+          const price =
+            cause.currentPrice ??
+            (await getProduct(current.id).then((value) => value.price, () => undefined));
+          if (price !== undefined) {
+            setProduct({ ...current, price });
+            setPriceChange({ from: expectedPrice, to: price });
+            setSubmitting(false);
+            return;
+          }
+        }
         setError(cause instanceof Error ? cause.message : "Chưa tạo được đơn.");
         setSubmitting(false);
       }
@@ -284,6 +301,31 @@ export function CheckoutScreen() {
           </div>
         </aside>
       </form>
+      {priceChange && (
+        <Dialog title="Giá sản phẩm đã thay đổi" onClose={() => setPriceChange(null)}>
+          <div className="stack">
+            <h2>Giá sản phẩm đã thay đổi</h2>
+            <p>
+              Giá bạn đã xem: <s>{money(priceChange.from)}</s>. Giá mới:{" "}
+              <strong>{money(priceChange.to)}</strong>.
+            </p>
+            <p className="small muted">Đơn chưa được tạo. Bạn chỉ đặt mua khi đồng ý giá mới.</p>
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => {
+                setPriceChange(null);
+                order(priceChange.to);
+              }}
+            >
+              Đồng ý giá mới và đặt mua
+            </button>
+            <button type="button" className="button secondary" onClick={() => setPriceChange(null)}>
+              Chưa đặt
+            </button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

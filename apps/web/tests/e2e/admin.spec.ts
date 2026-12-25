@@ -585,3 +585,63 @@ test("moderation detail shows the reported chat thread and marks the reported me
     await expect(reported).toContainText("[1 hình ảnh]");
     await expect(evidence.getByRole("listitem")).toHaveCount(2);
 });
+
+test("moderation detail shows a listing lock and unlocks it", async ({
+    page,
+    authApi,
+}) => {
+    authApi.setUserRole("admin");
+    const reportId = "99999999-9999-4999-8999-999999999999";
+    const productId = "99999999-9999-4999-8999-999999999991";
+    const report = {
+        id: reportId,
+        reporterId: testUser.id,
+        productId,
+        orderId: null,
+        reportedUserId: null,
+        conversationId: null,
+        messageId: null,
+        reasonCode: "scam",
+        description: "",
+        status: "resolved",
+        assignedToId: null,
+        resolutionNote: "Đã ẩn tin",
+        resolvedAt: "2026-12-20T11:00:00Z",
+        createdAt: "2026-12-20T10:00:00Z",
+    };
+    const unlocks: string[] = [];
+    await page.route("**/api/admin/moderation/**", async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith("/banned-keywords")) return route.fulfill({ json: { items: [] } });
+        if (path.endsWith(`/products/${productId}/unlock`)) {
+            unlocks.push(route.request().method());
+            return route.fulfill({ json: { id: productId, status: "hidden", moderationLockedAt: null } });
+        }
+        if (path.endsWith(`/reports/${reportId}`))
+            return route.fulfill({
+                json: {
+                    ...report,
+                    product: {
+                        id: productId,
+                        title: "Máy ảnh bị báo cáo",
+                        description: "",
+                        status: "hidden",
+                        moderationLockedAt: "2026-12-20T11:00:00Z",
+                    },
+                    reportedUser: null,
+                    reporter: { id: testUser.id, displayName: "Nguyễn An" },
+                    scamSignals: [],
+                    chat: null,
+                },
+            });
+        if (path.endsWith("/reports"))
+            return route.fulfill({ json: { items: [report], nextCursor: null } });
+        return route.fulfill({ status: 404, json: {} });
+    });
+    await page.goto("/admin/moderation");
+    await signIn(page);
+    await page.getByRole("button", { name: "Xem" }).click();
+    await page.getByRole("button", { name: "Mở khóa tin" }).click();
+    await expect(page.getByText("Đã mở khóa tin.", { exact: false })).toBeVisible();
+    expect(unlocks).toEqual(["POST"]);
+});

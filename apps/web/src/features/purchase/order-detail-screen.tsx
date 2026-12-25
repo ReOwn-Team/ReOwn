@@ -245,11 +245,11 @@ function OrderDetail({ id }: { id: string }) {
                 Đã nhận hàng và trả tiền
               </button>
             )}
-            {isBuyer && current.status === "confirmed" && current.buyerCanReceiveAt && (
-              <p className="purchase-help" data-testid="receive-window">
-                {can("receive")
-                  ? "Người bán chưa bấm đã giao/gặp. Nếu bạn đã nhận hàng và trả tiền, bạn có thể tự xác nhận."
-                  : `Chờ người bán bấm đã giao/gặp. Nếu người bán không bấm, bạn có thể tự xác nhận đã nhận từ ${formatTime(current.buyerCanReceiveAt)}.`}
+            {isBuyer && current.status === "confirmed" && (
+              <p className="purchase-help" data-testid="await-handover">
+                Chờ người bán bấm đã giao/gặp, sau đó bạn mới xác nhận đã nhận
+                hàng được. Nếu người bán không phản hồi, bạn có thể hủy đơn hoặc
+                mở tranh chấp.
               </p>
             )}
             {current.status === "completed" && (

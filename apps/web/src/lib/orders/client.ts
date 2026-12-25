@@ -21,6 +21,8 @@ export class OrderRequestError extends Error {
     readonly status: number,
     message: string,
     readonly code?: string,
+    /** Set with PRICE_CHANGED: the price the buyer has to accept. */
+    readonly currentPrice?: number,
   ) {
     super(message);
   }
@@ -37,7 +39,11 @@ function message(status: number, code?: string) {
   if (code === "USER_BLOCKED")
     return "Bạn không thể đặt mua vì một trong hai bên đã chặn người kia.";
   if (code === "RECEIVE_NOT_YET_ALLOWED")
-    return "Người bán cần bấm đã giao/gặp trước. Bạn có thể tự xác nhận sau thời gian chờ.";
+    return "Người bán chưa bàn giao. Hãy chờ người bán bấm đã giao/gặp, hoặc hủy đơn hay mở tranh chấp.";
+  if (code === "PRICE_CHANGED")
+    return "Giá sản phẩm đã thay đổi. Hãy xác nhận giá mới.";
+  if (code === "TOO_MANY_PENDING_ORDERS")
+    return "Bạn đang có quá nhiều đơn chờ xác nhận. Hãy hủy bớt hoặc chờ người bán phản hồi.";
   if (status === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
   if (status === 403) return "Bạn không thể thực hiện thao tác này.";
   if (status === 404) return "Không tìm thấy đơn hàng hoặc sản phẩm.";
@@ -62,7 +68,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (response.status === 401) await authSession.reload();
   if (!response.ok) {
     const code = typeof body?.error === "string" ? body.error : undefined;
-    throw new OrderRequestError(response.status, message(response.status, code), code);
+    const price = body?.currentPrice;
+    throw new OrderRequestError(
+      response.status,
+      message(response.status, code),
+      code,
+      Number.isSafeInteger(price) && price >= 0 ? price : undefined,
+    );
   }
   return body as T;
 }
@@ -74,6 +86,8 @@ export type PlaceOrderInput = {
   recipientPhone: string;
   meetupLocation?: string;
   note?: string;
+  /** The price the buyer saw; the API refuses the order if it has changed. */
+  expectedPrice: number;
 };
 
 export const placeOrder = (input: PlaceOrderInput) =>
