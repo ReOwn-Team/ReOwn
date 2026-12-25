@@ -147,7 +147,7 @@ function confirmation(overrides: Record<string, unknown> = {}) {
         publishedAt: new Date(),
     };
     const tx = {
-        $queryRaw: jest.fn().mockResolvedValue([]),
+        $queryRaw: jest.fn().mockResolvedValue([{ status: "active" }]),
         product: {
             findFirst: jest.fn().mockResolvedValue(current),
             update: jest.fn().mockResolvedValue(published),
@@ -210,6 +210,22 @@ it("publishes a seller confirmation when only the price changed", async () => {
     expect(result.reviewStatus).toBe("approved");
     expect(tx.product.update.mock.calls[0][0].data.expiresAt).toBeInstanceOf(Date);
     expect(alerts.listingApproved).toHaveBeenCalledWith(current.id);
+});
+
+it("locks the seller before the product", async () => {
+    const { dto, current, tx, service } = confirmation();
+    await service.save("seller", dto, [], current.id);
+    const sql = tx.$queryRaw.mock.calls.map((call: any) => call[0].join("?"));
+    expect(sql[0]).toContain("FROM users");
+    expect(sql[1]).toContain("FROM products");
+});
+
+it("writes nothing when the seller is no longer active", async () => {
+    const { dto, current, tx, alerts, service } = confirmation();
+    tx.$queryRaw.mockResolvedValue([{ status: "deleted" }]);
+    await expect(service.save("seller", dto, [], current.id)).rejects.toMatchObject({ status: 401 });
+    expect(tx.product.update).not.toHaveBeenCalled();
+    expect(alerts.listingApproved).not.toHaveBeenCalled();
 });
 
 it.each([

@@ -160,7 +160,7 @@ describe("saved searches", () => {
             updateMany: jest.fn<(a: unknown) => Promise<{ count: number }>>().mockResolvedValue({ count: 0 }),
             deleteMany: jest.fn<(a: unknown) => Promise<{ count: number }>>().mockResolvedValue({ count: 0 }),
         };
-        const $queryRaw = jest.fn<(...a: unknown[]) => Promise<unknown>>().mockResolvedValue([]);
+        const $queryRaw = jest.fn<(...a: unknown[]) => Promise<unknown>>().mockResolvedValue([{ status: "active" }]);
         const tx = { savedSearch, $queryRaw };
         const prisma = { ...tx, $transaction: async (fn: (t: typeof tx) => unknown) => fn(tx) };
         return { savedSearch, $queryRaw, service: new SavedSearchesService(prisma as unknown as PrismaService) };
@@ -181,6 +181,12 @@ describe("saved searches", () => {
         expect(savedSearch.create).not.toHaveBeenCalled();
         // The user row is locked before counting.
         expect($queryRaw.mock.invocationCallOrder[0]).toBeLessThan(savedSearch.count.mock.invocationCallOrder[0]);
+    });
+    it("refuses to save a search for an inactive account", async () => {
+        const { savedSearch, $queryRaw, service } = make();
+        $queryRaw.mockResolvedValue([{ status: "deleted" }]);
+        await expect(service.create(seller, { name: "n", filters: { q: "a" }, alertEnabled: false })).rejects.toMatchObject({ status: 401 });
+        expect(savedSearch.create).not.toHaveBeenCalled();
     });
     it("matchNewListing returns matching alert searches, skips bad filters and the seller", async () => {
         const { savedSearch, service } = make();

@@ -1,6 +1,7 @@
 import {
     Injectable,
     NotFoundException,
+    UnauthorizedException,
     UnprocessableEntityException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -88,7 +89,11 @@ export class SavedSearchesService {
     ) {
         const row = await this.prisma.$transaction(async (tx) => {
             // Serialize per user so parallel requests cannot pass the limit.
-            await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+            const [user] = await tx.$queryRaw<
+                { status: string }[]
+            >`SELECT status FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+            if (user?.status !== "active")
+                throw new UnauthorizedException("Account is not active");
             const count = await tx.savedSearch.count({ where: { userId } });
             if (count >= MAX_SAVED_SEARCHES)
                 throw new UnprocessableEntityException(

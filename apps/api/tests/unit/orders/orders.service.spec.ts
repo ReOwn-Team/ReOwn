@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { Logger, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { OrdersService } from "../../../src/services/orders.service";
 import { ReviewsService } from "../../../src/services/reviews.service";
 import { createOrderSchema } from "../../../src/dtos/order.dto";
@@ -375,6 +375,22 @@ describe("OrdersService integration rules", () => {
         await service.releaseAllExpired();
         expect(prisma.product.update).toHaveBeenCalledWith({ where: { id: PRODUCT }, data: { amount: { increment: 1 } } });
         expect(prisma.auditLog.create.mock.calls[0][0].data.action).toBe("order.expired");
+    });
+
+    it("keeps sweeping after one listing fails", async () => {
+        const { service, prisma } = setup();
+        prisma.order.findMany
+            .mockResolvedValueOnce([{ productId: "bad" }, { productId: PRODUCT }])
+            .mockResolvedValueOnce([{ id: ORDER, amount: 1 }]);
+        prisma.$transaction.mockRejectedValueOnce(new Error("bad row"));
+        const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+        try {
+            await service.releaseAllExpired();
+            expect(prisma.product.update).toHaveBeenCalledWith({ where: { id: PRODUCT }, data: { amount: { increment: 1 } } });
+            expect(warn).toHaveBeenCalledTimes(1);
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     describe("admin dispute resolution", () => {

@@ -61,6 +61,8 @@ export async function exportAccountData() {
 export async function deleteAccount(password: string) {
     const response = await request("/api/v1/users/me", {
         method: "DELETE",
+        // Longer than the BFF's upstream limit (35 s).
+        signal: AbortSignal.timeout(45000),
         headers: {
             "Content-Type": "application/json",
             "X-ReOwn-Client": "web",

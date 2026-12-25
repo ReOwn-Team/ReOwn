@@ -27,7 +27,8 @@ export async function DELETE(request: NextRequest) {
                 body: new Uint8Array(payload),
                 cache: "no-store",
                 redirect: "error",
-                signal: AbortSignal.timeout(15000),
+                // Deletion can take a while on the API.
+                signal: AbortSignal.timeout(35000),
             },
         );
     });

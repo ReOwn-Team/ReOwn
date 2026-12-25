@@ -1,3 +1,20 @@
+# Context: trạng thái (2026-12-25)
+
+## Đã xong
+
+- Tích hợp Phase 0 đến Phase 3 và giao diện mới (chi tiết ở các mục bên dưới).
+- Đợt sửa bổ sung: xóa tài khoản (web và API, có thời hạn giữ dữ liệu), thông báo cho tìm kiếm đã lưu, tin đăng tự hết hạn, hoàn thiện luồng đơn hàng và các job dọn dẹp.
+
+## Còn lại
+
+- [ ] Cấu hình dịch vụ bên ngoài (email, SMS, đăng nhập Google/Zalo, hosting, domain).
+- [ ] Dựng môi trường staging.
+- [ ] Phase 4: hiệu năng, giám sát lỗi, analytics, kiểm thử tải.
+- [ ] Tạo bucket R2 riêng tư thật cho ảnh gốc.
+- [ ] Chạy kiểm tra có database trong CI cho các thay đổi mới.
+
+---
+
 # Context: tích hợp Phase 0 đến Phase 3 và giao diện mới (2026-12-22)
 
 Nhánh tích hợp: `integrate/phase2b` (worktree `.claude/worktrees/integrate-phase2b`), tách từ `integrate/phase0`. **Đã push và mở PR #47 vào `main`, chưa merge.** `main` vẫn ở PR #40. Quy tắc: không tự merge hay push thẳng vào `main`; chủ dự án tự quyết merge.
@@ -46,12 +63,6 @@ Hệ thống UI chung nằm ở `apps/web/src/app/ui-system.css` (token hover/se
 - Token `gh` đã được cấp thêm scope `workflow` (2026-12-22), nên đã push được file workflow.
 
 ## Việc còn dang dở
-
-**Ngay lúc này (PR #47):**
-- Job `npm-audit (apps/api)` và `secret-scan` của `security.yml` đang **fail**; chưa đọc log để biết do lỗ hổng thật hay do cấu hình (ghim phiên bản gitleaks, thêm `.gitleaks.toml`). Job `test` còn đang chạy lúc ghi.
-- Chủ dự án xem diff (74 commit) và tự quyết merge.
-- Xem trước giao diện: chưa có bản demo; đề xuất chụp 4 màn hình trên bản gộp, hoặc `npm run dev` ở `apps/web` (cổng 3001, cần API/dữ liệu), hoặc Vercel preview nếu repo nối Vercel (chưa rõ).
-- Ảnh chụp mobile 320px của agent mobile chưa xem lại sau khi chỉnh cỡ chữ 10px; ảnh dark/light trang chủ chỉ xem một phần.
 
 **Giao diện, tồn đọng nhỏ:**
 - Dọn selector cũ không còn dùng trong `globals.css`/`ui-system.css` (`.home-categories`, `.home-shortcut`, `.home-hero`, rule header desktop cũ).

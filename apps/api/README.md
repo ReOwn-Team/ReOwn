@@ -13,10 +13,10 @@ Future search and AI options include PostgreSQL full-text search first, Elastics
 | `AUTH_IDENTIFIER_RATE_LIMIT` | `10` | Max register/login attempts per email/phone per client per 15 minutes, in addition to the per-IP limit. |
 | `PASSWORD_HASH_CONCURRENCY` | `2` | Max simultaneous scrypt derivations; extra requests queue. |
 
-Rate-limit counters are in-memory per process by default. For multiple instances,
-call `setAuthRateLimitStoreFactory` (see `src/middlewares/auth-rate-limit.middleware.ts`)
-before creating the app to supply a shared store such as `rate-limit-redis`; that
-package is intentionally not a dependency of this repo.
+Rate-limit counters are in-memory per process only when `REDIS_URL` is unset.
+With `REDIS_URL` set, the authentication and per-user limits are shared through
+Redis across instances; the per-user limits fall back to per-process counting
+while Redis is unreachable.
 
 ## Production environment
 

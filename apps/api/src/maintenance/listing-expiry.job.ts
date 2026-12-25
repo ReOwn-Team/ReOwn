@@ -58,23 +58,30 @@ export class ListingExpiryJob implements OnModuleInit, OnModuleDestroy {
                 orderBy: { expiresAt: "asc" },
                 take: BATCH,
             });
-            for (const { id } of rows)
-                await this.prisma.$transaction(async (tx) => {
-                    // The predicate is repeated so a concurrent renewal wins.
-                    const hidden = await tx.product.updateMany({
-                        where: { ...due, id },
-                        data: { status: "hidden" },
-                    });
-                    if (hidden.count)
-                        await tx.auditLog.create({
-                            data: {
-                                actorType: "system",
-                                action: "listing.expired",
-                                entityType: "product",
-                                entityId: id,
-                            },
+            // One transaction per listing, so a failing row does not block the rest.
+            for (const { id } of rows) {
+                try {
+                    await this.prisma.$transaction(async (tx) => {
+                        // The predicate is repeated so a concurrent renewal wins.
+                        const hidden = await tx.product.updateMany({
+                            where: { ...due, id },
+                            data: { status: "hidden" },
                         });
-                });
+                        if (hidden.count)
+                            await tx.auditLog.create({
+                                data: {
+                                    actorType: "system",
+                                    action: "listing.expired",
+                                    entityType: "product",
+                                    entityId: id,
+                                },
+                            });
+                    });
+                } catch {
+                    // Driver errors can carry personal data; log no detail.
+                    this.logger.warn("Expiry of one listing failed");
+                }
+            }
         } finally {
             this.running = false;
         }
