@@ -98,6 +98,34 @@ test("all screens fit the responsive matrix and local assets render", async ({
     }
 });
 
+test("mobile header gives the search row back once the page scrolls", async ({
+    page,
+}, info) => {
+    test.skip(info.project.name !== "mobile");
+    await page.goto("/");
+    const bar = page.locator(".site-header .header-top");
+    const search = bar.getByRole("searchbox", { name: "Tìm kiếm sản phẩm" });
+    const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+    for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect(search).toBeVisible();
+        // The search field has its own full-width row under the brand.
+        expect((await search.boundingBox())!.width).toBeGreaterThan(width * 0.7);
+        const tall = (await bar.boundingBox())!.height;
+        expect(tall).toBeLessThanOrEqual(100);
+        const before = (await heading.boundingBox())!.y;
+        await page.evaluate(() => window.scrollTo(0, 300));
+        await expect(search).toBeHidden();
+        expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(60);
+        expect((await bar.boundingBox())!.height).toBeLessThan(tall);
+        // Collapsing must not move the page content under the reader.
+        expect((await heading.boundingBox())!.y).toBeCloseTo(before - 300, 0);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect(search).toBeVisible();
+    }
+});
+
 test("auth dialog supports keyboard, shows passwords and returns focus", async ({
     page,
 }) => {

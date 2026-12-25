@@ -105,8 +105,6 @@ h2 {
     .browse-filter-button:hover,
     .button.secondary:hover:not(:disabled),
     .status-filters [data-slot="toggle-group-item"]:not([data-state="on"], [aria-pressed="true"]):hover,
-    .home-categories a:hover,
-    .home-shortcut:hover,
     .header-community-item:hover:not(:disabled),
     .plain-button:hover {
         background: color-mix(in srgb, var(--surface) 100%, transparent);
@@ -124,13 +122,6 @@ h2 {
         color: color-mix(in srgb, var(--brand-strong), var(--foreground) 25%);
         text-decoration: underline;
     }
-    .header-nav a:hover {
-        opacity: 1;
-        background: rgb(0 0 0 / 6%);
-    }
-    :root[data-theme="dark"] .header-nav a:hover {
-        background: rgb(255 255 255 / 10%);
-    }
 }
 .header-account-menu :is(a, .header-account-menu__logout)[data-highlighted] {
     background: var(--state-hover);
@@ -145,9 +136,7 @@ h2 {
 .tabs button,
 .tabs a,
 .browse-filter-button,
-.header-nav a,
 .header-community-item,
-.home-shortcut,
 button[data-slot] {
     transition:
         background-color var(--dur-fast) ease,
@@ -177,25 +166,19 @@ button[data-slot]:active:not(:disabled) {
 
 /* ---------- Liquid glass: floating surfaces only ---------- */
 .header-account-menu,
-.notification-menu,
 dialog.dialog,
 .live-region,
 .product-card .product-condition,
-.product-card .product-photo-count,
-.mobile-glass-nav .mobile-glass-tabs,
-.mobile-glass-nav .mobile-glass-search {
+.product-card .product-photo-count {
     background: var(--glass-bg-solid);
     border: 1px solid var(--glass-line);
     box-shadow: var(--glass-highlight), var(--glass-shadow);
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .header-account-menu,
-    .notification-menu,
     dialog.dialog,
     .product-card .product-condition,
-    .product-card .product-photo-count,
-    .mobile-glass-nav .mobile-glass-tabs,
-    .mobile-glass-nav .mobile-glass-search {
+    .product-card .product-photo-count {
         background: var(--glass-bg);
         -webkit-backdrop-filter: var(--glass-filter);
         backdrop-filter: var(--glass-filter);
@@ -214,12 +197,9 @@ dialog.dialog,
 }
 @media (prefers-reduced-transparency: reduce) {
     .header-account-menu,
-    .notification-menu,
     dialog.dialog,
     .product-card .product-condition,
     .product-card .product-photo-count,
-    .mobile-glass-nav .mobile-glass-tabs,
-    .mobile-glass-nav .mobile-glass-search,
     .live-region {
         background: var(--surface);
         -webkit-backdrop-filter: none;

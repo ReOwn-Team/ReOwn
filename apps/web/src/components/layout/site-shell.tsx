@@ -66,6 +66,14 @@ export function Header() {
     const [accountOpen, setAccountOpen] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
     const [logoutError, setLogoutError] = useState("");
+    const [scrolled, setScrolled] = useState(false);
+    useEffect(() => {
+        // 48px is the mobile search row plus its gap (mobile-navigation.css).
+        const update = () => setScrolled(window.scrollY >= 48);
+        update();
+        window.addEventListener("scroll", update, { passive: true });
+        return () => window.removeEventListener("scroll", update);
+    }, []);
     const hoverOpened = useRef(false);
     const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(
@@ -109,7 +117,7 @@ export function Header() {
         setQuery(null);
     }
     return (
-        <header className="site-header">
+        <header className="site-header" data-scrolled={scrolled || undefined}>
             <div className="container header-top">
                 <button
                     className="header-menu-button"
@@ -124,11 +132,6 @@ export function Header() {
                     onClick={(event) => setMenuTrigger(event.currentTarget)}
                 >
                     <Menu aria-hidden="true" />
-                    {unread > 0 && (
-                        <span className="unread-badge unread-badge--dot" aria-hidden="true">
-                            {unreadLabel(unread)}
-                        </span>
-                    )}
                 </button>
                 <Link
                     href="/"
