@@ -4,6 +4,7 @@ import {
     ForbiddenException,
     HttpException,
     Injectable,
+    Logger,
     NotFoundException,
     Optional,
 } from "@nestjs/common";
@@ -89,6 +90,8 @@ const ORDER_NOTICE: Record<OrderAction, { title: string; body: string }> = {
 
 @Injectable()
 export class OrdersService {
+    private readonly logger = new Logger(OrdersService.name);
+
     constructor(
         private readonly prisma: PrismaService,
         private readonly moderation: ModerationService,
@@ -213,11 +216,18 @@ export class OrdersService {
             orderBy: { productId: "asc" },
             take: SWEEP_BATCH,
         });
-        for (const { productId } of stale)
-            await this.prisma.$transaction(async (tx) => {
-                await lockProduct(tx, productId);
-                await this.releaseExpired(tx, productId, now);
-            });
+        // One transaction per listing, so a failing row does not block the rest.
+        for (const { productId } of stale) {
+            try {
+                await this.prisma.$transaction(async (tx) => {
+                    await lockProduct(tx, productId);
+                    await this.releaseExpired(tx, productId, now);
+                });
+            } catch {
+                // Driver errors can carry personal data; log no detail.
+                this.logger.warn("Release of one expired reservation failed");
+            }
+        }
     }
 
     private audit(

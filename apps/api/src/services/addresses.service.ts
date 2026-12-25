@@ -2,6 +2,7 @@ import {
     ConflictException,
     Injectable,
     NotFoundException,
+    UnauthorizedException,
     UnprocessableEntityException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -68,7 +69,12 @@ export class AddressesService {
         try {
             return await this.prisma.$transaction(async (tx) => {
                 // Serializes one user's inserts so the limit holds.
-                await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+                const [user] = await tx.$queryRaw<
+                    { status: string }[]
+                >`SELECT status FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+                // Re-read under the lock: deletion may have won the race.
+                if (user?.status !== "active")
+                    throw new UnauthorizedException("Account is not active");
                 const count = await tx.address.count({ where: { userId } });
                 if (count >= MAX_ADDRESSES_PER_USER)
                     throw new UnprocessableEntityException(

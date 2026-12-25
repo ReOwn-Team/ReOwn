@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { Logger } from "@nestjs/common";
 import type { Request } from "express";
 import { ListingExpiryJob } from "../../../src/maintenance/listing-expiry.job";
 import { ListingAlertsService } from "../../../src/notifications/listing-alerts.service";
@@ -188,6 +189,23 @@ describe("ListingExpiryJob", () => {
         expect(prisma.auditLog.create).toHaveBeenCalledWith({
             data: expect.objectContaining({ action: "listing.expired", entityId: id }),
         });
+    });
+
+    it("keeps going after one listing fails", async () => {
+        const { prisma, job: j } = job(true, [{ id: "bad" }, { id }]);
+        prisma.product.updateMany
+            .mockResolvedValueOnce({ count: 0 })
+            .mockRejectedValueOnce(new Error("bad row"));
+        const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+        try {
+            await j.run(now);
+            expect(prisma.auditLog.create).toHaveBeenCalledWith({
+                data: expect.objectContaining({ entityId: id }),
+            });
+            expect(warn).toHaveBeenCalledTimes(1);
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     it("records nothing when a renewal got there first", async () => {

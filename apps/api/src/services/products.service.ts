@@ -8,6 +8,7 @@ import {
     Optional,
     HttpException,
     NotFoundException,
+    UnauthorizedException,
 } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { makeProductSlug } from "./product-slug";
@@ -475,6 +476,15 @@ export class ProductsService {
             const row = await this.prisma.$transaction(
                 async (tx) => {
                     let current: Row | null = null;
+                    // Lock order: user before product. Holds off account
+                    // deletion until the listing is written.
+                    const [seller] = await tx.$queryRaw<
+                        { status: string }[]
+                    >`SELECT status FROM users WHERE id = ${sellerId}::uuid FOR SHARE`;
+                    if (seller?.status !== "active")
+                        throw new UnauthorizedException(
+                            "Account is not active",
+                        );
                     if (editingId) {
                         await tx.$queryRaw`SELECT id FROM products WHERE id = ${editingId}::uuid FOR UPDATE`;
                         current = await tx.product.findFirst({
