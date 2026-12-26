@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { SparklesText } from "@/components/primitives/sparkles-text";
 import "./team.css";
 
 export const metadata: Metadata = {
@@ -58,17 +57,9 @@ export default function TeamPage() {
                 <span aria-current="page">Đội ngũ ReOwn</span>
             </nav>
 
-            <SparklesText
-                as="h1"
-                id="team-heading"
-                className="team-mark"
-                colors={{ first: "#e67e22", second: "#f6c453" }}
-            >
-                Đội Ngũ ReOwn
-            </SparklesText>
-
             <section className="team-roster" aria-labelledby="team-heading">
                 <header className="team-intro">
+                    <h1 id="team-heading">Đội ngũ ReOwn</h1>
                     <p>
                         Gặp năm thành viên đang xây dựng ReOwn, nơi đồ cũ tìm
                         thấy giá trị mới.
@@ -76,16 +67,8 @@ export default function TeamPage() {
                 </header>
 
                 <ul className="team-members">
-                    {members.map((member, index) => (
-                        <li
-                            className="team-member"
-                            key={member.name}
-                            style={
-                                {
-                                    "--team-index": index,
-                                } as React.CSSProperties
-                            }
-                        >
+                    {members.map((member) => (
+                        <li className="team-member" key={member.name}>
                             <Image
                                 src={member.portrait}
                                 alt=""

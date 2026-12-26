@@ -52,24 +52,26 @@ export default async function HelpPage({
   const { topic } = await searchParams;
   const selected = topics.find((t) => t.id === topic);
   return (
-    <div className="container page">
+    <div className="container page help-page">
       <div>
         <h1>{selected?.title ?? "Trung tâm trợ giúp"}</h1>
         <p className="muted">Thông tin dành cho bản trải nghiệm ReOwn.</p>
       </div>
       <div className="two-column">
-        <div className="stack">
-          {(selected ? [selected] : topics).map((t) => (
-            <section className="panel" key={t.id}>
+        <article>
+          {selected ? (
+            <p>{selected.text}</p>
+          ) : topics.map((t) => (
+            <section key={t.id}>
               <h2>{t.title}</h2>
               <p>{t.text}</p>
             </section>
           ))}
-        </div>
-        <nav className="panel stack" aria-label="Chủ đề trợ giúp">
+        </article>
+        <nav aria-label="Chủ đề trợ giúp">
+          {selected && <Link href="/help">Tất cả chủ đề</Link>}
           {topics.map((t) => (
             <Link
-              className="text-link"
               key={t.id}
               href={`/help?topic=${t.id}`}
               aria-current={selected?.id === t.id ? "page" : undefined}

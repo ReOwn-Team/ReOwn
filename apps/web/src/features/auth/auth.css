@@ -16,9 +16,11 @@ dialog.auth-dialog {
     border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
     border-radius: 50%;
 }
-.auth-dialog > .dialog-content > .dialog-close:hover {
-    background: var(--surface);
-    border-color: var(--control-border);
+@media (hover: hover) and (pointer: fine) {
+    .auth-dialog > .dialog-content > .dialog-close:hover {
+        background: var(--surface);
+        border-color: var(--control-border);
+    }
 }
 .auth-mobile-brand {
     display: none;
@@ -53,7 +55,7 @@ dialog.auth-dialog {
     background: var(--background);
 }
 .auth-tabs button {
-    min-height: 40px;
+    min-height: 44px;
     border: 1px solid transparent;
     border-radius: 8px;
     background: transparent;
@@ -66,8 +68,10 @@ dialog.auth-dialog {
         background 150ms ease,
         color 150ms ease;
 }
-.auth-tabs button:hover:not(:disabled) {
-    color: var(--foreground);
+@media (hover: hover) and (pointer: fine) {
+    .auth-tabs button:hover:not(:disabled) {
+        color: var(--foreground);
+    }
 }
 .auth-tabs [aria-pressed="true"] {
     background: var(--surface);
@@ -104,8 +108,10 @@ dialog.auth-dialog {
     background: var(--header-brand);
     color: var(--on-header-brand);
 }
-.auth-body .button.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--header-brand), black 8%);
+@media (hover: hover) and (pointer: fine) {
+    .auth-body .button.primary:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--header-brand), black 8%);
+    }
 }
 .auth-body form.stack {
     gap: 16px;
@@ -159,8 +165,10 @@ dialog.auth-dialog {
     background: none;
     color: var(--muted);
 }
-.password-control button:hover {
-    color: var(--foreground);
+@media (hover: hover) and (pointer: fine) {
+    .password-control button:hover {
+        color: var(--foreground);
+    }
 }
 .auth-link {
     border: 0;
@@ -175,10 +183,12 @@ dialog.auth-dialog {
     align-self: flex-end;
     margin-block: -8px;
 }
-.auth-link:hover,
-.otp-actions .text-link:hover:not(:disabled) {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+    .auth-link:hover,
+    .otp-actions .text-link:hover:not(:disabled) {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
 }
 .auth-body .auth-demo {
     display: flex;
@@ -197,8 +207,8 @@ dialog.auth-dialog {
 }
 .auth-visual {
     padding: 48px 36px 32px;
-    background: var(--brand-soft);
-    border-left: 1px solid var(--border);
+    background: var(--brand);
+    color: var(--on-brand);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -206,23 +216,18 @@ dialog.auth-dialog {
     min-width: 0;
 }
 .auth-brand {
-    width: 156px;
+    width: 136px;
+    filter: brightness(0);
     height: auto;
     align-self: flex-start;
 }
 .auth-visual h2 {
     margin: 0;
     padding: 0;
-    font-size: clamp(30px, 3vw, 38px);
-    font-weight: 650;
-    letter-spacing: -0.045em;
+    font-size: clamp(30px, 3.4vw, 44px);
+    font-weight: 700;
+    letter-spacing: -0.04em;
     line-height: 1.2;
-}
-.auth-visual-copy p {
-    margin: 16px 0 0;
-    font-size: 14px;
-    line-height: 1.65;
-    color: var(--muted);
 }
 .auth-illustration {
     margin: 0;
@@ -233,19 +238,6 @@ dialog.auth-dialog {
     aspect-ratio: 3 / 2;
     border-radius: 14px;
     object-fit: cover;
-}
-.auth-illustration figcaption {
-    margin-top: 12px;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--muted);
-}
-.auth-visual-footer {
-    margin: 0;
-    padding-top: 20px;
-    border-top: 1px solid var(--border);
-    font-size: 12px;
-    color: var(--muted);
 }
 .otp-symbol {
     display: grid;

@@ -672,11 +672,6 @@ function AuthForm({
                             <br />
                             Khởi đầu mới.
                         </h2>
-                        <p>
-                            Tìm món đồ bạn cần.
-                            <br />
-                            Trao tiếp món đồ bạn yêu.
-                        </p>
                     </div>
                     <figure className="auth-illustration">
                         <Image
@@ -686,13 +681,7 @@ function AuthForm({
                             height={400}
                             sizes="(max-width: 767px) 1px, 320px"
                         />
-                        <figcaption>
-                            Một món đồ cũ. Thêm nhiều giá trị mới.
-                        </figcaption>
                     </figure>
-                    <p className="auth-visual-footer">
-                        Mua thông minh · Bán dễ dàng
-                    </p>
                 </aside>
             </div>
             {captchaVisible && (
