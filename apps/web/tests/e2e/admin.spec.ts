@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import {
     completeOtp,
     expect,
@@ -404,6 +405,15 @@ test("admin shell displays API statistics and navigates reviews and users", asyn
             `admin users at ${width}px`,
         ).toBeLessThanOrEqual(0);
     }
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    const details = page.getByRole("button", { name: `Xem chi tiết ${testUser.id}` });
+    await expect(details).toBeInViewport({ ratio: 1 });
+    const contrast = await new AxeBuilder({ page })
+        .include(".admin-users")
+        .withRules(["color-contrast"])
+        .analyze();
+    expect(contrast.violations).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath("admin-users-dark.png") });
     expect(requests).toEqual(
         expect.arrayContaining([
             "/api/admin/product-reviews",

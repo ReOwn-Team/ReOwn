@@ -2,7 +2,7 @@
     max-width: 1200px;
     margin: 0 auto;
     padding: 32px 16px;
-    color: var(--text, #242821);
+    color: var(--foreground);
 }
 .admin-users__header h1 {
     margin: 0 0 8px;
@@ -11,7 +11,7 @@
 }
 .admin-users__header p {
     margin: 0;
-    color: var(--muted, #62675e);
+    color: var(--muted);
 }
 .admin-users__filters {
     display: flex;
@@ -35,10 +35,10 @@
 .admin-users select,
 .admin-users button {
     min-height: 44px;
-    border: 1px solid var(--control-border, #85897e);
+    border: 1px solid var(--control-border);
     border-radius: 10px;
     padding: 9px 12px;
-    background: var(--surface, #fff);
+    background: var(--surface);
     color: inherit;
     font: inherit;
 }
@@ -51,22 +51,24 @@
     cursor: pointer;
     font-weight: 600;
 }
-.admin-users button:hover:not(:disabled) {
-    background: var(--brand-soft, #fbeee6);
+@media (hover: hover) and (pointer: fine) {
+    .admin-users button:hover:not(:disabled) {
+        background: var(--brand-soft);
+    }
 }
 .admin-users button:disabled {
     cursor: not-allowed;
     opacity: 0.55;
 }
 .admin-users :is(button, input, select):focus-visible {
-    outline: 3px solid var(--focus, #2459a6);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
 }
 .admin-users__table-wrap {
     overflow-x: auto;
-    border: 1px solid var(--border, #e4e0d7);
+    border: 1px solid var(--border);
     border-radius: 14px;
-    background: var(--surface, #fff);
+    background: var(--surface);
 }
 .admin-users table {
     width: 100%;
@@ -82,19 +84,19 @@
 .admin-users th,
 .admin-users td {
     padding: 14px 16px;
-    border-top: 1px solid var(--border, #e4e0d7);
+    border-top: 1px solid var(--border);
     vertical-align: middle;
     overflow-wrap: anywhere;
 }
 .admin-users thead th {
-    color: var(--muted, #62675e);
+    color: var(--muted);
     font-size: 14px;
     font-weight: 600;
 }
 
 .admin-users__status {
     display: inline-block;
-    border: 1px solid var(--border, #e4e0d7);
+    border: 1px solid var(--border);
     border-radius: 999px;
     padding: 4px 10px;
     font-size: 14px;
@@ -110,9 +112,9 @@
 }
 .admin-users__feedback {
     padding: 16px;
-    border: 1px solid var(--border, #e4e0d7);
+    border: 1px solid var(--border);
     border-radius: 14px;
-    background: var(--surface, #fff);
+    background: var(--surface);
 }
 .admin-users__feedback p {
     margin: 0 0 12px;
@@ -121,9 +123,9 @@
 .admin-users__detail {
     margin-top: 32px;
     padding: 24px;
-    border: 1px solid var(--border, #e4e0d7);
+    border: 1px solid var(--border);
     border-radius: 14px;
-    background: var(--surface, #fff);
+    background: var(--surface);
     overflow-wrap: anywhere;
 }
 
@@ -162,7 +164,7 @@
     margin: 24px 0;
 }
 .admin-users__facts dt {
-    color: var(--muted, #62675e);
+    color: var(--muted);
     font-size: 14px;
 }
 .admin-users__facts dd {
@@ -174,11 +176,11 @@
     margin: 24px 0 0;
 }
 .admin-users__history > li {
-    border-top: 1px solid var(--border, #e4e0d7);
+    border-top: 1px solid var(--border);
     padding: 20px 0;
 }
 .admin-users__history-heading span {
-    color: var(--muted, #62675e);
+    color: var(--muted);
     font-size: 14px;
 }
 .admin-users__assets {

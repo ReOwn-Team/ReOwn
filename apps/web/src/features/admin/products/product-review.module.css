@@ -250,13 +250,9 @@
     gap: 10px;
 }
 .screen button.primary {
-    border-color: var(--brand-strong);
-    background: var(--brand-strong);
-    color: #fff;
-}
-:global(:root[data-theme="dark"]) .screen button.primary {
-    border-color: var(--header-brand);
-    background: var(--header-brand);
+    border-color: var(--brand);
+    background: var(--brand);
+    color: var(--on-brand);
 }
 .error {
     padding: 12px 14px;

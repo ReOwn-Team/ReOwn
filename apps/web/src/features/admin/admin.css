@@ -1,44 +1,12 @@
 .admin-shell {
-    --admin-ink: #242821;
-    --admin-muted: #62675e;
-    --admin-line: #e4e0d7;
-    --admin-ground: #f7f6f2;
-    --admin-panel: #ffffff;
-    --admin-active: #eeeae2;
-    --admin-accent: #b84b22;
-    --admin-positive: #296044;
-    --admin-nav-ink: #4d554e;
-    --admin-hover: #efeee9;
-    --admin-avatar-bg: #e7ece5;
-    --admin-avatar-ink: #36533f;
-    --admin-ctl-line: #c9c8c1;
-    --admin-ctl-hover-line: #9d9c95;
-    --admin-ctl-hover-bg: #f8f7f3;
-    --admin-track: #ebe9e2;
-    --admin-sel-line: #c98969;
-    --admin-sel-bg: #f9ece5;
-    --admin-input-line: #bab9b1;
-    --admin-row-line: #efede7;
-    --admin-chip-line: #d6d5ce;
-    --admin-img-bg: #f3f1ec;
-    display: flex;
-    min-height: 100dvh;
-    background: var(--admin-ground);
-    color: var(--admin-ink);
-}
-:root[data-theme="dark"] .admin-shell {
     --admin-ink: var(--foreground);
     --admin-muted: var(--muted);
     --admin-line: var(--border);
     --admin-ground: var(--background);
     --admin-panel: var(--surface);
-    --admin-active: var(--surface-muted);
     --admin-accent: var(--brand-strong);
-    --admin-positive: var(--success);
     --admin-nav-ink: var(--muted);
     --admin-hover: var(--surface-muted);
-    --admin-avatar-bg: color-mix(in srgb, var(--success) 18%, var(--surface));
-    --admin-avatar-ink: var(--success);
     --admin-ctl-line: var(--control-border);
     --admin-ctl-hover-line: var(--muted);
     --admin-ctl-hover-bg: var(--surface-muted);
@@ -49,6 +17,10 @@
     --admin-row-line: var(--border);
     --admin-chip-line: var(--border);
     --admin-img-bg: var(--surface-muted);
+    display: flex;
+    min-height: 100dvh;
+    background: var(--admin-ground);
+    color: var(--admin-ink);
 }
 
 .admin-sidebar {
@@ -59,7 +31,9 @@
     flex-direction: column;
     width: 232px;
     height: 100dvh;
-    padding: 24px 12px 18px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: calc(24px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom));
     border-right: 1px solid var(--admin-line);
     background: var(--admin-ground);
 }
@@ -117,13 +91,15 @@
     font-weight: 500;
     text-decoration: none;
 }
-.admin-nav a:hover {
-    background: var(--admin-hover);
-    color: var(--admin-ink);
+@media (hover: hover) and (pointer: fine) {
+    .admin-nav a:hover {
+        background: var(--admin-hover);
+        color: var(--admin-ink);
+    }
 }
 .admin-nav a[aria-current="page"] {
-    background: var(--admin-active);
-    color: var(--admin-ink);
+    background: var(--brand-soft);
+    color: var(--brand-strong);
     font-weight: 650;
 }
 .admin-sidebar-bottom {
@@ -161,8 +137,8 @@
     height: 36px;
     place-items: center;
     border-radius: 50%;
-    background: var(--admin-avatar-bg);
-    color: var(--admin-avatar-ink);
+    background: var(--brand-soft);
+    color: var(--brand-strong);
     font-weight: 700;
 }
 .admin-back {
@@ -174,8 +150,10 @@
     font-size: 13px;
     text-decoration: none;
 }
-.admin-back:hover {
-    color: var(--admin-ink);
+@media (hover: hover) and (pointer: fine) {
+    .admin-back:hover {
+        color: var(--admin-ink);
+    }
 }
 
 .admin-workspace {
@@ -263,11 +241,13 @@
     font-weight: 600;
     cursor: pointer;
 }
-.admin-refresh:hover,
-.admin-content .admin-users button:hover:not(:disabled),
-.admin-content .kyc-review-page button:hover:not(:disabled) {
-    border-color: var(--admin-ctl-hover-line);
-    background: var(--admin-ctl-hover-bg);
+@media (hover: hover) and (pointer: fine) {
+    .admin-refresh:hover,
+    .admin-content .admin-users button:hover:not(:disabled),
+    .admin-content .kyc-review-page button:hover:not(:disabled) {
+        border-color: var(--admin-ctl-hover-line);
+        background: var(--admin-ctl-hover-bg);
+    }
 }
 
 .admin-metrics {
@@ -395,9 +375,11 @@
 .admin-actions > a > svg {
     color: var(--admin-muted);
 }
-.admin-actions > a:hover strong {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+    .admin-actions > a:hover strong {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
 }
 .admin-action-icon {
     display: none;
@@ -467,8 +449,10 @@
     border-color: transparent;
     border-radius: 8px;
 }
-.admin-content .kyc-queue button:hover {
-    border-color: var(--admin-line);
+@media (hover: hover) and (pointer: fine) {
+    .admin-content .kyc-queue button:hover {
+        border-color: var(--admin-line);
+    }
 }
 .admin-content .kyc-queue button[aria-current="true"] {
     border-color: var(--admin-sel-line);
@@ -521,8 +505,12 @@
     border-radius: 12px;
     box-shadow: none;
 }
-.admin-content .admin-users table {
-    min-width: 760px;
+.admin-users tr > :last-child {
+    position: sticky;
+    right: 0;
+    white-space: nowrap;
+    background: var(--surface);
+    box-shadow: -1px 0 var(--border);
 }
 .admin-content .admin-users caption {
     padding: 16px 18px 10px;
@@ -685,7 +673,8 @@
         gap: 14px;
         margin-bottom: 20px;
     }
-    .admin-page-heading {
+    .admin-page-heading,
+    .admin-users__header {
         flex-direction: column;
     }
     .admin-page-heading h1,
