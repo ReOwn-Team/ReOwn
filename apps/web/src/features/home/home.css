@@ -873,3 +873,56 @@
     background: var(--brand-soft);
     border-color: color-mix(in srgb, var(--brand) 30%, var(--border));
 }
+
+.home-page {
+    gap: 40px;
+}
+.home-banner-copy h1 {
+    font-size: clamp(30px, 2.8vw, 40px);
+    line-height: 1.2;
+    text-wrap: balance;
+}
+.home-banner-copy > a {
+    min-height: 44px;
+    font-size: 13px;
+}
+.home-banner-image::before {
+    display: none;
+}
+.home-banner-image > img {
+    transform: none;
+    border: 0;
+    border-radius: 12px;
+}
+.home-shortcut img,
+.study-shortcut img {
+    transform: none;
+    border: 0;
+}
+.home-marketplace-section {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    gap: 16px;
+}
+.home-price-shelf {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding-inline: 0;
+}
+.home-marketplace-section h2,
+.home-price-shelf h2 {
+    font-size: clamp(22px, 2vw, 26px);
+}
+.home-footnote {
+    max-width: 85ch;
+    font-size: 12px;
+    line-height: 1.6;
+}
+@media (max-width: 767px) {
+    .home-page { gap: 28px; }
+    .home-banner-copy h1 { font-size: clamp(21px, 6vw, 28px); }
+    .home-footnote { font-size: 11px; }
+}

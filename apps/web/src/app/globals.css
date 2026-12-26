@@ -2432,3 +2432,12 @@ main ul:not([class]) {
         padding-bottom: calc(96px + env(safe-area-inset-bottom));
     }
 }
+
+:root[data-theme="dark"] .home-banner-copy > a {
+    background: var(--foreground);
+    color: var(--background);
+}
+:root[data-theme="dark"] .home-category-options [data-state="on"] {
+    background: var(--foreground);
+    color: var(--background);
+}

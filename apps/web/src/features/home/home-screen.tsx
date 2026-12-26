@@ -124,9 +124,6 @@ export function HomeScreen() {
                 </aside>
                 <div className="home-banner">
                     <div className="home-banner-copy">
-                        <p className="home-banner-label">
-                            Sẵn sàng cho kỳ học mới
-                        </p>
                         <h1 id="hero-heading">
                             Đồ bạn cần.
                             <br />
@@ -240,7 +237,11 @@ export function HomeScreen() {
                         lọc
                     </Link>
                 </div>
-                <NewProductsTrack key={category} items={visible} />
+                {visible.length ? (
+                    <NewProductsTrack key={category} items={visible} />
+                ) : (
+                    <p role="status">Chưa có sản phẩm trong danh mục này.</p>
+                )}
                 <p className="small muted home-footnote">
                     * Mức thanh toán mỗi tháng là ước tính từ giá sản phẩm, chưa
                     gồm phí (nếu có). Lịch thanh toán chi tiết được hiển thị khi
