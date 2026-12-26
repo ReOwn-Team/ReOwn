@@ -149,10 +149,7 @@ export function BrowseScreen() {
       </nav>
       <div>
         <h1>{recentlyViewed ? "Đã xem gần đây" : "Tìm món đồ hợp với bạn."}</h1>
-        <p className="muted">
-          Đồ dùng còn tốt, mức giá dễ chịu. Khám phá những món đồ đang chờ chủ
-          mới.
-        </p>
+        <p className="muted">Chọn danh mục và mức giá để tìm món phù hợp.</p>
       </div>
       <button
         type="button"

@@ -967,3 +967,51 @@
 :root[data-theme="dark"] .product-seller-rating svg {
   color: #f0b44a;
 }
+
+.product-page {
+    padding-block: 24px 64px;
+    gap: 32px;
+}
+.product-overview > .product-media,
+.product-overview > .product-purchase {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+.product-gallery {
+    border-radius: 16px;
+}
+.product-purchase {
+    gap: 16px;
+    padding-top: 8px;
+}
+.product-purchase h1 {
+    max-width: 18ch;
+    font-size: clamp(24px, 3vw, 34px);
+    font-weight: 650;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+.product-heading-meta > a {
+    border-radius: 5px;
+}
+.product-buying-facts {
+    padding-block: 16px;
+    border-block: 1px solid var(--border);
+}
+.product-actions {
+    padding-top: 8px;
+}
+.product-order-button {
+    min-height: 48px;
+    border-radius: 8px;
+}
+.product-overview > .product-seller,
+.product-overview > .product-information {
+    border-radius: 16px;
+}
+@media (max-width: 767px) {
+    .product-page { padding-block: 16px 40px; }
+    .product-purchase h1 { font-size: 26px; }
+}

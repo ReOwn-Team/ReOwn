@@ -202,3 +202,20 @@
 .account-workspace .account-nav a.active {
     background: transparent;
 }
+
+@media (min-width: 1024px) {
+    .account-workspace { gap: 40px; }
+    .account-sidebar {
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+    }
+}
+.account-workspace .account-nav a {
+    font-size: 14px;
+}
+.account-workspace .account-sidebar-actions {
+    margin-top: 16px;
+    padding-top: 16px;
+}

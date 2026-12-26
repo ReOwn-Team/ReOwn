@@ -421,3 +421,44 @@
     scroll-margin-bottom: 130px;
   }
 }
+
+/* Checkout keeps editing separate from the final order summary. */
+.purchase-checkout .purchase-heading {
+  gap: 12px;
+}
+.purchase-checkout .purchase-heading h1 {
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.purchase-checkout .purchase-form-sections {
+  gap: 0;
+  padding: 8px 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.purchase-checkout .purchase-form-sections > .purchase-card {
+  padding: 24px 0;
+  border-radius: 0;
+  background: transparent;
+}
+.purchase-checkout .purchase-form-sections > .purchase-card + .purchase-card {
+  border-top: 1px solid var(--border);
+}
+.purchase-checkout .purchase-card h2 {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.purchase-checkout .purchase-summary {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.purchase-checkout .purchase-total b {
+  color: var(--brand-strong);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .purchase-checkout .purchase-form-sections { padding-inline: 20px; }
+  .purchase-checkout .purchase-form-sections > .purchase-card { padding-block: 20px; }
+}

@@ -332,3 +332,36 @@
         font-size: 16px;
     }
 }
+
+.profile-panel { gap: 24px; }
+.profile-identity {
+    background: var(--brand-soft);
+    border: 0;
+    border-radius: 16px;
+}
+.profile-identity-copy h2 {
+    font-size: clamp(23px, 2vw, 28px);
+    font-weight: 700;
+}
+.profile-sections { gap: 28px; }
+.profile-verification {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 24px 0;
+}
+.profile-section-heading h2 { font-size: 19px; }
+@container account-content (max-width: 700px) {
+    .profile-verification { padding: 0; }
+}
+@media (max-width: 767px) {
+    .profile-panel { gap: 20px; }
+    .profile-identity { padding: 22px 20px; }
+}
+:root[data-theme="dark"] .profile-save .button.primary {
+    background: var(--brand);
+    color: var(--on-brand);
+}
+:root[data-theme="dark"] .profile-save .button.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--brand) 88%, white);
+}
