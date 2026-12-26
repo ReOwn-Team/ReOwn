@@ -53,18 +53,15 @@ function SalesContent() {
         sale?.product ?? store.catalog.find((p) => p.id === sale?.productId);
     return (
         <div className="container page sales-page">
-            <p className="muted">
-                Phản hồi đơn mới và theo dõi những món đồ bạn đang gửi đi.
-            </p>
-            <div className="action-row">
+            <header className="section-heading">
+                <h1>Đơn bán</h1>
                 <Link className="button secondary" href="/listings">
                     Quản lý tin đăng
                 </Link>
-                <span className="button current-section">Đơn bán</span>
-            </div>
+            </header>
             <div className="sales-stats">
                 {["Chờ xác nhận", "Chuẩn bị hàng", "Đang giao"].map((value) => (
-                    <div className="panel" key={value}>
+                    <div key={value}>
                         <b>
                             {
                                 store.sales.filter((s) => s.status === value)
@@ -203,7 +200,7 @@ function SalesContent() {
                     </div>
                 </>
             ) : (
-                <EmptyState title="Bạn chưa có đơn bán">
+                <EmptyState title="Bạn chưa có đơn bán" action={null}>
                     Các đơn mới sẽ xuất hiện tại đây.
                 </EmptyState>
             )}

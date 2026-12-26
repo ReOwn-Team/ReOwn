@@ -295,7 +295,7 @@ function SellForm({ editingId }: { editingId: string | null }) {
     if (existing?.status === "Đã bán")
         return (
             <div className="container page">
-                <EmptyState title="Tin đã bán không thể chỉnh sửa">
+                <EmptyState title="Tin đã bán không thể chỉnh sửa" action={null}>
                     <Link href="/listings">Về quản lý tin đăng</Link>
                 </EmptyState>
             </div>
@@ -303,7 +303,10 @@ function SellForm({ editingId }: { editingId: string | null }) {
     if (editingId && !existing)
         return (
             <div className="container page">
-                <EmptyState title="Không tìm thấy tin đăng">
+                <EmptyState
+                    title="Không tìm thấy tin đăng"
+                    action={<Link className="button secondary" href="/listings">Về quản lý tin đăng</Link>}
+                >
                     {requestError ||
                         "Tin không tồn tại hoặc không thuộc tài khoản của bạn."}
                 </EmptyState>
@@ -554,12 +557,7 @@ function SellForm({ editingId }: { editingId: string | null }) {
                                     </label>
                                 )}
                             </div>
-                            <div className="action-row">
-                                <p className="small muted">
-                                    Ảnh đầu tiên là ảnh bìa. Tối đa 6 ảnh, mỗi
-                                    ảnh 5MB.
-                                </p>
-                            </div>
+                            <p className="small muted">Ảnh đầu tiên là ảnh bìa.</p>
                             {error("images")}
                             {imageError && (
                                 <p className="error" role="alert">

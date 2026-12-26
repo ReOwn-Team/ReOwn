@@ -32,24 +32,20 @@ test("all screens fit the responsive matrix and local assets render", async ({
         "/sales",
         "/account",
         "/saved",
+        "/help?topic=buy",
+        "/team",
         "/sellers/Minh%20Anh",
     ];
-    const accountListRoutes = new Set([
-        "/account",
-        "/orders",
-        "/listings",
-        "/sales",
-    ]);
     for (const width of widths) {
         await page.setViewportSize({ width, height: 900 });
         for (const route of routes) {
             await page.goto(route);
             const main = page.getByRole("main");
-            if (accountListRoutes.has(route))
+            if (route === "/account")
                 await expect(main.locator("h1:not(.sr-only)")).toHaveCount(0);
             else
                 await expect(
-                    main.getByRole("heading", { level: 1 }),
+                    main.locator("h1:not(.sr-only)"),
                 ).toBeVisible();
             await page.evaluate(() => document.fonts.ready);
             expect(

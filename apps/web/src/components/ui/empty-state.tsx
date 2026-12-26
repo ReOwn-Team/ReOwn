@@ -8,19 +8,23 @@ export function EmptyState({
   title,
   children,
   icon: Icon = PackageOpen,
+  action = (
+    <Link className="button primary" href="/browse">
+      Khám phá sản phẩm <ArrowRight size={16} />
+    </Link>
+  ),
 }: {
   title: string;
   children: ReactNode;
   icon?: LucideIcon;
+  action?: ReactNode;
 }) {
   return (
     <div className="empty-state">
       <Icon size={36} strokeWidth={1.5} aria-hidden="true" />
       <h2>{title}</h2>
       <p className="muted">{children}</p>
-      <Link className="button primary" href="/browse">
-        Khám phá sản phẩm <ArrowRight size={16} />
-      </Link>
+      {action}
     </div>
   );
 }

@@ -246,8 +246,10 @@
     background: var(--header-brand);
     color: var(--on-header-brand);
 }
-.profile-save .button.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--header-brand), black 8%);
+@media (hover: hover) and (pointer: fine) {
+    .profile-save .button.primary:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--header-brand), black 8%);
+    }
 }
 .profile-verification .profile-overview {
     display: grid;
@@ -284,7 +286,7 @@
     font-weight: 400;
 }
 .profile-verification .profile-verify {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 4px;
     min-height: 44px;
@@ -299,9 +301,11 @@
     text-align: left;
     cursor: pointer;
 }
-.profile-verification .profile-verify:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+    .profile-verification .profile-verify:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
 }
 @container account-content (max-width: 700px) {
     .profile-sections {

@@ -1,11 +1,7 @@
 .sell-page > .section-heading p {
     margin-bottom: 0;
 }
-.sell-form-sections {
-    gap: 20px;
-}
 .sell-form-sections h2 {
-    font-size: 20px;
     margin: 0;
 }
 .sell-form-sections p {
@@ -13,28 +9,20 @@
 }
 .sell-preview {
     position: sticky;
-    top: 24px;
+    top: var(--sticky-top);
 }
 .sell-preview h2 {
-    font-size: 18px;
     margin-bottom: 0;
-}
-.sell-preview .product-card {
-    width: 281px;
-    max-width: 100%;
-    align-self: center;
-}
-.sell-preview .product-copy {
-    padding-inline: 0;
 }
 .sell-photo-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr));
+    gap: 12px;
 }
 .sell-photo {
     position: relative;
-    aspect-ratio: 220/164;
+    aspect-ratio: 4 / 3;
+    min-height: 140px;
     border-radius: 12px;
     overflow: hidden;
     background: var(--background);
@@ -65,6 +53,7 @@
 .photo-actions button {
     width: 44px;
     height: 44px;
+    flex: none;
     display: grid;
     place-items: center;
     border: 0;
@@ -73,25 +62,23 @@
 }
 .photo-make-cover {
     position: absolute;
-    top: 36px;
+    top: 38px;
     left: 8px;
     border: 0;
     background: var(--surface);
     border-radius: 6px;
-    padding: 4px;
-    font-size: 10px;
+    padding: 8px;
+    min-height: 44px;
+    font-size: 12px;
 }
 .photo-upload {
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 12px;
     align-items: center;
     justify-content: center;
-    min-height: 164px;
     border: 1px dashed var(--control-border);
     border-radius: 12px;
-    background: var(--background);
     color: var(--muted);
     font-size: 12px;
 }
@@ -115,17 +102,10 @@
     padding: 14px 12px;
     font-size: 13px;
 }
-.listing-tips {
-    display: grid;
-    gap: 12px;
-    padding-left: 16px;
-    font-size: 13px;
-    color: var(--muted);
-    margin: 0;
-}
 .listing-card {
     display: grid;
     gap: 20px;
+    border: 1px solid var(--border);
 }
 .listing-card-main {
     display: flex;
@@ -147,9 +127,11 @@
     font-size: 18px;
     font-weight: 600;
 }
-.listing-card-main a:hover {
-    text-decoration: none;
-    color: var(--brand-strong);
+@media (hover: hover) and (pointer: fine) {
+    .listing-card-main a:hover {
+        text-decoration: none;
+        color: var(--brand-strong);
+    }
 }
 .listing-card-main p {
     margin-block: 8px;
@@ -167,22 +149,24 @@
 .listing-card-actions > p {
     margin: 0;
 }
-.current-section {
-    background: var(--foreground);
-    color: var(--background);
-}
 .sales-stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+    padding-block: 16px;
+    border-block: 1px solid var(--border);
 }
 .sales-stats > div {
     display: grid;
-    gap: 8px;
+    gap: 4px;
+    padding-inline: clamp(8px, 2vw, 24px);
+}
+.sales-stats > div + div {
+    border-inline-start: 1px solid var(--border);
 }
 .sales-stats b {
-    font-size: 32px;
+    font-size: 26px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 .sales-stats span {
     color: var(--muted);
@@ -192,23 +176,9 @@
     font-size: 30px;
     font-weight: 600;
 }
-@media (max-width: 1023px) {
-    .sell-preview {
-        position: static;
-    }
-    .sell-preview .product-card {
-        width: 320px;
-    }
-}
 @media (max-width: 767px) {
-    .sell-photo-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
     .sell-conditions {
         grid-template-columns: 1fr;
-    }
-    .photo-actions button {
-        min-width: 44px;
     }
     .listing-card-main {
         flex-wrap: wrap;
@@ -228,26 +198,13 @@
         flex-direction: column;
         align-items: flex-start;
     }
-    .sales-stats {
-        gap: 8px;
-    }
-    .sales-stats .panel {
-        padding: 16px;
-    }
     .sales-stats b {
         font-size: 24px;
     }
 }
 
-@media (max-width: 359px) {
-    .sell-photo-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
 .listing-search {
     max-width: 480px;
-    margin-bottom: 20px;
 }
 .listing-card-actions .action-row {
     flex-wrap: wrap;
@@ -299,51 +256,15 @@
     }
 }
 
-.sell-step-nav {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    overflow-x: auto;
-    padding: 4px 2px;
-}
-.sell-step-nav a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    white-space: nowrap;
-    text-decoration: none;
-    background: var(--surface);
-    font-size: 12px;
-    transition:
-        background-color 140ms ease,
-        border-color 140ms ease;
-}
-.sell-step-nav a:hover {
-    background: var(--brand-soft);
-    border-color: var(--brand);
-}
-.sell-step-nav a > span {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--surface-muted);
-    font-weight: 600;
-}
 .sell-form-sections > section {
     scroll-margin-top: 24px;
 }
 .listing-card-actions {
-    align-items: flex-end;
+    flex-wrap: wrap;
 }
 .listing-card-actions .action-row {
     gap: 8px;
-    flex-shrink: 0;
+    max-width: 100%;
 }
 .listing-card-actions > p {
     max-width: 46ch;
@@ -394,8 +315,10 @@
     font-weight: 600;
     cursor: pointer;
 }
-.sell-save-draft:hover:not(:disabled) {
-    border-color: var(--foreground);
+@media (hover: hover) and (pointer: fine) {
+    .sell-save-draft:hover:not(:disabled) {
+        border-color: var(--foreground);
+    }
 }
 .sell-save-draft:disabled {
     opacity: 0.6;
@@ -418,30 +341,6 @@
     max-width: 110ch;
     font-size: 12px;
     line-height: 1.6;
-}
-.sell-step-nav {
-    gap: 4px;
-    padding: 0 0 2px;
-    scrollbar-width: thin;
-}
-.sell-step-nav a {
-    padding: 8px 14px 8px 8px;
-    border-color: transparent;
-    background: transparent;
-    font-size: 13px;
-    font-weight: 600;
-}
-.sell-step-nav a:hover {
-    background: var(--surface);
-    border-color: var(--border);
-}
-.sell-step-nav a > span {
-    width: 26px;
-    height: 26px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 12px;
 }
 .sell-layout {
     grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.85fr);
@@ -474,40 +373,10 @@
     font-size: 18px;
     line-height: 1.4;
 }
-.sell-section-number {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    flex: none;
-    border-radius: 10px;
-    background: var(--brand-soft);
-    color: var(--brand-strong);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-}
 .sell-form-sections .field > label,
 .sell-form-sections .field > legend {
     font-size: 13px;
     font-weight: 600;
-}
-.sell-form-sections .field input:not([type="checkbox"]):not([type="radio"]),
-.sell-form-sections .field textarea,
-.sell-form-sections .field select {
-    border-color: #939398;
-}
-.sell-form-sections .field [aria-invalid="true"] {
-    border-color: var(--danger) !important;
-}
-.sell-form-sections .button.primary {
-    background: var(--header-brand);
-    color: var(--on-header-brand);
-}
-.sell-form-sections .button.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--header-brand), black 8%);
-}
-.sell-photo-grid {
-    gap: 12px;
 }
 .photo-upload {
     min-width: 0;
@@ -518,9 +387,11 @@
     text-align: center;
     cursor: pointer;
 }
-.photo-upload:hover:has(input:not(:disabled)) {
-    border-color: var(--header-brand);
-    background: var(--brand-soft);
+@media (hover: hover) and (pointer: fine) {
+    .photo-upload:hover:has(input:not(:disabled)) {
+        border-color: var(--header-brand);
+        background: var(--brand-soft);
+    }
 }
 .photo-upload:has(input:disabled) {
     opacity: 0.6;
@@ -605,10 +476,6 @@
     .sell-save-draft {
         min-height: 44px;
     }
-    .sell-step-nav {
-        margin-inline: -16px;
-        padding-inline: 16px;
-    }
     .sell-form-sections > .panel {
         padding: 24px 20px;
     }
@@ -617,13 +484,7 @@
     .sell-form-sections .field select {
         font-size: 16px;
     }
-    .sell-photo-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
     .photo-upload {
         min-height: 130px;
-    }
-    .photo-upload:only-child {
-        min-height: 138px;
     }
 }

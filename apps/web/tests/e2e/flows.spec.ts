@@ -280,6 +280,12 @@ test("draft images, publishing, editing and hiding remain consistent after reloa
         .getByRole("article")
         .filter({ hasText: "Bàn học gấp gọn" });
     await expect(card).toBeVisible();
+    const search = page.getByRole("searchbox", { name: "Tìm tin của bạn" });
+    await search.fill("không khớp với tin nào");
+    await expect(card).toBeHidden();
+    await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
+    await expect(search).toBeFocused();
+    await expect(card).toBeVisible();
     await card.getByRole("link", { name: "Chỉnh sửa" }).click();
     await page.getByLabel("Giá bán (đ)").fill("230000");
     await page.getByRole("button", { name: "Lưu bản nháp" }).click();

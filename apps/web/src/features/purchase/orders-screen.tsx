@@ -39,9 +39,10 @@ function OrdersContent() {
     );
     return (
         <div className="container page purchase-page">
-            <p className="muted">
-                Theo dõi món đồ bạn đã mua, từ lúc đặt hàng đến khi nhận được.
-            </p>
+            <header>
+                <h1>Đơn mua</h1>
+                <p className="muted">Theo dõi món đồ bạn đã mua, từ lúc đặt hàng đến khi nhận được.</p>
+            </header>
             <FilterTabs
                 value={filter}
                 onValueChange={setFilter}
@@ -120,8 +121,15 @@ function OrdersContent() {
                         );
                     })
                 ) : (
-                    <EmptyState title="Chưa có đơn hàng ở trạng thái này">
-                        Đổi bộ lọc để xem các đơn khác.
+                    <EmptyState
+                        title={orders.length ? "Chưa có đơn hàng ở trạng thái này" : "Bạn chưa có đơn mua"}
+                        action={orders.length ? (
+                            <button className="button secondary" onClick={() => setFilter("Tất cả")}>
+                                Xem tất cả đơn mua
+                            </button>
+                        ) : undefined}
+                    >
+                        {orders.length ? "Đổi bộ lọc để xem các đơn khác." : "Các đơn mới sẽ xuất hiện tại đây."}
                     </EmptyState>
                 )}
             </div>

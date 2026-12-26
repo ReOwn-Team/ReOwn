@@ -2,14 +2,15 @@
     display: grid;
     grid-template-columns: 232px minmax(0, 1fr);
     align-items: start;
-    gap: 28px;
+    gap: 40px;
     padding-block: 32px 56px;
 }
 .account-sidebar {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 8px;
+    position: sticky;
+    top: var(--sticky-top);
+    max-height: calc(100dvh - var(--sticky-top) - 16px);
+    overflow-y: auto;
+    scrollbar-width: thin;
 }
 .account-identity {
     display: flex;
@@ -51,19 +52,19 @@
     padding: 12px;
     border: 0;
     border-radius: 10px;
-    font-size: 13px;
+    font-size: 14px;
     white-space: normal;
 }
 .account-workspace .account-nav a.active {
-    background: var(--brand-soft);
+    background: transparent;
     color: var(--brand-strong);
     font-weight: 600;
 }
 .account-sidebar-actions {
     display: grid;
     gap: 4px;
-    margin-top: 8px;
-    padding: 8px 0 0;
+    margin-top: 16px;
+    padding: 16px 0 0;
     border-top: 1px solid var(--border);
 }
 .account-sidebar-actions a,
@@ -84,9 +85,11 @@
     text-align: left;
     cursor: pointer;
 }
-.account-sidebar-actions a:hover,
-.account-sidebar-actions button:hover:not(:disabled) {
-    background: var(--surface-muted);
+@media (hover: hover) and (pointer: fine) {
+    .account-sidebar-actions a:hover,
+    .account-sidebar-actions button:hover:not(:disabled) {
+        background: var(--surface-muted);
+    }
 }
 .account-sidebar-actions button:disabled {
     opacity: 0.6;
@@ -137,7 +140,7 @@
     .account-mobile-menu {
         display: block;
         position: sticky;
-        top: 8px;
+        top: var(--sticky-top);
         z-index: 30;
         background: var(--surface);
         border: 1px solid var(--border);
@@ -177,18 +180,21 @@
     }
     .account-mobile-menu .account-nav {
         padding: 0 8px 8px;
-        max-height: 55dvh;
+    }
+    .account-mobile-menu[open] {
+        max-height: max(120px, calc(100dvh - 246px - env(safe-area-inset-bottom)));
         overflow-y: auto;
+        overscroll-behavior: contain;
     }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
-    .account-mobile-menu {
-        top: 132px;
+    html:has(.account-mobile-menu) {
+        scroll-padding-top: calc(var(--sticky-top) + 80px);
     }
 }
 @media (max-width: 767px) {
     .account-mobile-menu {
-        top: 76px;
+        top: calc(72px + env(safe-area-inset-top));
     }
 }
 
@@ -198,24 +204,4 @@
 .account-nav a > * {
     position: relative;
     z-index: 1;
-}
-.account-workspace .account-nav a.active {
-    background: transparent;
-}
-
-@media (min-width: 1024px) {
-    .account-workspace { gap: 40px; }
-    .account-sidebar {
-        background: transparent;
-        border: 0;
-        border-radius: 0;
-        padding: 0;
-    }
-}
-.account-workspace .account-nav a {
-    font-size: 14px;
-}
-.account-workspace .account-sidebar-actions {
-    margin-top: 16px;
-    padding-top: 16px;
 }

@@ -2,6 +2,7 @@
 import { realProductId } from "@/lib/products/client";
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -126,13 +127,13 @@ export function CheckoutScreen() {
     <div className="container page purchase-page purchase-checkout">
       <div className="purchase-heading">
         <Link className="purchase-back" href={`/products/${product.id}`}>
-          ‹ Quay lại sản phẩm
+          <ChevronLeft size={16} aria-hidden="true" /> Quay lại sản phẩm
         </Link>
         <h1>Kiểm tra đơn hàng</h1>
         <ol className="purchase-checkout-progress" aria-label="Bước 2 trong 3">
-          <li>✓ Chọn sản phẩm</li>
-          <li aria-current="step">02 Kiểm tra &amp; thanh toán</li>
-          <li>03 Hoàn tất</li>
+          <li>Chọn sản phẩm</li>
+          <li aria-current="step">Thanh toán</li>
+          <li>Hoàn tất</li>
         </ol>
       </div>
       <form className="purchase-checkout-grid" onSubmit={submit} noValidate>

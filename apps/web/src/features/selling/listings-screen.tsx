@@ -133,13 +133,11 @@ function ListingsContent() {
         }
     }
     if (loading) return <LoadingScreen variant="list" />;
+    const visible = listings.filter(matches);
     return (
         <div className="container page">
             <div className="section-heading">
-                <p className="muted">
-                    Giữ tin của bạn luôn đúng trạng thái, để người mua biết món
-                    đồ nào còn bán.
-                </p>
+                <h1>Tin đăng của tôi</h1>
                 <div className="action-row">
                     <Link className="button secondary" href="/sales">
                         Đơn bán
@@ -187,7 +185,7 @@ function ListingsContent() {
                 }))}
             />
             <div className="stack">
-                {listings.filter(matches).map((listing) => (
+                {visible.map((listing) => (
                     <article
                         className="panel listing-card"
                         id={`listing-${listing.id}`}
@@ -289,11 +287,26 @@ function ListingsContent() {
                         </div>
                     </article>
                 ))}
-                {!requestError && !listings.some(matches) && (
-                    <EmptyState title="Chưa có tin đăng ở trạng thái này">
-                        Thử chọn một bộ lọc khác hoặc đăng món đồ đầu tiên.
+                {!requestError && !visible.length && (listings.length ? (
+                    <EmptyState
+                        title="Không tìm thấy tin phù hợp"
+                        action={
+                            <button className="button secondary" onClick={() => {
+                                setFilter("Tất cả");
+                                setSearch("");
+                                searchInput.current?.focus();
+                            }}>
+                                Xóa bộ lọc
+                            </button>
+                        }
+                    >
+                        Thử tìm tên khác hoặc đổi trạng thái tin.
                     </EmptyState>
-                )}
+                ) : (
+                    <EmptyState title="Bạn chưa có tin đăng" action={null}>
+                        Chọn “Đăng tin mới” để bán món đồ đầu tiên.
+                    </EmptyState>
+                ))}
             </div>
             {detail && (
                 <ListingDetailDialog

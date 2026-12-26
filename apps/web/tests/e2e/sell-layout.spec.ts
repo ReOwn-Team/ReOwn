@@ -18,6 +18,20 @@ test("listing editor keeps draft, photo preview and privacy details", async ({ p
     await expect(main.getByAltText("Ảnh sản phẩm 1")).toBeVisible();
     await expect(main.locator(".sell-preview")).toContainText("Bàn học gấp gọn");
     await expect(main.locator(".sell-preview")).toContainText("250.000₫");
+    const viewport = page.viewportSize()!;
+    for (const width of [320, 360, 390, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const photo = main.locator(".sell-photo").first();
+        await expect(photo).toBeVisible();
+        expect(await photo.evaluate((tile) => {
+            const bounds = tile.getBoundingClientRect();
+            return [...tile.querySelectorAll("button")].every((button) => {
+                const rect = button.getBoundingClientRect();
+                return rect.left >= bounds.left && rect.right <= bounds.right && rect.width >= 44;
+            });
+        }), `photo controls at ${width}px`).toBe(true);
+    }
+    await page.setViewportSize(viewport);
     await main.getByRole("button", { name: "Lưu bản nháp" }).click();
     await expect(page.getByRole("status")).toContainText("Đã lưu bản nháp");
     await page.reload();
