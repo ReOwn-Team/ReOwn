@@ -16,26 +16,14 @@ export function SavedScreen() {
     .filter(Boolean) as typeof products;
 
   return (
-    <div className="container page">
+    <div className="container page saved-page">
       <nav className="small muted" aria-label="Đường dẫn">
         <Link href="/">Trang chủ</Link> / Sản phẩm đã lưu
       </nav>
-      <div className="section-heading">
-        <div>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: "2.125rem",
-              letterSpacing: "-0.01em",
-            }}
-          >
-            Sản phẩm đã lưu
-          </h1>
-          <p className="muted small" style={{ margin: "0.25rem 0 0" }}>
-            {items.length} sản phẩm
-          </p>
-        </div>
-      </div>
+      <header className="section-heading">
+        <h1>Sản phẩm đã lưu</h1>
+        <span className="muted" role="status">{items.length} sản phẩm</span>
+      </header>
       {items.length > 0 ? (
         <ProductGrid items={items} headingLevel={2} />
       ) : (

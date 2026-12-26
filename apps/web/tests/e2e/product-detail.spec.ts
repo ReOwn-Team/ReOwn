@@ -212,6 +212,12 @@ test("gallery and seller stay visible while scrolling the product details", asyn
   await page.getByRole("radio", { name: "12 tháng", exact: true }).check();
   await page.getByText("Xem lịch thanh toán").click();
   await page.evaluate(() => window.scrollTo(0, 500));
-  await expect.poll(async () => (await page.locator(".product-overview > .product-media").boundingBox())?.y).toBeCloseTo(20, 0);
-  await expect.poll(async () => (await page.locator(".product-overview > .product-seller").boundingBox())?.y).toBeCloseTo(20, 0);
+  const header = (await page.locator(".site-header").boundingBox())!;
+  for (const section of [".product-media", ".product-seller"]) {
+    const element = page.locator(`.product-overview > ${section}`);
+    const position = await element.boundingBox();
+    expect(position!.y).toBeGreaterThanOrEqual(header.y + header.height);
+    await page.evaluate(() => window.scrollBy(0, 100));
+    await expect.poll(async () => (await element.boundingBox())?.y).toBeCloseTo(position!.y, 0);
+  }
 });

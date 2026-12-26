@@ -26,6 +26,7 @@
     --focus: #984003;
     --danger: #b3261e;
     --success: #21613f;
+    --sticky-top: 146px;
     --radius: 14px;
     --shadow: 0 4px 18px rgb(29 29 31 / 4%);
     --on-foreground: var(--surface);
@@ -118,7 +119,7 @@
     box-sizing: border-box;
 }
 html {
-    scroll-padding-block: 144px 28px;
+    scroll-padding-block: var(--sticky-top) 28px;
     accent-color: var(--brand-strong);
 }
 body {
@@ -1514,7 +1515,21 @@ dialog.dialog::backdrop {
         animation-duration: 0.01ms !important;
     }
 }
+.help-page article { max-width: 70ch; line-height: 1.75; }
+.help-page section + section { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 24px; }
+.help-page h2 { margin-bottom: 8px; }
+.help-page nav { display: grid; padding: 8px; border-radius: var(--radius); background: var(--surface); }
+.help-page nav a { padding: 12px; min-height: 44px; text-decoration: none; border-radius: 8px; }
+.help-page nav a[aria-current] { background: var(--brand-soft); color: var(--brand-strong); font-weight: 600; }
+@media (hover: hover) and (pointer: fine) {
+    .help-page nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+}
+.saved-page .section-heading { border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+.saved-page .section-heading h1 { margin: 0; }
+.seller-page .tabs { width: fit-content; max-width: 100%; }
+.seller-page .tabs button { border: 0; border-radius: 8px; }
 .seller-profile-header {
+    background: var(--brand-soft);
     display: flex;
     align-items: center;
     gap: 28px;
@@ -1523,7 +1538,8 @@ dialog.dialog::backdrop {
     width: 104px;
     height: 104px;
     border-radius: 50%;
-    background: var(--background);
+    background: var(--brand);
+    color: var(--on-brand);
     display: grid;
     place-items: center;
     font-size: 30px;
@@ -1531,6 +1547,8 @@ dialog.dialog::backdrop {
     flex-shrink: 0;
 }
 .seller-profile-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
     flex: 1;
 }
 .seller-profile-facts {
@@ -2415,6 +2433,7 @@ main ul:not([class]) {
         color: var(--foreground);
     }
     html { scroll-padding-block: calc(84px + env(safe-area-inset-top)) 106px; }
+    html:has(.account-mobile-menu) { scroll-padding-top: calc(152px + env(safe-area-inset-top)); }
     .header-top .logo-tile {
         grid-column: 2;
         width: 120px;

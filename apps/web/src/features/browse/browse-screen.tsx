@@ -147,16 +147,21 @@ export function BrowseScreen() {
       <nav className="small muted" aria-label="Đường dẫn">
         <Link href="/">Trang chủ</Link> / Khám phá
       </nav>
-      <div>
-        <h1>{recentlyViewed ? "Đã xem gần đây" : "Tìm món đồ hợp với bạn."}</h1>
-        <p className="muted">Chọn danh mục và mức giá để tìm món phù hợp.</p>
-      </div>
+      <h1>
+        {recentlyViewed
+          ? "Đã xem gần đây"
+          : query
+            ? `Kết quả cho “${query}”`
+            : "Tìm món đồ hợp với bạn."}
+      </h1>
       <button
         type="button"
         className="button secondary mobile-filter-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        <SlidersHorizontal size={18} />
+        <SlidersHorizontal size={18} aria-hidden="true" />
         Bộ lọc{(category !== "Tất cả" || budget) && " · Đang áp dụng"}
       </button>
       <div className="browse-layout">
@@ -227,13 +232,12 @@ export function BrowseScreen() {
               </button>
             </div>
           )}
-          <p className="small muted">
-            * Mức thanh toán mỗi tháng là ước tính, chưa gồm phí (nếu có). Xem
-            lịch thanh toán khi đặt hàng.
-          </p>
-          <p className="small muted">
-            Bạn đã xem hết {results.length} sản phẩm phù hợp.
-          </p>
+          {results.length > 0 && (
+            <p className="small muted">
+              * Mức thanh toán mỗi tháng là ước tính, chưa gồm phí (nếu có). Xem
+              lịch thanh toán khi đặt hàng.
+            </p>
+          )}
         </section>
       </div>
       {open && (
