@@ -8,11 +8,10 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowRight, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ArrowUpRight, SlidersHorizontal } from "lucide-react";
 import { categories, money } from "@/mocks/data";
 import { useMock } from "@/mocks/store";
 import { FigmaIcon, type FigmaIconName } from "@/components/icons/figma-icon";
-import { ProductGrid } from "@/features/products/components/product-card";
 import { HackathonStrip } from "./components/hackathon-strip";
 import { ProductShelf } from "./components/product-shelf";
 import { NewProductsTrack } from "./components/new-products-track";
@@ -54,7 +53,7 @@ export function HomeScreen() {
     const router = useRouter();
     const { catalog } = useMock();
     const products = catalog.filter((item) => !item.sold);
-    const featured = products.find((item) => item.category === "Laptop");
+    const featured = products.find((item) => item.category === "Laptop") ?? products[0];
     const budgetPicks = products
         .filter((item) => item.price <= 500000)
         .sort((a, b) => a.price - b.price)
@@ -90,7 +89,33 @@ export function HomeScreen() {
     return (
         <div className="container page home-page">
             <section className="home-hero" aria-labelledby="hero-heading">
-                <aside
+                <div className="home-banner">
+                    <div className="home-banner-copy">
+                        <h1 id="hero-heading">
+                            Đồ bạn cần.<br />Giá bạn thích.
+                        </h1>
+                        <p>Chợ đồ cũ dành cho sinh viên</p>
+                        <Link href="/browse">Xem tất cả tin <ArrowRight size={18} aria-hidden="true" /></Link>
+                    </div>
+                    <Link className="home-banner-image" href={featured ? `/products/${featured.id}` : "/browse?category=Laptop"}>
+                        <Image
+                            src={featured?.image || "/figma/laptop.png"}
+                            alt={featured ? "" : "Laptop học tập"}
+                            unoptimized={featured?.live}
+                            width={600}
+                            height={400}
+                            priority
+                        />
+                        {featured && (
+                            <span className="home-banner-price">
+                                <strong>{featured.name}</strong>
+                                <b>{money(featured.price)}</b>
+                                <ArrowUpRight size={20} aria-hidden="true" />
+                            </span>
+                        )}
+                    </Link>
+                </div>
+                <nav
                     className="home-categories"
                     aria-label="Danh mục nổi bật"
                 >
@@ -121,89 +146,7 @@ export function HomeScreen() {
                             ),
                         )}
                     </ul>
-                </aside>
-                <div className="home-banner">
-                    <div className="home-banner-copy">
-                        <h1 id="hero-heading">
-                            Đồ bạn cần.
-                            <br />
-                            Giá bạn thích.
-                        </h1>
-                        <p>
-                            Laptop, sách và phụ kiện
-                            <br />
-                            cho một kỳ học sẵn sàng.
-                        </p>
-                        <Link href="/browse?category=Laptop">
-                            Khám phá ngay{" "}
-                            <ArrowRight size={14} aria-hidden="true" />
-                        </Link>
-                    </div>
-                    <Link
-                        className="home-banner-image"
-                        href={
-                            featured
-                                ? `/products/${featured.id}`
-                                : "/browse?category=Laptop"
-                        }
-                    >
-                        <Image
-                            src={featured?.image ?? "/figma/laptop.png"}
-                            alt={featured ? "" : "Laptop học tập trên bàn"}
-                            unoptimized={featured?.live}
-                            width={600}
-                            height={400}
-                            priority
-                        />
-                        {featured && (
-                            <span className="home-banner-price">
-                                <small>Món đồ cho góc học tập</small>
-                                <strong>{featured.name}</strong>
-                                <b>{money(featured.price)}</b>
-                            </span>
-                        )}
-                    </Link>
-                </div>
-                <div className="home-shortcuts">
-                    <Link
-                        href="/browse?budget=500000"
-                        className="home-shortcut budget-shortcut"
-                    >
-                        <span>
-                            <small className="eyebrow">Nhỏ mà có võ</small>
-                            <strong>Dưới 500k</strong>
-                            <small>
-                                Tìm món vừa túi{" "}
-                                <ArrowRight size={13} aria-hidden="true" />
-                            </small>
-                        </span>
-                        <Image
-                            src="/figma/books.png"
-                            alt=""
-                            width={80}
-                            height={104}
-                        />
-                    </Link>
-                    <Link
-                        href="/browse?category=%C4%90%E1%BB%93%20d%C3%B9ng"
-                        className="home-shortcut study-shortcut"
-                    >
-                        <span>
-                            <small className="eyebrow">Thêm cảm hứng</small>
-                            <strong>Góc học tập</strong>
-                            <small>
-                                Khám phá ngay{" "}
-                                <ArrowRight size={13} aria-hidden="true" />
-                            </small>
-                        </span>
-                        <Image
-                            src="/figma/chair.png"
-                            alt=""
-                            width={80}
-                            height={104}
-                        />
-                    </Link>
-                </div>
+                </nav>
             </section>
             <section
                 aria-labelledby="new-heading"
@@ -248,34 +191,11 @@ export function HomeScreen() {
                     đặt hàng.
                 </p>
             </section>
-            {products.length > 0 && (
-                <section
-                    aria-labelledby="explore-heading"
-                    className="stack home-marketplace-section home-explore"
-                >
-                    <div className="section-heading">
-                        <h2 id="explore-heading">Khám phá sản phẩm</h2>
-                        <Link className="home-section-link" href="/browse">
-                            Xem tất cả{" "}
-                            <ArrowRight size={14} aria-hidden="true" />
-                        </Link>
-                    </div>
-                    <ProductGrid items={products.slice(0, 12)} />
-                </section>
-            )}
-            <ProductShelf items={budgetPicks} />
             <section className="home-budget" aria-labelledby="budget-heading">
                 <div className="home-budget-top">
                     <div>
-                        <p className="eyebrow">Mua sắm vừa túi tiền</p>
-                        <h2 id="budget-heading">
-                            Ngân sách này,
-                            <br />
-                            mua được gì?
-                        </h2>
-                        <p className="small muted">
-                            Chọn mức chi. Tìm món đồ phù hợp với bạn.
-                        </p>
+                        <h2 id="budget-heading">Bạn muốn chi bao nhiêu?</h2>
+                        <p className="small muted">Nhập số tiền hoặc chọn nhanh một mức bên dưới.</p>
                     </div>
                     <form
                         className="budget-form"
@@ -326,9 +246,6 @@ export function HomeScreen() {
                                 ))}
                             </select>
                         </div>
-                        <button className="button primary" type="submit">
-                            Tìm đồ phù hợp
-                        </button>
                         <div
                             className="budget-presets"
                             aria-label="Mức ngân sách gợi ý"
@@ -344,30 +261,20 @@ export function HomeScreen() {
                                         setBudgetError("");
                                     }}
                                 >
-                                    Dưới{" "}
+                                    Đến{" "}
                                     {amount === 1000000
                                         ? "1 triệu"
                                         : `${amount / 1000}k`}
                                 </button>
                             ))}
                         </div>
+                        <button className="button primary" type="submit">
+                            Tìm đồ phù hợp
+                        </button>
                     </form>
                 </div>
                 <div className="section-heading">
-                    <h3>Một vài món trong tầm {money(value || 0)}</h3>
-                    <button
-                        className="home-section-link"
-                        type="button"
-                        onClick={() => {
-                            if (value > 0)
-                                router.push(
-                                    `/browse?budget=${value}${need === "Tất cả" ? "" : `&category=${encodeURIComponent(need)}`}`,
-                                );
-                        }}
-                    >
-                        Xem tất cả sản phẩm phù hợp{" "}
-                        <ArrowRight size={14} aria-hidden="true" />
-                    </button>
+                    <h3>Gợi ý đến {money(value || 0)}</h3>
                 </div>
                 {suggestions.length ? (
                     <div className="budget-results">
@@ -388,10 +295,8 @@ export function HomeScreen() {
                                     <strong>{product.name}</strong>
                                     <b>{money(product.price)}</b>
                                     <small>{product.condition}</small>
-                                    <span className="budget-result-link">
-                                        Xem món này
-                                    </span>
                                 </span>
+                                <ArrowUpRight size={18} aria-hidden="true" />
                             </Link>
                         ))}
                     </div>
@@ -401,16 +306,12 @@ export function HomeScreen() {
                         đổi nhu cầu.
                     </p>
                 )}
-            </section>{" "}
+            </section>
             <section aria-labelledby="collections-heading" className="stack">
                 <div className="section-heading">
-                    <h2 id="collections-heading">
-                        Bạn đang cần gì?{" "}
-                        <span className="muted">Bắt đầu từ đây.</span>
-                    </h2>
-                    <Link className="home-section-link" href="/browse">
-                        Xem bộ sưu tập{" "}
-                        <ArrowRight size={14} aria-hidden="true" />
+                    <h2 id="collections-heading">Gợi ý theo nhu cầu</h2>
+                    <Link className="home-section-link" href="/browse?category=Laptop">
+                        Xem laptop <ArrowRight size={16} aria-hidden="true" />
                     </Link>
                 </div>
                 <div className="collection-grid">
@@ -437,6 +338,7 @@ export function HomeScreen() {
                     ))}
                 </div>
             </section>
+            <ProductShelf items={budgetPicks} />
             <HackathonStrip />
         </div>
     );

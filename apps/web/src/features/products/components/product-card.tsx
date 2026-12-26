@@ -85,7 +85,6 @@ export function ProductCard({
                         />
                     </Link>
                 )}
-                <span className="product-condition">{product.condition}</span>
                 {!preview && product.images && product.images.length > 1 && (
                     <span className="product-photo-count">
                         <Images aria-hidden="true" />
@@ -109,9 +108,9 @@ export function ProductCard({
                 <strong className="product-price">
                     {money(product.price)}
                 </strong>
+                <span className="product-condition">{product.condition}</span>
                 <p className="product-installment">
-                    ≈{money(Math.floor(product.price / 3))}/tháng{" "}
-                    <span>3 kỳ*</span>
+                    ≈ {money(Math.floor(product.price / 3))}/tháng · 3 kỳ*
                 </p>
                 <div className="product-card-seller">
                     <span className="product-card-avatar" aria-hidden="true">
@@ -143,7 +142,7 @@ export function ProductCard({
                 <div className="product-card-meta product-meta">
                     <span title={product.location}>
                         <MapPin aria-hidden="true" />
-                        {product.location}
+                        <span>{product.location}</span>
                     </span>
                     {!preview && <time>{product.posted}</time>}
                 </div>

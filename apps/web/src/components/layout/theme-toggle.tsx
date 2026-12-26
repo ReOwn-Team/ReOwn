@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 
 type Theme = "light" | "dark";
@@ -41,6 +41,12 @@ function applyTheme(theme: Theme, persist: boolean) {
 
 export function ThemeToggle() {
     const theme = useSyncExternalStore<Theme>(subscribe, readTheme, () => "light");
+    useEffect(() => {
+        const colors = getComputedStyle(document.documentElement);
+        document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
+            meta.content = colors.getPropertyValue(meta.media.includes("max-width") ? "--brand" : "--surface").trim();
+        });
+    }, [theme]);
     const next: Theme = theme === "dark" ? "light" : "dark";
     const Icon = theme === "dark" ? Sun : Moon;
     return (

@@ -14,12 +14,15 @@ import "@/features/account/account.css";
 import "@/features/purchase/purchase.css";
 
 export const viewport: Viewport = {
+    viewportFit: "cover",
+    interactiveWidget: "resizes-content",
     colorScheme: "light dark",
     themeColor: [
-        { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-        { media: "(prefers-color-scheme: dark)", color: "#121214" },
+        { media: "(max-width: 767px)", color: "#fd7b01" },
+        { media: "(min-width: 768px)", color: "#ffffff" },
     ],
 };
+
 export const metadata: Metadata = {
     title: {
         default: "ReOwn | Đồ cũ, khởi đầu mới",

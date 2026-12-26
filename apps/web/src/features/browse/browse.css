@@ -256,11 +256,3 @@
     .browse-result-header { gap: 8px; }
     .browse-result-header h2 { font-size: 18px; }
 }
-.browse-page .browse-sort [data-state="on"] {
-  background: var(--foreground);
-  color: var(--background);
-}
-:root[data-theme="dark"] .browse-filter-options [data-state="on"] {
-  background: var(--foreground);
-  color: var(--background);
-}

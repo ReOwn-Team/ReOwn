@@ -114,19 +114,13 @@ export function Header() {
                     className="logo-tile"
                     aria-label="ReOwn, trang chủ"
                 >
-                    <picture>
-                        <source
-                            media="(max-width: 767px)"
-                            srcSet="/reown-logo.png"
-                        />
-                        <Image
-                            src="/logo.png"
-                            alt="ReOwn"
-                            width={144}
-                            height={48}
-                            priority
-                        />
-                    </picture>
+                    <Image
+                        src="/logo.png"
+                        alt="ReOwn"
+                        width={144}
+                        height={48}
+                        priority
+                    />
                 </Link>
                 <form
                     className="header-search"
@@ -137,7 +131,8 @@ export function Header() {
                         type="search"
                         value={query ?? params.get("q") ?? ""}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Tìm kiếm sản phẩm"
+                        placeholder="Tìm laptop, giáo trình, đồ dùng phòng trọ…"
+                        enterKeyHint="search"
                         aria-label="Tìm kiếm sản phẩm"
                     />
                     <button type="submit" aria-label="Tìm kiếm">
@@ -421,13 +416,10 @@ export function Footer() {
                 {full && (
                     <div className="footer-cta">
                         <div>
-                            <p className="eyebrow">
-                                Một vòng đời mới bắt đầu từ bạn
-                            </p>
                             <h2>
-                                Món đồ bạn không dùng,
+                                Bạn không dùng nữa?
                                 <br />
-                                có thể là món ai đó đang tìm.
+                                Đăng bán trên ReOwn.
                             </h2>
                         </div>
                         <Link
@@ -456,7 +448,6 @@ export function Footer() {
                             <br />
                             và trao lại những món còn giá trị.
                         </p>
-                        <span className="brand-line" />
                     </div>
                     <div>
                         <h2>Khám phá</h2>
